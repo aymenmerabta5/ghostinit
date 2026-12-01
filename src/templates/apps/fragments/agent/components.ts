@@ -74,10 +74,10 @@ export function agentComponentFiles(mode: "single" | "monorepo"): TemplateFile[]
     file(`${root}/features/agent/components/agent-prompt.tsx`, agentPromptContent()),
     file(
       `${root}/features/agent/queries.ts`,
-      `import { useEveAgent } from "eve/react";
+      `import { useHarnessAgent } from "eve/react";
 
-// Keep streaming state, subscriptions and cancellation owned by the Eve SDK.
-export function useAgentSession() { return useEveAgent({ host: "/api/agent" }); }
+// Keep streaming state, subscriptions and cancellation owned by the Agent SDK.
+export function useAgentSession() { return useHarnessAgent({ host: "/api/agent" }); }
 `,
     ),
     file(
@@ -101,7 +101,7 @@ export function useAgentConversation() {
     if (!value.input.trim() || busy) return;
     const sending = sendAgentPrompt(agent, value.input);
     form.reset();
-    try { await sending; } catch { /* Eve owns the stream error shown by the feature. */ }
+    try { await sending; } catch { /* The Agent SDK owns the stream error shown by the feature. */ }
   } });
   const input = useStore(form.store, state => state.values.input);
   const setInput = (value: string): void => { form.setFieldValue("input", value); };

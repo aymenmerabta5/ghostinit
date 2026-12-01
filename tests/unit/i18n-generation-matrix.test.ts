@@ -23,7 +23,7 @@ function generate(mode: Mode, framework: Framework, i18n: boolean): TemplateFile
       api: true,
       email: false,
       analytics: false,
-      eve: false,
+      agent: false,
       i18n,
     }),
     { dryRun: false, validate: true },

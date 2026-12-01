@@ -49,7 +49,7 @@ function wireBackendProcessScripts(
 
 function buildDeps(
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   isTanstack = false,
   isConvex = false,
@@ -160,7 +160,7 @@ function buildDeps(
   if (has("polar")) {
     deps["@polar-sh/sdk"] = `^${v.billing["@polar-sh/sdk"]}`;
   }
-  if (hasEve) {
+  if (hasHarness) {
     deps.eve = `^${v.eve.eve}`;
     deps["just-bash"] = v.eve["just-bash"];
     deps.ai = `^${v.eve.ai}`;
@@ -181,7 +181,7 @@ export function singlePackageJson(
   projectName: string,
   runtime: "node" | "bun",
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   isConvex = false,
   hasMessaging = false,
@@ -257,17 +257,17 @@ export function singlePackageJson(
     hasStorage,
     "nextjs",
   );
-  if (hasEve) {
+  if (hasHarness) {
     const webStart = scripts.start;
     scripts["dev:web"] = scripts.dev;
     scripts.dev = "bun scripts/start-development.mjs";
     scripts["build:web"] = scripts.build;
-    scripts.build = "bun scripts/build-with-eve.mjs";
-    scripts["eve:build"] = "eve build";
-    scripts["eve:dev"] = "node scripts/eve-dev.mjs";
-    scripts["eve:start"] = "node .output/server/index.mjs";
+    scripts.build = "bun scripts/build-with-harness.mjs";
+    scripts["harness:build"] = "eve build";
+    scripts["harness:dev"] = "node scripts/harness-dev.mjs";
+    scripts["harness:start"] = "node .output/server/index.mjs";
     scripts["start:web"] = webStart;
-    scripts["start:eve"] = "node .output/server/index.mjs";
+    scripts["start:harness"] = "node .output/server/index.mjs";
     scripts["start:production"] = "bun scripts/start-production.mjs";
     scripts.start = "bun --env-file=.env.local run start:production";
   }
@@ -301,14 +301,14 @@ export function singlePackageJson(
     type: "module",
     engines: {
       bun: v.runtime.bun,
-      ...(runtime === "node" || hasEve ? { node: nodeEngineSelector() } : {}),
+      ...(runtime === "node" || hasHarness ? { node: nodeEngineSelector() } : {}),
     },
     packageManager: `bun@${v.runtime.bun}`,
     scripts,
     overrides: hasCloudflare ? { sharp: v.cloudflare.sharp } : undefined,
     dependencies: buildDeps(
       selectedBilling,
-      hasEve,
+      hasHarness,
       hasI18n,
       false,
       isConvex,
@@ -355,7 +355,7 @@ export function singlePackageJsonTanstack(
   projectName: string,
   runtime: "node" | "bun",
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   isConvex = false,
   hasMessaging = false,
@@ -427,15 +427,15 @@ export function singlePackageJsonTanstack(
     hasStorage,
     "tanstack-start",
   );
-  if (hasEve) {
+  if (hasHarness) {
     const webStart = scripts.start;
     scripts["build:web"] = scripts.build;
-    scripts.build = "bun scripts/build-with-eve.mjs";
-    scripts["eve:build"] = "bun scripts/eve-command.mjs build";
-    scripts["eve:dev"] = "node scripts/eve-dev.mjs";
-    scripts["eve:start"] = "bun scripts/eve-command.mjs start";
+    scripts.build = "bun scripts/build-with-harness.mjs";
+    scripts["harness:build"] = "bun scripts/harness-command.mjs build";
+    scripts["harness:dev"] = "node scripts/harness-dev.mjs";
+    scripts["harness:start"] = "bun scripts/harness-command.mjs start";
     scripts["start:web"] = webStart;
-    scripts["start:eve"] = "bun scripts/eve-command.mjs start";
+    scripts["start:harness"] = "bun scripts/harness-command.mjs start";
     scripts["start:production"] = "bun scripts/start-production.mjs";
     scripts.start = "bun --env-file=.env.local run start:production";
   }
@@ -464,14 +464,14 @@ export function singlePackageJsonTanstack(
     type: "module",
     engines: {
       bun: v.runtime.bun,
-      ...(runtime === "node" || hasEve ? { node: nodeEngineSelector() } : {}),
+      ...(runtime === "node" || hasHarness ? { node: nodeEngineSelector() } : {}),
     },
     packageManager: `bun@${v.runtime.bun}`,
     scripts,
     overrides: hasCloudflare ? { sharp: v.cloudflare.sharp } : undefined,
     dependencies: buildDeps(
       selectedBilling,
-      hasEve,
+      hasHarness,
       false,
       true,
       isConvex,
@@ -520,7 +520,7 @@ export function singlePackageJsonExpo(
   projectName: string,
   runtime: "node" | "bun",
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   isConvex = false,
   isNone = false,
@@ -610,7 +610,7 @@ export function singlePackageJsonExpo(
   if (has("polar")) {
     deps["@polar-sh/sdk"] = `^${v.billing["@polar-sh/sdk"]}`;
   }
-  if (hasEve) {
+  if (hasHarness) {
     deps.eve = `^${v.eve.eve}`;
     deps["just-bash"] = v.eve["just-bash"];
     deps.ai = `^${v.eve.ai}`;

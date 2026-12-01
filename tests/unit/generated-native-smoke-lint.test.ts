@@ -84,7 +84,7 @@ async function fixture(selected: (typeof cases)[number]): Promise<SmokeFixture> 
     withApi: false,
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: false,
     withPdf: false,
     withMessaging: false,

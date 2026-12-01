@@ -21,7 +21,7 @@ export interface EnvAudience {
   hasWeb?: boolean;
   hasMobile?: boolean;
   hasDesktop?: boolean;
-  hasEve?: boolean;
+  hasHarness?: boolean;
 }
 
 const DEFAULT_AUDIENCE: EnvAudience = {
@@ -29,7 +29,7 @@ const DEFAULT_AUDIENCE: EnvAudience = {
   hasWeb: true,
   hasMobile: false,
   hasDesktop: false,
-  hasEve: false,
+  hasHarness: false,
 };
 
 /** The web framework's own public prefix. */

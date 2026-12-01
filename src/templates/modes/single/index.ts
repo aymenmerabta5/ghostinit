@@ -52,7 +52,7 @@ import {
   oxfmtConfig,
 } from "../../root/config.js";
 import { integrateAdapterFiles } from "../../adapters/integration.js";
-import { integrateEveSecurityFiles } from "../../eve/security/index.js";
+import { integrateHarnessSecurityFiles } from "../../harness/security/index.js";
 import { capabilityClientFiles } from "../../apps/capability-clients/index.js";
 import { singleWebSmokeTest } from "../../apps/tests.js";
 import {
@@ -176,7 +176,7 @@ export function singleFiles(
       api: config.api,
       email: config.email,
       analytics: config.analytics,
-      eve: config.eve,
+      agent: config.agent,
       i18n: config.i18n,
       pdf: config.pdf,
       messaging: config.messaging,
@@ -186,10 +186,10 @@ export function singleFiles(
       jobs: config.jobs,
     });
 
-  const hasEve = Boolean(
-    hasAddon(addonMap, "eve") ||
-    (config.features ?? []).includes("eve" as FeatureName) ||
-    config.eve,
+  const hasHarness = Boolean(
+    hasAddon(addonMap, "agent") ||
+    (config.features ?? []).includes("agent" as FeatureName) ||
+    config.agent,
   );
   const hasI18n = Boolean(
     hasAddon(addonMap, "i18n") ||
@@ -219,7 +219,7 @@ export function singleFiles(
   const hasBilling = effectiveBilling.length > 0 || hasAddon(addonMap, "billing");
   const effectiveApi =
     requestedApi ||
-    (hasEve && requestedAuth) ||
+    (hasHarness && requestedAuth) ||
     hasBilling ||
     hasMessagingEarly ||
     hasStorageEarly ||
@@ -270,7 +270,7 @@ export function singleFiles(
         config.name,
         runtime,
         effectiveBilling,
-        hasEve,
+        hasHarness,
         hasI18n,
         secrets,
         compositionAddons,
@@ -280,7 +280,7 @@ export function singleFiles(
           config.name,
           runtime,
           effectiveBilling,
-          hasEve,
+          hasHarness,
           hasI18n,
           secrets,
           compositionAddons,
@@ -290,7 +290,7 @@ export function singleFiles(
             config.name,
             runtime,
             effectiveBilling,
-            hasEve,
+            hasHarness,
             hasI18n,
             hasEmail,
             effectiveApi,
@@ -303,7 +303,7 @@ export function singleFiles(
             config.name,
             runtime,
             effectiveBilling,
-            hasEve,
+            hasHarness,
             hasI18n,
             hasEmail,
             effectiveApi,
@@ -317,7 +317,7 @@ export function singleFiles(
   const enrichedAgents = updatedAgentsMd(
     config.name,
     effectiveBilling,
-    hasEve,
+    hasHarness,
     hasI18n,
     hasEmail,
     framework,
@@ -424,7 +424,7 @@ export function singleFiles(
     api: effectiveApi && hasWebSingle,
     auth: effectiveAuth && hasWebSingle,
     pdf: hasPdfEarly && hasWebSingle,
-    eve: hasEve && hasWebSingle,
+    agent: hasHarness && hasWebSingle,
   }))
     withoutOld.push(f);
   if (hasPdfEarly) {
@@ -587,10 +587,10 @@ export function singleFiles(
         : entry,
     );
   }
-  deduped = integrateEveSecurityFiles(deduped, {
+  deduped = integrateHarnessSecurityFiles(deduped, {
     auth: hasAuth,
     database: effectiveDatabaseSingle,
-    eve: hasEve,
+    agent: hasHarness,
     framework,
     mode,
     web: hasWebSingle,
@@ -606,7 +606,7 @@ export function singleFiles(
     hasImageSizePatch,
     hasOpenNextPatch,
     hasExpoToolchainPatches,
-    hasEve,
+    hasHarness,
     hasElectronToolchainPatches,
   );
   deduped = dedupeFilesOrThrow([

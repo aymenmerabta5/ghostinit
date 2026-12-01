@@ -64,7 +64,7 @@ Manual generation smoke:
 
 ```bash
 rm -rf /tmp/gi-test && mkdir /tmp/gi-test
-bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --with-eve --with-i18n --apps web,desktop --preset saas
+bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --with-agent --with-i18n --apps web,desktop --preset saas
 cd /tmp/gi-test/demo && bun run install:bootstrap && bun run typecheck && bun run lint:all
 ```
 
@@ -173,8 +173,8 @@ See the [dependency security workflow](./skills/ghostinit-use/references/depende
 `bun run scripts/sync-turbo-env.ts` after changing it, then update generated
 schema/runtime emitters and this documentation. Adapter-owned server variables
 include `NOTIFICATION_TOKEN_ENCRYPTION_KEY`, `FEATURE_FLAG_TIMEOUT_MS`, and the
-bounded `JOB_*` worker timings. Eve-enabled projects additionally declare
-`AI_GATEWAY_API_KEY`, the self-issued server-only `EVE_INTERNAL_AUTH_SECRET`,
+bounded `JOB_*` worker timings. Agent-enabled projects additionally declare
+`AI_GATEWAY_API_KEY`, the self-issued server-only `HARNESS_INTERNAL_AUTH_SECRET`,
 and `EVE_NEXT_PRODUCTION_ORIGIN`/`EVE_NEXT_PRODUCTION_PORT`; the latter two are
 Next build cache inputs. Wildcards `NEXT_PUBLIC_*`, `VITE_*`,
 `EXPO_PUBLIC_*` cover app-specific public prefixes; `DESKTOP_*` remains a
@@ -226,7 +226,7 @@ turns a clear setup error into an opaque signature failure.
 - `src/commands/` — `create.ts` (main orchestration), `add.ts`, `sync.ts`, `status.ts`, `check.ts`, `doctor.ts`, `security.ts`, `types.ts` + subfolders `create/`, `doctor/`
 - `src/lib/` — `errors.ts` (ExitCode, GhostinitError), `fs.ts` (FsTransaction atomic + staging `.ghostinit-staging` TTL 1h), `logger.ts` (secret-safe `SECRET_SUBSTRINGS`), `architecture/` (enforcer), `addons.ts` (parsers + `availableModes/Frameworks/Features/Databases`), `constants.ts` (BILLING_PROVIDERS, SECRET_SUBSTRINGS, RESERVED_WORKSPACE_PACKAGES, STAGING_*), `config.ts`, `interactive.ts`, `reserved.ts`, `json.ts`
 - `src/generators/` — `module.ts`, `use-case.ts`, `procedure.ts`, `action.ts`, `shared.ts` (AST extraction)
-- `src/templates/` — `root.ts`, `packages.ts`, `database.ts`, `auth.ts`, `api.ts`, `ui.ts`, `modules.ts`, `services.ts`, `email.ts`, `analytics.ts`, `i18n.ts`, `eve.ts`, `versions.ts`, `billing/{index,domain,schema,providers/{stripe,chargily,paddle,polar}/{client,checkout,customer,portal,webhook,subscriptions,mappers},webhooks/{factory→index},ui/billing-page.tsx}`, `apps/{core,pages,components,api,tests,tanstack-*}`, `modes/monorepo/{index,*-composer.ts,utils.ts}`, `modes/single/{index,config,composers/*}.ts` (Next/TanStack web and frontend-only Expo/Electron; `modes/single.ts` is a compatibility barrel), `shared/env.ts` (single source .env), `database/convex/{schema,auth,http,lib,posts,users,billing}.ts` (convex.ts was 1125 LOC; the content blocks were extracted verbatim), `template-loader.ts` (multi-root resolver — a naive `join(thisDir, rel)` always fails once bundled into `dist/cli.js`, which silently emitted barrels whose targets were never written)
+- `src/templates/` — `root.ts`, `packages.ts`, `database.ts`, `auth.ts`, `api.ts`, `ui.ts`, `modules.ts`, `services.ts`, `email.ts`, `analytics.ts`, `i18n.ts`, `agent.ts`, `versions.ts`, `billing/{index,domain,schema,providers/{stripe,chargily,paddle,polar}/{client,checkout,customer,portal,webhook,subscriptions,mappers},webhooks/{factory→index},ui/billing-page.tsx}`, `apps/{core,pages,components,api,tests,tanstack-*}`, `modes/monorepo/{index,*-composer.ts,utils.ts}`, `modes/single/{index,config,composers/*}.ts` (Next/TanStack web and frontend-only Expo/Electron; `modes/single.ts` is a compatibility barrel), `shared/env.ts` (single source .env), `database/convex/{schema,auth,http,lib,posts,users,billing}.ts` (convex.ts was 1125 LOC; the content blocks were extracted verbatim), `template-loader.ts` (multi-root resolver — a naive `join(thisDir, rel)` always fails once bundled into `dist/cli.js`, which silently emitted barrels whose targets were never written)
 - `src/domain/dependency-security/` + `src/lib/dependency-security/` — compatible repair contracts, isolated audit/install workflow, evidence, publication, and recovery. `scripts/embed-dependency-security-runtime.ts` emits the standalone generated runtime during build; preserve its dependency-boundary checks.
 - `packages/versions/src/index.ts` — SSOT for ALL deps + `ghostinitVersion`
 - `tooling/` — `typescript-config/base.json` (ES2024, bundler, paths `@/*`, `@repo/*`), `lint/`
@@ -241,7 +241,7 @@ turns a clear setup error into an opaque signature failure.
 - **Typed errors + JSON envelope** — use `ValidationError`, `ExitCode`, `envelope()`.
 - **Package versions** — never hardcode `^x.y.z` in templates; import `* as v` from `./versions.js` (re-export of `@repo/versions`). Internal deps use `workspace:*`.
 - **Billing selection** — select at most one global provider (`stripe`, `paddle`, or `polar`), with optional `chargily` and `manual`. Each option also works alone; `none` disables billing. `all` and multiple global providers are rejected by parsing, config schemas, and project resolution. `both` remains the `stripe,chargily` alias. Manual payments are a separate DZD top-up workflow, not an SDK or webhook provider. They require storage, private PNG/JPEG/PDF receipts up to 5 MiB, active authenticated users, and administrator approval; immutable ledger entries credit an approved payment once. Configure the generated `manual-payment-config.ts` (PostgreSQL) or `convex/manualPaymentConfig.ts` (Convex) before accepting transfers; see the generated `docs/manual-payments.md`. Existing database, host, and storage deployment restrictions still apply. Online providers retain their modular adapters, webhook factory, env wiring, and UI panel.
-- **Modes/frameworks** — `availableModes=[monorepo,single]`, `availableFrameworks=[nextjs,tanstack-start]`, `availableDatabases=[postgres,convex,none]`, `availableFeatures=[eve,i18n]` (deprecated alias for `--with-eve/--with-i18n`; preferred flags `--with-eve --with-i18n`), `availableApps=[web,mobile,desktop]`, `availablePresets=[saas,frontend,custom]`, `availableDeployTargets=[vercel,fly,docker,cloudflare,none]`. Docker emits `Dockerfile`, `.dockerignore`, `compose.production.yml`, and lifecycle guidance; Fly adds `fly.toml`; Vercel adds `vercel.json`. Cloudflare emits a framework-aware Worker profile: Next.js through OpenNext and TanStack Start through `@cloudflare/vite-plugin`, supported in monorepo/single web modes with Convex or no database. PostgreSQL, Eve, and server-side PDF are rejected until request-scoped/Workers-native adapters exist. Vercel manages patches within valid `bunVersion: "1.4.x"`, while generated install/build commands invoke exact Bun `1.4.0`; Docker/Fly use the exact image tag. All deployment targets require a verified regular root `bun.lock` and reuse `scripts/require-bun-lock.mjs`. After `--no-install`, run `bun run install:bootstrap` with Bun `1.4.0` first. Container builds receive `.env.local` only through an ephemeral BuildKit secret, never `COPY`; Cloudflare local development instead uses gitignored `.dev.vars`, rejects runtime `.env*` files during Worker builds, separates build-time variables from runtime secrets, and scans output for server-only values. Parsers throw `ValidationError` on invalid (no silent fallback) except billing/features allow partial unknown for forward-compat but fully unknown throws.
+- **Modes/frameworks** — `availableModes=[monorepo,single]`, `availableFrameworks=[nextjs,tanstack-start]`, `availableDatabases=[postgres,convex,none]`, `availableFeatures=[agent,i18n]` (deprecated alias for `--with-agent/--with-i18n`; preferred flags `--with-agent --with-i18n`), `availableApps=[web,mobile,desktop]`, `availablePresets=[saas,frontend,custom]`, `availableDeployTargets=[vercel,fly,docker,cloudflare,none]`. Docker emits `Dockerfile`, `.dockerignore`, `compose.production.yml`, and lifecycle guidance; Fly adds `fly.toml`; Vercel adds `vercel.json`. Cloudflare emits a framework-aware Worker profile: Next.js through OpenNext and TanStack Start through `@cloudflare/vite-plugin`, supported in monorepo/single web modes with Convex or no database. PostgreSQL, Agent, and server-side PDF are rejected until request-scoped/Workers-native adapters exist. Vercel manages patches within valid `bunVersion: "1.4.x"`, while generated install/build commands invoke exact Bun `1.4.0`; Docker/Fly use the exact image tag. All deployment targets require a verified regular root `bun.lock` and reuse `scripts/require-bun-lock.mjs`. After `--no-install`, run `bun run install:bootstrap` with Bun `1.4.0` first. Container builds receive `.env.local` only through an ephemeral BuildKit secret, never `COPY`; Cloudflare local development instead uses gitignored `.dev.vars`, rejects runtime `.env*` files during Worker builds, separates build-time variables from runtime secrets, and scans output for server-only values. Parsers throw `ValidationError` on invalid (no silent fallback) except billing/features allow partial unknown for forward-compat but fully unknown throws.
 - **Single native support boundary** — single Expo/Electron is frontend-only and permits client-local analytics/i18n. It has no generated backend or external host-selection contract; use monorepo `web,mobile` or `web,desktop` for server-backed capabilities.
 
 ## Version Sync Gotcha
@@ -290,7 +290,7 @@ runtime, then runs nine representative production-build/start lifecycles through
 then explicitly runs `typecheck` before fail-closed `lint:all` and the production build. Generated
 runtime checks also require `/` and `/sign-in` to render HTML successfully; a
 healthy API endpoint alone does not prove SSR works. The custom capability-heavy
-corners combine single and monorepo Next.js, Eve, and messaging to exercise their shared
+corners combine single and monorepo Next.js, Agent, and messaging to exercise their shared
 server entrypoints. Both exercise the generated development command and render `/` and `/sign-in` before the production build. Generated
 projects deliberately do not add an unpublished `ghostinit` dependency:
 prepublication gates own the local CLI path, while consumers use the released
@@ -350,7 +350,7 @@ structural invariants:
   `convex/_generated/*` and `routeTree.gen` are the only allowed
   not-yet-generated targets, and convex specifiers must land on the ROOT
   `convex/_generated/*` — never inside the app tree.
-- **no feature leakage**: no `eve` import unless the eve feature is on, no
+- **no feature leakage**: no `agent` import unless the agent feature is on, no
   `next`/`next/*` import anywhere in a TanStack Start project, no webhook file
   for an unselected provider.
 - **`.env.local` never invents third-party credentials** — vendor keys stay

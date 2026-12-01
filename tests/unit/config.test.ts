@@ -96,10 +96,15 @@ describe("projectConfigSchema", () => {
   });
 
   it("accepts valid features", () => {
-    const parsed = projectConfigSchema.parse({ name: "my-app", features: ["eve"] });
-    expect(parsed.features).toEqual(["eve"]);
-    const parsed2 = projectConfigSchema.parse({ name: "my-app", features: ["eve", "i18n"] });
-    expect(parsed2.features.sort() as string[]).toEqual(["eve", "i18n"].sort() as string[]);
+    const parsed = projectConfigSchema.parse({ name: "my-app", features: ["agent"] });
+    expect(parsed.features).toEqual(["agent"]);
+    const parsed2 = projectConfigSchema.parse({ name: "my-app", features: ["agent", "i18n"] });
+    expect(parsed2.features.sort() as string[]).toEqual(["agent", "i18n"].sort() as string[]);
+  });
+
+  it("canonicalises the legacy eve feature alias", () => {
+    const parsed = projectConfigSchema.parse({ name: "my-app", features: ["eve", "i18n"] });
+    expect(parsed.features.sort() as string[]).toEqual(["agent", "i18n"].sort() as string[]);
   });
 
   it("rejects invalid feature", () => {
@@ -130,12 +135,12 @@ describe("projectConfigSchema", () => {
       name: "my-app",
       mode: "single",
       billing: ["stripe", "chargily"],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
       database: "postgres",
     });
     expect(parsed.mode).toBe("single");
     expect(parsed.billing).toEqual(["stripe", "chargily"]);
-    expect(parsed.features).toEqual(["eve", "i18n"]);
+    expect(parsed.features).toEqual(["agent", "i18n"]);
     expect(parsed.database).toBe("postgres");
   });
 

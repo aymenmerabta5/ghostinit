@@ -50,7 +50,7 @@ function files(router: "next" | "tanstack", all = true) {
     hasAdminNavigation: all,
     hasPdf: all,
     hasMessaging: all,
-    navigation: { eve: all, notifications: all, storage: all, featureFlags: all, jobs: all },
+    navigation: { agent: all, notifications: all, storage: all, featureFlags: all, jobs: all },
   });
   return (name: string) =>
     [...output]

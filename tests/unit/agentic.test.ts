@@ -10,8 +10,8 @@ const guidancePaths = [
 ] as const;
 
 for (const framework of ["nextjs", "tanstack-start"] as const) {
-  for (const hasEve of [false, true]) {
-    describe(`generated contributor guidance: ${framework}, eve=${hasEve}`, () => {
+  for (const hasHarness of [false, true]) {
+    describe(`generated contributor guidance: ${framework}, agent=${hasHarness}`, () => {
       const files = generateProjectFiles(
         {
           name: "guidance-app",
@@ -20,7 +20,7 @@ for (const framework of ["nextjs", "tanstack-start"] as const) {
           mode: "monorepo",
           preset: "saas",
           billing: [],
-          features: hasEve ? ["eve"] : [],
+          features: hasHarness ? ["agent"] : [],
           database: "postgres",
           framework,
           apps: ["web"],
@@ -46,7 +46,7 @@ for (const framework of ["nextjs", "tanstack-start"] as const) {
         expect(cursor?.content).toEndWith(agents);
       });
 
-      it("documents the emitted application packages and selected Eve capability", () => {
+      it("documents the emitted application packages and selected Agent capability", () => {
         for (const packagePath of [
           "apps/web",
           "packages/api",
@@ -57,8 +57,8 @@ for (const framework of ["nextjs", "tanstack-start"] as const) {
           expect(agents).toContain(`\`${packagePath}\``);
           expect(files.some(({ path }) => path === `${packagePath}/package.json`)).toBe(true);
         }
-        expect(agents.includes("`apps/eve`")).toBe(hasEve);
-        expect(files.some(({ path }) => path === "apps/eve/package.json")).toBe(hasEve);
+        expect(agents.includes("`apps/harness`")).toBe(hasHarness);
+        expect(files.some(({ path }) => path === "apps/harness/package.json")).toBe(hasHarness);
       });
 
       it("keeps repository quality gates in every tool's instructions", () => {

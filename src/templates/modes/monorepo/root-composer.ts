@@ -45,7 +45,7 @@ export function rootComposerFiles(
     api: addonMap ? hasAddon(addonMap, "api") : true,
     auth: addonMap ? hasAddon(addonMap, "auth") : true,
     pdf: addonMap ? hasAddon(addonMap, "pdf") : false,
-    eve: addonMap ? hasAddon(addonMap, "eve") : false,
+    agent: addonMap ? hasAddon(addonMap, "agent") : false,
   };
   const raw = genRootFiles(
     projectName,
@@ -62,7 +62,7 @@ export function rootComposerFiles(
     hasWeb: effectiveApps.includes("web" as AppName),
     hasMobile: effectiveApps.includes("mobile" as AppName),
     hasDesktop: effectiveApps.includes("desktop" as AppName),
-    hasEve: profile.eve,
+    hasHarness: profile.agent,
   };
   const filteredExample = filteredEnvExample(
     projectName,

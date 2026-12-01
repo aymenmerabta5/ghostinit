@@ -44,7 +44,7 @@ export type FrameworkName = (typeof availableFrameworks)[number];
 export const availableApps = ["web", "mobile", "desktop"] as const;
 export type AppName = (typeof availableApps)[number];
 
-export const availableFeatures = ["eve", "i18n"] as const;
+export const availableFeatures = ["agent", "i18n"] as const;
 export type FeatureName = (typeof availableFeatures)[number];
 
 export const availableFeatureFlagProviders = ["posthog", "none"] as const;
@@ -75,7 +75,7 @@ export const optionalAddons = [
   "analytics",
   "cache",
   "i18n",
-  "eve",
+  "agent",
   "pdf",
   "messaging",
   "storage",
@@ -100,7 +100,7 @@ export const presetDefaults: Record<
     analytics: boolean;
     cache: CacheProvider;
     database: DatabaseProvider;
-    eve: boolean;
+    agent: boolean;
     i18n: boolean;
     pdf: boolean;
     messaging: boolean;
@@ -117,7 +117,7 @@ export const presetDefaults: Record<
     analytics: true,
     cache: "none",
     database: "postgres",
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,
@@ -133,7 +133,7 @@ export const presetDefaults: Record<
     analytics: false,
     cache: "none",
     database: "none",
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,
@@ -149,7 +149,7 @@ export const presetDefaults: Record<
     analytics: false,
     cache: "none",
     database: "none",
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,
@@ -249,11 +249,11 @@ export function parseBillingInput(input?: string): BillingProviderName[] {
  * Parse features input:
  * - "none"/""/undefined -> []
  * - comma-separated, case-insensitive, deduped, trimmed
- *   e.g. "eve,i18n" => ["eve","i18n"]
- *        "eve, eve , EVE" => ["eve"]
+ *   e.g. "agent,i18n" => ["agent","i18n"]
+ *        "agent, agent , EVE" => ["agent"]
  *
  * Unknown tokens are ignored when at least one known token exists
- * (forward-compatibility: "eve,unknown" => ["eve"]).
+ * (forward-compatibility: "agent,unknown" => ["agent"]).
  * If input is non-empty and result would be empty and contains no explicit
  * "none", we throw ValidationError to avoid silent fallback for fully
  * unknown feature (mirror parseBillingInput logic).
@@ -272,8 +272,9 @@ export function parseFeaturesInput(input?: string): FeatureName[] {
   for (const raw of parts) {
     const p = raw.trim().toLowerCase();
     if (p === "" || p === "none") continue;
-    if ((availableFeatures as readonly string[]).includes(p)) {
-      const typed = p as FeatureName;
+    const normalizedFeature = p === "eve" ? "agent" : p;
+    if ((availableFeatures as readonly string[]).includes(normalizedFeature)) {
+      const typed = normalizedFeature as FeatureName;
       if (!result.includes(typed)) result.push(typed);
     }
     // Unknown tokens intentionally ignored for partial matches,
@@ -696,7 +697,7 @@ export interface BuildAddonMapInput {
   api?: boolean;
   email?: boolean;
   analytics?: boolean;
-  eve?: boolean;
+  agent?: boolean;
   i18n?: boolean;
   pdf?: boolean;
   messaging?: boolean;
@@ -781,7 +782,7 @@ export function buildAddonInstallerMap(input: BuildAddonMapInput): AddonInstalle
     if (input.api !== undefined) map["api"] = { inUse: input.api };
     if (input.email !== undefined) map["email"] = { inUse: input.email };
     if (input.analytics !== undefined) map["analytics"] = { inUse: input.analytics };
-    if (input.eve !== undefined) map["eve"] = { inUse: input.eve };
+    if (input.agent !== undefined) map["agent"] = { inUse: input.agent };
     if (input.i18n !== undefined) map["i18n"] = { inUse: input.i18n };
     if (input.pdf !== undefined) map["pdf"] = { inUse: input.pdf };
     if (input.messaging !== undefined) map["messaging"] = { inUse: input.messaging };
@@ -796,12 +797,12 @@ export function buildAddonInstallerMap(input: BuildAddonMapInput): AddonInstalle
   for (const m of availableModes) map[m] = { inUse: m === input.mode };
   for (const d of availableDatabases) map[d] = { inUse: false };
   map[input.database] = { inUse: true };
-  // features + unified eve/i18n handling (features kept for backward compat, but new map uses eve/i18n direct)
-  const eveInUse =
-    input.eve !== undefined ? input.eve : input.features.includes("eve" as FeatureName);
+  // features + unified agent/i18n handling (features kept for backward compat, but new map uses agent/i18n direct)
+  const harnessInUse =
+    input.agent !== undefined ? input.agent : input.features.includes("agent" as FeatureName);
   const i18nInUse =
     input.i18n !== undefined ? input.i18n : input.features.includes("i18n" as FeatureName);
-  map["eve"] = { inUse: eveInUse };
+  map["agent"] = { inUse: harnessInUse };
   map["i18n"] = { inUse: i18nInUse };
   // pdf is opt-in toggle (default false) for all presets
   const pdfInUse = input.pdf === true;

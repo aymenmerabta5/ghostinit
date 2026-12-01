@@ -82,7 +82,7 @@ const DESKTOP_SERVER_ONLY_ENV_NAMES = [
   "CHARGILY_SECRET_KEY",
   "CHARGILY_WEBHOOK_SECRET",
   "DATABASE_URL",
-  "EVE_INTERNAL_AUTH_SECRET",
+  "HARNESS_INTERNAL_AUTH_SECRET",
   "GITHUB_CLIENT_SECRET",
   "GOOGLE_CLIENT_SECRET",
   "NOTIFICATION_TOKEN_ENCRYPTION_KEY",
@@ -374,7 +374,7 @@ describeE2E("e2e: installed production builds (E2E_BUILD=1 opt-in)", () => {
   ): Promise<void> {
     // Next's stock CLI accepts its bind address only through --hostname. Configure
     // that supported flag before audited bootstrap/build; root start and all
-    // Eve/jobs supervision remain the generated production lifecycle.
+    // Agent/jobs supervision remain the generated production lifecycle.
     if (options.stockNextLoopback) await configureNextLoopbackStart(projectRoot);
     const install = await runCommand(
       BUN_EXECUTABLE,
@@ -594,13 +594,13 @@ describeE2E("e2e: installed production builds (E2E_BUILD=1 opt-in)", () => {
 
   for (const provider of ["stripe", "paddle", "polar"] as const)
     it(
-      `builds and starts ${provider},chargily,manual billing with Eve`,
+      `builds and starts ${provider},chargily,manual billing with Agent`,
       async () => {
         expect(E2E_BUILD_ENABLED).toBe(true);
         const projectRoot = await createProject(`billing-${provider}`, [
           "--billing",
           `${provider},chargily,manual`,
-          "--with-eve",
+          "--with-agent",
         ]);
         await installAndVerify(projectRoot, `billing-${provider}`, {
           stockNextLoopback: true,
@@ -659,7 +659,7 @@ describeE2E("e2e: installed production builds (E2E_BUILD=1 opt-in)", () => {
 
   for (const mode of ["single", "monorepo"] as const) {
     it(
-      mode + " Next with Eve, messaging and server capabilities builds and starts",
+      mode + " Next with Agent, messaging and server capabilities builds and starts",
       async () => {
         expect(E2E_BUILD_ENABLED).toBe(true);
         const projectRoot = await createProject("custom-heavy", [
@@ -675,7 +675,7 @@ describeE2E("e2e: installed production builds (E2E_BUILD=1 opt-in)", () => {
           "--with-api",
           "--with-email",
           "--with-analytics",
-          "--with-eve",
+          "--with-agent",
           "--with-i18n",
           "--with-pdf",
           "--with-messaging",

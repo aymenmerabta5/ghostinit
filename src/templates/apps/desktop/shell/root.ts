@@ -45,7 +45,7 @@ function desktopAppShellContent(
   ].join("");
   const authenticatedNavigation = [
     capabilities.hasAuth ? routeLink("/dashboard", translated("dashboard", "Dashboard")) : "",
-    capabilities.hasEve ? routeLink("/agent", translated("agent", "Agent")) : "",
+    capabilities.hasHarness ? routeLink("/agent", translated("agent", "Agent")) : "",
     capabilities.hasAuth ? routeLink("/settings", translated("settings", "Settings")) : "",
     capabilities.hasAuth && capabilities.hasApi
       ? routeLink("/workspace", translated("workspace", "Workspace"))
@@ -70,7 +70,7 @@ function desktopAppShellContent(
     capabilities.hasApi ? "oRPC + TanStack Query" : translated("localRenderer", "Local renderer"),
     capabilities.hasAuth ? "Better Auth" : translated("noIdentityRuntime", "No identity runtime"),
     ...(capabilities.hasAuth ? ["safeStorage"] : []),
-    ...(capabilities.hasEve ? [translated("eveApi", "Eve via /api/agent")] : []),
+    ...(capabilities.hasHarness ? [translated("harnessApi", "Harness via /api/agent")] : []),
     "electron-updater",
   ].join(" • ");
   const apiLocation = capabilities.hasApi
@@ -157,7 +157,7 @@ function protectedPaths(capabilities: DesktopCapabilities): string[] {
         [capabilities.hasJobs, "/jobs"],
         [capabilities.hasBilling, "/billing"],
         [capabilities.hasPdf, "/pdf"],
-        [capabilities.hasEve, "/agent"],
+        [capabilities.hasHarness, "/agent"],
       ] as const
     )
       .filter(([enabled]) => enabled)

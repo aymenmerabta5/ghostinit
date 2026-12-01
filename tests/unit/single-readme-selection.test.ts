@@ -10,7 +10,7 @@ interface ReadmeCase {
   billing: BillingProviderName[];
   auth: boolean;
   email: boolean;
-  eve?: boolean;
+  agent?: boolean;
 }
 
 const CASES: ReadmeCase[] = [
@@ -56,13 +56,13 @@ const CASES: ReadmeCase[] = [
     email: true,
   },
   {
-    name: "postgres-eve",
+    name: "postgres-agent",
     database: "postgres",
     deploy: "none",
     billing: [],
     auth: true,
     email: true,
-    eve: true,
+    agent: true,
   },
 ];
 
@@ -119,7 +119,7 @@ describe("single web README describes the compiled selection", () => {
           withApi: selected.auth,
           withEmail: selected.email,
           withAnalytics: false,
-          withEve: selected.eve ?? false,
+          withAgent: selected.agent ?? false,
           withI18n: false,
           withPdf: false,
           withMessaging: false,

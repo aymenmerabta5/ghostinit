@@ -17,7 +17,11 @@ import {
 } from "./fragments/expo/native.js";
 import { convexClientProviderExpoContent } from "./fragments/convex-providers.js";
 import { expoAnalyticsFiles } from "./fragments/expo/analytics.js";
-import { expoEveFiles, eveProtocolAcceptanceFile, eveProtocolFile } from "./fragments/eve/index.js";
+import {
+  expoHarnessFiles,
+  harnessProtocolAcceptanceFile,
+  harnessProtocolFile,
+} from "./fragments/harness/index.js";
 import { platformI18nFiles } from "./fragments/platform-i18n.js";
 import { resolveExpoCapabilities, type ExpoFeatureInput } from "./expo-core.js";
 import { nativeQueryRegressionFile } from "./fragments/expo/query-tests.js";
@@ -26,10 +30,10 @@ import { canonicalQueryAuthHookContent } from "./fragments/query-auth.js";
 function headerContent(
   hasBilling: boolean,
   hasI18n: boolean,
-  hasEve: boolean,
+  hasHarness: boolean,
   hasPdf: boolean,
 ): string {
-  const content = expoHeaderContent(hasI18n, hasEve, hasPdf);
+  const content = expoHeaderContent(hasI18n, hasHarness, hasPdf);
   if (hasBilling) return content;
   const billingLabel = hasI18n ? '{t("billing")}' : "Billing";
   return content.replace(
@@ -68,7 +72,7 @@ export function expoComponentFiles(input: ExpoFeatureInput = false): TemplateFil
         headerContent(
           capabilities.hasBilling,
           capabilities.hasI18n,
-          capabilities.hasEve,
+          capabilities.hasHarness,
           capabilities.hasPdf,
         ),
         capabilities.hasI18n,
@@ -94,11 +98,11 @@ export function expoComponentFiles(input: ExpoFeatureInput = false): TemplateFil
   if (capabilities.hasAnalytics) {
     files.push(...expoAnalyticsFiles("monorepo"));
   }
-  if (capabilities.hasEve) {
+  if (capabilities.hasHarness) {
     files.push(
-      eveProtocolFile("expo", "monorepo"),
-      ...expoEveFiles("monorepo", capabilities.hasI18n),
-      eveProtocolAcceptanceFile("expo", "monorepo"),
+      harnessProtocolFile("expo", "monorepo"),
+      ...expoHarnessFiles("monorepo", capabilities.hasI18n),
+      harnessProtocolAcceptanceFile("expo", "monorepo"),
     );
   }
   if (capabilities.hasI18n) {

@@ -38,7 +38,7 @@ function generate(mode: Mode, framework: Framework, i18n: boolean, auth = true):
       api: auth,
       email: auth,
       analytics: false,
-      eve: false,
+      agent: false,
       i18n,
     }),
     { dryRun: false, validate: true },

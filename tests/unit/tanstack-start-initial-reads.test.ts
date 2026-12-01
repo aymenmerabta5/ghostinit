@@ -23,7 +23,7 @@ function plan(
     preset: "custom",
     cache: "none",
     deploy: "none",
-    withEve: true,
+    withAgent: true,
     withMessaging: true,
     withStorage: true,
     withJobs: true,
@@ -166,7 +166,7 @@ describe("TanStack Start-native initial reads", () => {
       "getInitialStorage",
       "getInitialJobs",
       "getInitialPdf",
-      "getInitialEve",
+      "getInitialHarness",
     ]) {
       expect(serverFunctions).not.toContain(unsupported);
     }
@@ -186,7 +186,7 @@ describe("TanStack Start-native initial reads", () => {
     expect(pdfClient).toContain('method: "POST"');
     expect(pdfClient).toContain('"/api/pdf"');
     expect(read(generated, "monorepo", "src/routes/agent.tsx")).toContain(
-      "Eve output is a user-triggered stream",
+      "Agent output is a user-triggered stream",
     );
   });
 

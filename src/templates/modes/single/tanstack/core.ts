@@ -1,5 +1,8 @@
 import { singleGlobalsCss } from "../core/css.js";
-import { eveNitroResolverHooks, eveNitroResolverPreamble } from "../../../eve/config.js";
+import {
+  harnessNitroResolverHooks,
+  harnessNitroResolverPreamble,
+} from "../../../harness/config.js";
 import {
   tanstackSecurityPolicyDeclaration,
   viteSecurityHeaders as sharedViteSecurityHeaders,
@@ -8,22 +11,22 @@ import {
 export function singleNitroConfigTanstackContent(
   hasWebSocketMessaging = false,
   preset: "bun" | "node-server" | "vercel" = "bun",
-  hasEve = false,
+  hasHarness = false,
   _hasPostgres = true,
   hasConvex = false,
   hasPaddle = false,
 ): string {
   return [
     "import { defineNitroConfig } from 'nitro/config'",
-    ...(hasEve ? eveNitroResolverPreamble(true).trimEnd().split("\n") : []),
+    ...(hasHarness ? harnessNitroResolverPreamble(true).trimEnd().split("\n") : []),
     "",
     tanstackSecurityPolicyDeclaration(hasConvex, hasPaddle),
     "",
     "export default defineNitroConfig({",
-    hasEve
-      ? `  preset: process.env.GHOSTINIT_EVE_RUNTIME === '1' ? (process.env.VERCEL ? 'vercel' : 'node-server') : '${preset}',`
+    hasHarness
+      ? `  preset: process.env.GHOSTINIT_HARNESS_RUNTIME === '1' ? (process.env.VERCEL ? 'vercel' : 'node-server') : '${preset}',`
       : `  preset: '${preset}',`,
-    ...(hasEve ? eveNitroResolverHooks(true).split("\n") : []),
+    ...(hasHarness ? harnessNitroResolverHooks(true).split("\n") : []),
     ...(hasWebSocketMessaging ? ["  serverDir: 'server',"] : []),
     ...(hasWebSocketMessaging ? ["  experimental: { websocket: true },"] : []),
     ...(hasWebSocketMessaging
@@ -88,10 +91,10 @@ export function singleViteConfigTanstackContent(
     "import { fileURLToPath } from 'node:url'",
     "",
     `const includeNitroInDev = ${hasWebSocketMessaging};`,
-    "const isEveRuntime = process.env.GHOSTINIT_EVE_RUNTIME === '1';",
+    "const isHarnessRuntime = process.env.GHOSTINIT_HARNESS_RUNTIME === '1';",
     "",
     "export default defineConfig(async ({ command }) => {",
-    "  if (isEveRuntime) return { plugins: [] };",
+    "  if (isHarnessRuntime) return { plugins: [] };",
     "  const [{ tanstackStart }, { default: viteReact }, { default: tailwindcss }, { nitro }] = await Promise.all([",
     "    import('@tanstack/react-start/plugin/vite'),",
     "    import('@vitejs/plugin-react'),",

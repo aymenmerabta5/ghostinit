@@ -51,7 +51,7 @@ function config(
     api: true,
     email: false,
     analytics: true,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,

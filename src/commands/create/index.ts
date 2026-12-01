@@ -42,7 +42,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
   let interactiveCustomApi: boolean | undefined;
   let interactiveCustomEmail: boolean | undefined;
   let interactiveCustomAnalytics: boolean | undefined;
-  let interactiveCustomEve: boolean | undefined;
+  let interactiveCustomHarness: boolean | undefined;
   let interactiveCustomI18n: boolean | undefined;
   let interactiveCustomPdf: boolean | undefined;
   let interactiveCustomMessaging: boolean | undefined;
@@ -69,7 +69,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
         ...(options.withApi ? ["api"] : []),
         ...(options.withEmail ? ["email"] : []),
         ...(options.withAnalytics ? ["analytics"] : []),
-        ...(options.withEve ? ["eve"] : []),
+        ...(options.withAgent ? ["agent"] : []),
         ...(options.withI18n ? ["i18n"] : []),
         ...(options.withPdf ? ["pdf"] : []),
         ...(options.withMessaging ? ["messaging"] : []),
@@ -101,7 +101,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
         else if (f === "__custom_api") interactiveCustomApi = true;
         else if (f === "__custom_email") interactiveCustomEmail = true;
         else if (f === "__custom_analytics") interactiveCustomAnalytics = true;
-        else if (f === "__custom_eve") interactiveCustomEve = true;
+        else if (f === "__custom_agent") interactiveCustomHarness = true;
         else if (f === "__custom_i18n") interactiveCustomI18n = true;
         else if (f === "__custom_pdf") interactiveCustomPdf = true;
         else if (f === "__custom_messaging") interactiveCustomMessaging = true;
@@ -116,7 +116,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
       if (interactiveCustomApi === undefined) interactiveCustomApi = false;
       if (interactiveCustomEmail === undefined) interactiveCustomEmail = false;
       if (interactiveCustomAnalytics === undefined) interactiveCustomAnalytics = false;
-      if (interactiveCustomEve === undefined) interactiveCustomEve = false;
+      if (interactiveCustomHarness === undefined) interactiveCustomHarness = false;
       if (interactiveCustomI18n === undefined) interactiveCustomI18n = false;
       if (interactiveCustomPdf === undefined) interactiveCustomPdf = false;
       if (interactiveCustomMessaging === undefined) interactiveCustomMessaging = false;
@@ -124,10 +124,10 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
       if (interactiveCustomNotifications === undefined) interactiveCustomNotifications = false;
       if (interactiveCustomFeatureFlags === undefined) interactiveCustomFeatureFlags = false;
       if (interactiveCustomJobs === undefined) interactiveCustomJobs = false;
-      // Also handle eve/i18n via separate features multiselect when custom (if user selected via features)
-      if (rawFeatures.includes("eve" as string)) interactiveCustomEve = true;
+      // Also handle agent/i18n via separate features multiselect when custom (if user selected via features)
+      if (rawFeatures.includes("agent" as string)) interactiveCustomHarness = true;
       if (rawFeatures.includes("i18n" as string)) interactiveCustomI18n = true;
-      rawFeatures = rawFeatures.filter((f) => f !== "eve" && f !== "i18n") as unknown as string[];
+      rawFeatures = rawFeatures.filter((f) => f !== "agent" && f !== "i18n") as unknown as string[];
     }
     // Also handle __custom_pdf for saas preset (pdf via features multiselect)
     if (rawFeatures && rawFeatures.includes("__custom_pdf")) {
@@ -179,7 +179,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
     withApi: interactiveCustomApi ?? options.withApi,
     withEmail: interactiveCustomEmail ?? options.withEmail,
     withAnalytics: interactiveCustomAnalytics ?? options.withAnalytics,
-    withEve: interactiveCustomEve ?? options.withEve,
+    withAgent: interactiveCustomHarness ?? options.withAgent,
     withI18n: interactiveCustomI18n ?? options.withI18n,
     withPdf: interactiveCustomPdf ?? options.withPdf,
     withMessaging: interactiveCustomMessaging ?? options.withMessaging,

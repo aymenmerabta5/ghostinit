@@ -99,8 +99,8 @@ describe("Paddle application-owned adapter architecture", () => {
           name: "web",
           private: true,
           dependencies: {
-            "@paddle/paddle-js": "1.6.5",
-            "@paddle/paddle-node-sdk": "3.10.0",
+            "@paddle/paddle-js": "1.6.6",
+            "@paddle/paddle-node-sdk": "3.12.0",
             "server-only": "0.0.1",
           },
         }),

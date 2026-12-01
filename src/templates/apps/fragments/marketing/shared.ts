@@ -5,7 +5,7 @@ export interface MarketingOptions {
   readonly hasAuth: boolean;
   readonly hasApi: boolean;
   readonly hasBilling: boolean;
-  readonly hasEve: boolean;
+  readonly hasHarness: boolean;
   readonly database: "postgres" | "convex" | "none";
 }
 
@@ -13,7 +13,7 @@ export const noMarketingCapabilities: MarketingOptions = {
   hasAuth: false,
   hasApi: false,
   hasBilling: false,
-  hasEve: false,
+  hasHarness: false,
   database: "none",
 };
 

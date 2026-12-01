@@ -11,7 +11,7 @@ export interface ExpoRootLayoutOptions {
   hasBilling?: boolean;
   hasAnalytics?: boolean;
   hasEmail?: boolean;
-  hasEve?: boolean;
+  hasHarness?: boolean;
   hasFeatureFlags?: boolean;
   hasI18n?: boolean;
   hasJobs?: boolean;
@@ -29,7 +29,7 @@ function expoProvidersContent(options: ExpoRootLayoutOptions = {}): string {
   const hasBilling = options.hasBilling ?? true;
   const hasAnalytics = options.hasAnalytics ?? false;
   const hasEmail = options.hasEmail ?? true;
-  const hasEve = options.hasEve ?? false;
+  const hasHarness = options.hasHarness ?? false;
   const hasFeatureFlags = options.hasFeatureFlags ?? false;
   const hasI18n = options.hasI18n ?? false;
   const hasJobs = options.hasJobs ?? false;
@@ -52,8 +52,8 @@ ${hasMessaging ? `        <Stack.Screen name="(app)/messages" options={{ title: 
   const billingScreen = hasBilling
     ? `        <Stack.Screen name="billing" options={{ title: ${i18n.value("billing", "Billing")} }} />\n`
     : "";
-  const eveScreen = hasEve
-    ? `        <Stack.Screen name="agent" options={{ title: ${i18n.value("agent", "Eve agent")} }} />\n`
+  const harnessScreen = hasHarness
+    ? `        <Stack.Screen name="agent" options={{ title: ${i18n.value("agent", "Harness agent")} }} />\n`
     : "";
   const pdfScreen = hasPdf
     ? `        <Stack.Screen name="pdf" options={{ title: ${i18n.value("pdf", "PDF")} }} />\n`
@@ -74,7 +74,7 @@ ${hasMessaging ? `        <Stack.Screen name="(app)/messages" options={{ title: 
     hasAuth && hasEmail
       ? `        <Stack.Screen name="2fa" options={{ title: ${i18n.value("twoFactor", "Two-factor authentication")} }} />\n`
       : "";
-  const authenticatedScreens = `${accountScreens}${billingScreen}${eveScreen}${pdfScreen}${notificationScreen}${storageScreen}${jobsScreen}`;
+  const authenticatedScreens = `${accountScreens}${billingScreen}${harnessScreen}${pdfScreen}${notificationScreen}${storageScreen}${jobsScreen}`;
   const protectedScreens =
     hasAuth && authenticatedScreens
       ? `        <Stack.Protected guard={isAuthenticated}>\n${authenticatedScreens}        </Stack.Protected>\n`

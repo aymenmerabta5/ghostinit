@@ -3,7 +3,7 @@ import { agentsComposerFiles } from "../../src/templates/modes/monorepo/agents-c
 import { desktopRouteSettingsContent } from "../../src/templates/apps/desktop/index.js";
 import { desktopSettingsFeatureFiles } from "../../src/templates/apps/fragments/settings/native-desktop.js";
 import { startDatabaseFiles } from "../../src/templates/database.js";
-import { skillGhostinitWorkflow } from "../../src/templates/eve/skills/workflow.js";
+import { skillGhostinitWorkflow } from "../../src/templates/harness/skills/workflow.js";
 import { readmeSingle } from "../../src/templates/modes/single/fragments/docs.js";
 
 describe("portable generated guidance", () => {

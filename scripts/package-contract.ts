@@ -26,6 +26,10 @@ const PACKED_ROOT_FILES = new Set([
   "VISION.md",
   "CHANGELOG.md",
   "LICENSE",
+  // Bun 1.4.5 writes a packer marker into every tarball it produces. It is
+  // packer metadata rather than package content, but it ships inside the
+  // closure, so the allowlist has to name it explicitly.
+  ".bun-tag",
   ...Object.values(PACKED_PATCHED_DEPENDENCIES),
 ]);
 const PACKED_PREFIXES = [

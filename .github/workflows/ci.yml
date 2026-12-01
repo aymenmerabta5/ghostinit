@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - name: Install frozen dependencies
@@ -98,7 +98,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - name: Install frozen dependencies
@@ -164,7 +164,7 @@ jobs:
           node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - name: Install frozen dependencies
@@ -186,7 +186,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - name: Install frozen dependencies
@@ -232,7 +232,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - name: Install frozen dependencies

@@ -6,7 +6,7 @@ export function desktopRouteTreeGenContent(
   const routes = [
     { name: "IndexRoute", path: "index", enabled: true },
     { name: "DashboardRoute", path: "dashboard", enabled: capabilities.hasAuth },
-    { name: "AgentRoute", path: "agent", enabled: capabilities.hasEve },
+    { name: "AgentRoute", path: "agent", enabled: capabilities.hasHarness },
     { name: "SettingsRoute", path: "settings", enabled: capabilities.hasAuth },
     {
       name: "WorkspaceRoute",

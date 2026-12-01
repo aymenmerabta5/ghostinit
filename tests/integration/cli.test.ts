@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { cwd } from "node:process";
-import { eve as eveVersions, runtime } from "../../packages/versions/src/index.js";
+import { eve as harnessVersions, runtime } from "../../packages/versions/src/index.js";
 
 const CLI = join(cwd(), "dist", "cli.js");
 
@@ -298,7 +298,7 @@ describe("ghostinit CLI", () => {
     expect(webPackage.scripts.test).toContain("bun test");
   });
 
-  it("creates agentic files and eve app", () => {
+  it("creates agentic files and the harness app", () => {
     const result = spawnSync(
       "node",
       [
@@ -329,7 +329,7 @@ describe("ghostinit CLI", () => {
     expect(agents).toContain("Quality Gates");
     expect(agents).toContain("agentic-smoke");
     expect(agents).toContain("ghostinit check");
-    expect(agents).toContain("apps/eve");
+    expect(agents).toContain("apps/harness");
 
     // Cursor + windsurf
     expect(existsSync(join(projectRoot, ".cursor", "rules", "ghostinit.mdc"))).toBe(true);
@@ -349,27 +349,32 @@ describe("ghostinit CLI", () => {
     expect(startDb).toContain("#!/usr/bin/env bash");
     expect(startDb).toContain("docker");
 
-    // Eve app — real framework apps/eve/ not packages/eve
-    expect(existsSync(join(projectRoot, "apps", "eve", "package.json"))).toBe(true);
-    expect(existsSync(join(projectRoot, "apps", "eve", "agent", "agent.ts"))).toBe(true);
-    expect(existsSync(join(projectRoot, "apps", "eve", "agent", "instructions.md"))).toBe(true);
+    // Agent app — real framework apps/harness/ not packages/eve
+    expect(existsSync(join(projectRoot, "apps", "harness", "package.json"))).toBe(true);
+    expect(existsSync(join(projectRoot, "apps", "harness", "agent", "agent.ts"))).toBe(true);
+    expect(existsSync(join(projectRoot, "apps", "harness", "agent", "instructions.md"))).toBe(true);
     expect(
-      existsSync(join(projectRoot, "apps", "eve", "agent", "tools", "scaffold_module.ts")),
+      existsSync(join(projectRoot, "apps", "harness", "agent", "tools", "scaffold_module.ts")),
     ).toBe(true);
     expect(
-      existsSync(join(projectRoot, "apps", "eve", "agent", "skills", "ghostinit-workflow.md")),
+      existsSync(join(projectRoot, "apps", "harness", "agent", "skills", "ghostinit-workflow.md")),
     ).toBe(true);
-    expect(existsSync(join(projectRoot, "apps", "eve", "agent", "channels", "eve.ts"))).toBe(true);
     expect(
-      existsSync(join(projectRoot, "apps", "eve", "agent", "schedules", "sync-check.md")),
+      existsSync(join(projectRoot, "apps", "harness", "agent", "channels", "harness.ts")),
+    ).toBe(true);
+    expect(
+      existsSync(join(projectRoot, "apps", "harness", "agent", "schedules", "sync-check.md")),
     ).toBe(true);
 
-    const evePkg = JSON.parse(
-      fs.readFileSync(join(projectRoot, "apps", "eve", "package.json"), "utf-8"),
+    const harnessPkg = JSON.parse(
+      fs.readFileSync(join(projectRoot, "apps", "harness", "package.json"), "utf-8"),
     );
-    expect(evePkg.dependencies.eve).toBe(eveVersions.eve);
+    expect(harnessPkg.dependencies.eve).toBe(harnessVersions.eve);
 
-    const agentTs = fs.readFileSync(join(projectRoot, "apps", "eve", "agent", "agent.ts"), "utf-8");
+    const agentTs = fs.readFileSync(
+      join(projectRoot, "apps", "harness", "agent", "agent.ts"),
+      "utf-8",
+    );
     expect(agentTs).toContain("defineAgent");
     expect(agentTs).toContain("claude-sonnet-5");
   });

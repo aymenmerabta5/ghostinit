@@ -20,7 +20,7 @@ function config(overrides: Partial<ProjectConfig>): ProjectConfig {
     api: true,
     email: true,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     billing: [],

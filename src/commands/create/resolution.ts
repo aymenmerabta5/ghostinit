@@ -33,7 +33,7 @@ export interface CreateResolutionInput {
   readonly withApi?: boolean;
   readonly withEmail?: boolean;
   readonly withAnalytics?: boolean;
-  readonly withEve?: boolean;
+  readonly withAgent?: boolean;
   readonly withI18n?: boolean;
   readonly withPdf?: boolean;
   readonly withMessaging?: boolean;
@@ -80,7 +80,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
   let api = preset === "saas";
   let email = preset === "saas";
   let analytics = preset === "saas";
-  let eve = input.features.includes("eve");
+  let agent = input.features.includes("agent");
   let i18n = input.features.includes("i18n");
   let pdf = false;
   let messaging = false;
@@ -94,7 +94,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     api = input.withApi === true;
     email = input.withEmail === true;
     analytics = input.withAnalytics === true;
-    eve = eve || input.withEve === true;
+    agent = agent || input.withAgent === true;
     i18n = i18n || input.withI18n === true;
     pdf = input.withPdf === true;
     messaging = input.withMessaging === true;
@@ -106,7 +106,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     if (input.withApi === true) api = true;
     if (input.withEmail === true) email = true;
     if (input.withAnalytics === true) analytics = true;
-    if (input.withEve === true) eve = true;
+    if (input.withAgent === true) agent = true;
     if (input.withI18n === true) i18n = true;
     if (input.withPdf === true) pdf = true;
     if (input.withMessaging === true) messaging = true;
@@ -119,7 +119,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     auth = true;
     api = true;
   }
-  if (eve || pdf) {
+  if (agent || pdf) {
     auth = true;
     api = true;
   }
@@ -139,7 +139,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     storage ? "storage" : undefined,
     input.cache !== "none" ? `cache:${input.cache}` : undefined,
     pdf ? "pdf" : undefined,
-    eve ? "eve" : undefined,
+    agent ? "agent" : undefined,
     notifications ? "notifications" : undefined,
     featureFlags !== "none" ? `feature-flags:${featureFlags}` : undefined,
     jobs ? "jobs" : undefined,
@@ -201,11 +201,11 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
       message: `Deploy target ${input.deploy} requires a server-capable web app`,
     };
   }
-  if (eve && (!api || !input.apps.includes("web"))) {
+  if (agent && (!api || !input.apps.includes("web"))) {
     return {
       ok: false,
       reason: "server-capable-web-app-required",
-      message: "Eve requires --with-api and a server-capable web app",
+      message: "Agent requires --with-api and a server-capable web app",
     };
   }
 
@@ -216,7 +216,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     mode: input.mode,
     framework: input.framework,
     billing: input.billing,
-    features: input.features.filter((feature) => feature !== "eve" && feature !== "i18n"),
+    features: input.features.filter((feature) => feature !== "agent" && feature !== "i18n"),
     database,
     apps: input.apps,
     preset,
@@ -226,7 +226,7 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     api,
     email,
     analytics,
-    eve,
+    agent,
     i18n,
     pdf,
     messaging,

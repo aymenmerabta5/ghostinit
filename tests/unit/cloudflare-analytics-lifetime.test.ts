@@ -49,7 +49,7 @@ function generated(
     withApi: true,
     withEmail: false,
     withAnalytics: true,
-    withEve: false,
+    withAgent: false,
     withI18n: false,
     withPdf: false,
     withMessaging: false,

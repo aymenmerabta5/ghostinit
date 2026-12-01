@@ -221,7 +221,7 @@
       "status": "deprecated",
       "v2": "capabilities",
       "reason": "The combined feature string hides independent capability configuration.",
-      "migration": "Use explicit --with-eve/--with-i18n or ghostinit.config.json; alias removal target is 3.0.0."
+      "migration": "Use explicit --with-agent/--with-i18n or ghostinit.config.json; the legacy eve token canonicalises to agent; alias removal target is 3.0.0."
     },
     {
       "name": "database",
@@ -302,10 +302,17 @@
     },
     {
       "name": "with-eve",
-      "status": "retained",
-      "v2": "capabilities.eve",
-      "reason": "Eve remains selectable.",
-      "migration": "Keep using --with-eve or set capabilities.eve."
+      "status": "changed",
+      "v2": "with-agent",
+      "reason": "The durable hybrid capability is canonicalised as agent; the generated application surface is apps/harness while the upstream eve package API keeps its name.",
+      "migration": "Use --with-agent or set capabilities.agent. --with-eve remains a deprecated alias; removal target is 3.0.0."
+    },
+    {
+      "name": "with-agent",
+      "status": "added",
+      "v2": "capabilities.agent",
+      "reason": "Agent names the durable hybrid capability that mounts the harness application and eve runtime integration.",
+      "migration": "Use --with-agent or set capabilities.agent; legacy --with-eve and the eve feature token canonicalise to agent."
     },
     {
       "name": "with-i18n",

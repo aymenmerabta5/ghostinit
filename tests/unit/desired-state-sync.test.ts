@@ -51,7 +51,7 @@ function config(enabled: boolean): ProjectConfig {
     api: true,
     email: false,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,

@@ -508,22 +508,22 @@ describe("V2 desired-state resolution", () => {
     );
     expect(i18n.ok).toBe(true);
 
-    const eve = resolveProjectConfig(
+    const agent = resolveProjectConfig(
       desired({
         mode: "monorepo",
         apps: [
           { id: "web", target: "nextjs", deploy: "none" },
           { id: "console", target: "tanstack-start", deploy: "none" },
         ],
-        capabilities: { eve: true },
+        capabilities: { agent: true },
       }),
     );
-    expect(eve.ok).toBe(true);
-    expect(eve.issues).not.toContainEqual(
+    expect(agent.ok).toBe(true);
+    expect(agent.issues).not.toContainEqual(
       expect.objectContaining({ code: "capability-client-target-unsupported" }),
     );
-    expect(eve.config?.enabledCapabilities).toEqual(["auth", "eve", "transport"]);
-    expect(eve.issues).not.toContainEqual(
+    expect(agent.config?.enabledCapabilities).toEqual(["agent", "auth", "transport"]);
+    expect(agent.issues).not.toContainEqual(
       expect.objectContaining({
         code: "capability-client-target-unsupported",
         path: "/apps/web/target",

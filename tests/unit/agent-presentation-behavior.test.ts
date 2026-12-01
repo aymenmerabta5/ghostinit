@@ -47,7 +47,7 @@ function agentHarness(mode: "single" | "monorepo", session: unknown) {
       FieldLabel: "FieldLabel",
       AgentHeader: "AgentHeader",
       AgentTranscript: "AgentTranscript",
-      useEveAgent: (options: unknown) => {
+      useHarnessAgent: (options: unknown) => {
         requests.push(options);
         return session;
       },
@@ -132,7 +132,7 @@ describe("focused agent presentation", () => {
       await flush();
     });
 
-    test(`${mode} workflow leaves messages, stream status and errors owned by the Eve SDK`, async () => {
+    test(`${mode} workflow leaves messages, stream status and errors owned by the eve SDK`, async () => {
       const originalMessages = Object.freeze([
         { id: "original", role: "assistant", parts: [{ type: "text", text: "Original" }] },
       ]);

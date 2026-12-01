@@ -381,8 +381,8 @@ export function resolveProjectConfig(desired: DesiredProjectConfig): ResolutionR
               ? `Postgres storage requires durable shared object storage and a persistent cleanup worker and cannot use the generated local-disk adapter on ${host.deploy}.`
               : isPdf
                 ? `PDF admission is process-local and cannot enforce global concurrency or per-actor limits on ${host.deploy}.`
-                : capability === "eve" && host.deploy === "cloudflare"
-                  ? "Eve requires a persistent Node.js sidecar and is not supported on Cloudflare Workers."
+                : capability === "agent" && host.deploy === "cloudflare"
+                  ? "Agent requires a persistent Node.js sidecar and is not supported on Cloudflare Workers."
                   : `${capability} is not supported on ${host.deploy} with ${backend.database}.`,
         suggestion: isMessaging
           ? "Use Fly or Docker, select Convex native realtime, or disable messaging."
@@ -392,8 +392,8 @@ export function resolveProjectConfig(desired: DesiredProjectConfig): ResolutionR
               ? "Use Fly or Docker, select Convex storage, or disable storage until an explicit external object-storage binding is configured."
               : isPdf
                 ? "Use the generated single-replica Fly or Docker profile, keep local execution to one web process, or add a shared transactional PDF admission adapter before scaling."
-                : capability === "eve" && host.deploy === "cloudflare"
-                  ? "Use Fly or Docker, or disable Eve until a Workers-native runtime adapter is available."
+                : capability === "agent" && host.deploy === "cloudflare"
+                  ? "Use Fly or Docker, or disable Agent until a Workers-native runtime adapter is available."
                   : "Select a deployment binding listed for this capability in the support catalog.",
       });
     }

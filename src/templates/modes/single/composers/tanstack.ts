@@ -118,13 +118,13 @@ import {
 import { useCopyHookSingleContent, useAuthHookSingleContent } from "../components/hooks.js";
 import { singleKernelTypesContent } from "../fragments/kernel.js";
 import { gitignoreSingle, readmeSingle } from "../fragments/docs.js";
-import { singleEveFiles } from "../eve.js";
+import { singleHarnessFiles } from "../harness.js";
 
 export function buildTanstackFiles(
   projectName: string,
   runtime: "node" | "bun",
   effectiveBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail: boolean,
   hasApi: boolean,
@@ -169,7 +169,7 @@ export function buildTanstackFiles(
         projectName,
         runtime,
         effectiveBilling,
-        hasEve,
+        hasHarness,
         hasI18n,
         isConvex,
         hasMessaging,
@@ -198,7 +198,7 @@ export function buildTanstackFiles(
         singleNitroConfigTanstackContent(
           hasMessaging && !isConvex,
           hasAddon(addonMap, "vercel") ? "vercel" : runtime === "node" ? "node-server" : "bun",
-          hasEve,
+          hasHarness,
           hasPostgres,
           isConvex,
           effectiveBilling.includes("paddle"),
@@ -217,7 +217,7 @@ export function buildTanstackFiles(
     hasAuth,
     hasApi,
     hasBilling,
-    hasEve,
+    hasHarness,
     database: isConvex ? "convex" : isNone ? "none" : "postgres",
   } as const;
   files.push(
@@ -470,7 +470,7 @@ export function buildTanstackFiles(
   files.push(
     readmeSingle(projectName, hasEmail, {
       framework: "tanstack-start",
-      hasEve,
+      hasHarness,
       database: dbType,
       deploy: deploy ?? (hasCloudflare ? "cloudflare" : "none"),
       billing: effectiveBilling,
@@ -480,7 +480,7 @@ export function buildTanstackFiles(
   files.push(
     filteredEnvExample(projectName, secrets, effectiveBilling, hasEmail, runtime, dbType, {
       framework: "tanstack-start",
-      hasEve,
+      hasHarness,
       hasMobile: false,
     }),
   );
@@ -493,7 +493,7 @@ export function buildTanstackFiles(
       dbType,
       {
         framework: "tanstack-start",
-        hasEve,
+        hasHarness,
         hasMobile: false,
       },
       hasEmail,
@@ -577,8 +577,8 @@ export function buildTanstackFiles(
     );
   }
 
-  if (hasEve) {
-    files.push(...singleEveFiles(projectName, runtime, "tanstack-start", effectiveBilling));
+  if (hasHarness) {
+    files.push(...singleHarnessFiles(projectName, runtime, "tanstack-start", effectiveBilling));
   }
 
   return files;

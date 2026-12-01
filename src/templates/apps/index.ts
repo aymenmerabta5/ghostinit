@@ -14,9 +14,9 @@ import type { TemplateFile } from "../shared.js";
 import type { AddonInstallerMap, BillingProviderName } from "../../lib/addons.js";
 import { hasAddon } from "../../lib/addons.js";
 import { BILLING_PROVIDERS } from "../../lib/constants.js";
-import { resolveHasEve } from "./fragments/features.js";
+import { resolveHasHarness } from "./fragments/features.js";
 
-type EveAndBillingInput =
+type HarnessAndBillingInput =
   | boolean
   | AddonInstallerMap
   | BillingProviderName[]
@@ -24,65 +24,65 @@ type EveAndBillingInput =
 
 export function appsFiles(
   runtime: "node" | "bun" = "bun",
-  addonsOrHasEve: EveAndBillingInput = false,
+  addonsOrHasHarness: HarnessAndBillingInput = false,
 ): TemplateFile[] {
   const hasApi =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "api")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "api")
       : true;
   return [
-    ...coreFiles(runtime, addonsOrHasEve),
-    ...pageFiles(addonsOrHasEve),
-    ...(hasApi ? apiFiles(addonsOrHasEve as AddonInstallerMap) : []),
-    ...componentFiles(addonsOrHasEve as AddonInstallerMap),
+    ...coreFiles(runtime, addonsOrHasHarness),
+    ...pageFiles(addonsOrHasHarness),
+    ...(hasApi ? apiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
+    ...componentFiles(addonsOrHasHarness as AddonInstallerMap),
     ...testFiles(runtime, "nextjs"),
   ];
 }
 
 export function tanstackStartFiles(
   runtime: "node" | "bun" = "bun",
-  addonsOrHasEve: EveAndBillingInput = false,
+  addonsOrHasHarness: HarnessAndBillingInput = false,
 ): TemplateFile[] {
   const hasEmail =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "email")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "email")
       : true;
   const hasApi =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "api")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "api")
       : true;
   const hasAuth =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "auth")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "auth")
       : true;
   const isConvex =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "convex")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "convex")
       : false;
   const isPostgres =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "postgres")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "postgres")
       : true;
   const hasI18n =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "i18n")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "i18n")
       : false;
   const hasBilling =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "billing") ||
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "billing") ||
         (["stripe", "chargily", "paddle", "polar", "manual"] as const).some((provider) =>
-          hasAddon(addonsOrHasEve as AddonInstallerMap, provider),
+          hasAddon(addonsOrHasHarness as AddonInstallerMap, provider),
         )
       : true;
-  const selectedBilling = Array.isArray(addonsOrHasEve)
-    ? addonsOrHasEve
-    : typeof addonsOrHasEve === "object"
+  const selectedBilling = Array.isArray(addonsOrHasHarness)
+    ? addonsOrHasHarness
+    : typeof addonsOrHasHarness === "object"
       ? BILLING_PROVIDERS.filter((provider) =>
-          hasAddon(addonsOrHasEve as AddonInstallerMap, provider),
+          hasAddon(addonsOrHasHarness as AddonInstallerMap, provider),
         )
       : BILLING_PROVIDERS;
   return [
-    ...tanstackCoreFiles(runtime, addonsOrHasEve),
+    ...tanstackCoreFiles(runtime, addonsOrHasHarness),
     ...tanstackPageFiles(
       hasEmail,
       isConvex,
@@ -92,21 +92,21 @@ export function tanstackStartFiles(
       hasI18n,
       hasBilling,
       selectedBilling,
-      resolveHasEve(addonsOrHasEve),
+      resolveHasHarness(addonsOrHasHarness),
     ),
-    ...(hasApi ? tanstackApiFiles(addonsOrHasEve as AddonInstallerMap) : []),
-    ...tanstackComponentFiles(addonsOrHasEve as AddonInstallerMap),
+    ...(hasApi ? tanstackApiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
+    ...tanstackComponentFiles(addonsOrHasHarness as AddonInstallerMap),
     ...testFiles(runtime, "tanstack-start"),
   ];
 }
 
 export function expoFiles(
   runtime: "node" | "bun" = "bun",
-  addonsOrHasEve: EveAndBillingInput = false,
+  addonsOrHasHarness: HarnessAndBillingInput = false,
 ): TemplateFile[] {
   return [
-    ...expoCoreFiles(runtime, addonsOrHasEve, addonsOrHasEve),
-    ...expoComponentFiles(addonsOrHasEve),
-    ...expoPageFiles(addonsOrHasEve),
+    ...expoCoreFiles(runtime, addonsOrHasHarness, addonsOrHasHarness),
+    ...expoComponentFiles(addonsOrHasHarness),
+    ...expoPageFiles(addonsOrHasHarness),
   ];
 }

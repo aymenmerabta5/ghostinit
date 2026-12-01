@@ -128,7 +128,7 @@
         "analytics",
         "i18n",
         "pdf",
-        "eve",
+        "agent",
         "notifications",
         "featureFlags",
         "jobs"
@@ -200,7 +200,7 @@
             "required": ["name", "version"],
             "properties": {
               "name": { "const": "bun" },
-              "version": { "const": "1.4.0" }
+              "version": { "const": "1.4.5" }
             }
           }
         }

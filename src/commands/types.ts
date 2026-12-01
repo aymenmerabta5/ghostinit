@@ -36,7 +36,7 @@ export interface GlobalOptions {
   withEmail?: boolean;
   withAnalytics?: boolean;
   withCache?: boolean;
-  withEve?: boolean;
+  withAgent?: boolean;
   withI18n?: boolean;
   withPdf?: boolean;
   withMessaging?: boolean;

@@ -42,8 +42,8 @@ function generatedRemainingCapabilities(mode: Mode, database: Database): Templat
       analytics: false,
       notifications: false,
       billing: [],
-      features: ["eve"],
-      eve: true,
+      features: ["agent"],
+      agent: true,
       pdf: true,
       messaging: true,
       storage: true,
@@ -295,9 +295,9 @@ describe("Next RSC-first application and Server Action boundaries", () => {
         );
 
         const agentQueries = content(files, `${root}src/features/agent/queries.ts`);
-        expect(agentQueries).toContain('useEveAgent({ host: "/api/agent" })');
+        expect(agentQueries).toContain('useHarnessAgent({ host: "/api/agent" })');
         expect(content(files, `${root}src/app/api/agent/[...path]/route.ts`)).toContain(
-          "handleEveFacadeRequest",
+          "handleHarnessFacadeRequest",
         );
 
         if (database === "postgres") {

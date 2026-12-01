@@ -78,7 +78,7 @@ describe("architecture checker — billing webhooks client-boundary HIGH for Cha
     webPkg({
       stripe: "22.5.0",
       "@chargily/chargily-pay": "2.1.0",
-      "@paddle/paddle-node-sdk": "3.10.0",
+      "@paddle/paddle-node-sdk": "3.12.0",
       "@polar-sh/sdk": "0.49.0",
     });
 

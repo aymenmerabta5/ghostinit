@@ -66,7 +66,9 @@ function environmentKeyIsEnabled(key: string, config: ResolvedProjectConfig): bo
     return config.backend !== false && config.backend.database === "convex";
   }
   if (upper.includes("RESEND") || upper.startsWith("EMAIL_")) return capabilities.email;
-  if (upper === "AI_GATEWAY_API_KEY" || upper.startsWith("EVE_")) return capabilities.eve;
+  if (upper === "AI_GATEWAY_API_KEY" || upper.startsWith("EVE_") || upper.startsWith("HARNESS_")) {
+    return capabilities.agent;
+  }
   if (upper === "NOTIFICATION_TOKEN_ENCRYPTION_KEY") return capabilities.notifications;
   if (upper.startsWith("JOB_")) return capabilities.jobs.enabled;
   if (

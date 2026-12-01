@@ -95,7 +95,7 @@ function webSurfacePaths(
       adapter: root ? [route] : [`${root}src/hooks/usePdf.ts`],
     };
   }
-  if (capability === "eve") {
+  if (capability === "agent") {
     const page = next ? `${root}src/app/agent/page.tsx` : `${root}src/routes/agent.tsx`;
     return { route: [page], adapter: [page] };
   }
@@ -174,16 +174,16 @@ function nativeSurfacePaths(
     const i18n = `${root}src/lib/i18n.tsx`;
     return { route: [i18n], adapter: [i18n] };
   }
-  if (capability === "eve" && target === "expo") {
+  if (capability === "agent" && target === "expo") {
     return {
       route: [`${root}app/agent.tsx`],
-      adapter: [`${root}src/lib/eve-client.ts`],
+      adapter: [`${root}src/lib/harness-client.ts`],
     };
   }
-  if (capability === "eve") {
+  if (capability === "agent") {
     return {
       route: [`${root}src/renderer/routes/agent.tsx`],
-      adapter: [`${root}src/renderer/lib/eve-client.ts`],
+      adapter: [`${root}src/renderer/lib/harness-client.ts`],
     };
   }
   if (capability === "i18n") {

@@ -39,7 +39,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       version: "0.1.0",
       mode: "monorepo",
       billing: ["chargily", globalProvider],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
       database: "postgres",
       framework: "nextjs",
       apps: ["web", "mobile"],

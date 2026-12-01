@@ -48,7 +48,14 @@ describe("strict Bun security reports", () => {
     for (const file of ["package.json", "packages/consumer/package.json"]) {
       const edits = declarationPlan(
         { [file]: { dependencies: { "vulnerable-child": "1.0.0" } } },
-        { file, catalog: null, key: "vulnerable-child", from: "1.0.0", to: "1.0.1" },
+        {
+          file,
+          catalog: null,
+          override: null,
+          key: "vulnerable-child",
+          from: "1.0.0",
+          to: "1.0.1",
+        },
       );
       expect(edits[0].field).toEqual(["dependencies", "vulnerable-child"]);
       expect(edits[0].manifestPath).toBe(file);
@@ -59,6 +66,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "default",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -71,6 +79,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "app",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -87,6 +96,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "default",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -106,6 +116,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "app",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -157,6 +168,7 @@ describe("strict Bun security reports", () => {
     const edit = {
       file: "package.json",
       catalog: null,
+      override: null,
       key: "vulnerable-child",
       from: "1.0.0",
       to: "1.0.1",

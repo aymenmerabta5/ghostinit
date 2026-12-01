@@ -24,7 +24,7 @@ describe("V2 closed support catalog", () => {
       "analytics",
       "i18n",
       "pdf",
-      "eve",
+      "agent",
       "notifications",
       "featureFlags",
       "jobs",
@@ -94,12 +94,12 @@ describe("V2 closed support catalog", () => {
           deployTargets: ["none", "fly", "docker"],
         },
         {
-          capability: "eve",
+          capability: "agent",
           database: "postgres",
           deployTargets: ["none", "vercel", "fly", "docker"],
         },
         {
-          capability: "eve",
+          capability: "agent",
           database: "convex",
           deployTargets: ["none", "vercel", "fly", "docker"],
         },

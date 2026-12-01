@@ -13,11 +13,11 @@ The compatibility emitter `generateProjectFiles(config, ctx)` dispatches to the 
 `monorepoFiles()`:
 
 - Params: `ProjectConfig`, `RootSecrets = buildSecrets()`, `MonorepoContext {dryRun}`, `AddonInstallerMap` optional builds via `buildAddonInstallerMap({billing, features, database, mode, framework})` if not provided.
-- `hasEve` = addonMap.eve.inUse OR features includes eve, `hasI18n` similar.
+- `hasAgent` = addonMap.agent.inUse OR features includes agent (legacy `eve` canonicalises to `agent`), `hasI18n` similar.
 - `configuredFramework` = `config.framework`, `effectiveFramework` = configured ?? addonMap tanstack-start inUse? tanstack-start : nextjs.
 - `selectedBilling` via `selectedBillingFromAddons(addonMap)` → `effectiveBilling` = selected nonempty ? selected : config.billing.
-- `all` = concat composer groups: `rootComposerFiles(projectName,secrets,ctx,runtime,effectiveBilling)`, `packagesComposerFiles(runtime)`, `databaseComposerFiles(projectName,runtime)`, `authComposerFiles(effectiveFramework)`, `apiComposerFiles()`, `uiComposerFiles()`, `modulesComposerFiles(runtime)`, `appsComposerFiles(runtime,addonMap,effectiveFramework)`, `servicesComposerFiles(projectName,runtime,addonMap,hasEve,hasI18n,effectiveFramework)`, `billingComposerFiles(mode,runtime,addonMap,effectiveBilling)` → 12+ groups.
-- `agentsComposerFiles(projectName,effectiveBilling,hasEve,hasI18n,effectiveFramework)` enrichedAgents replaces old AGENTS/CLAUDE/.cursor/.windsurf filtered.
+- `all` = concat composer groups: `rootComposerFiles(projectName,secrets,ctx,runtime,effectiveBilling)`, `packagesComposerFiles(runtime)`, `databaseComposerFiles(projectName,runtime)`, `authComposerFiles(effectiveFramework)`, `apiComposerFiles()`, `uiComposerFiles()`, `modulesComposerFiles(runtime)`, `appsComposerFiles(runtime,addonMap,effectiveFramework)`, `servicesComposerFiles(projectName,runtime,addonMap,hasAgent,hasI18n,effectiveFramework)`, `billingComposerFiles(mode,runtime,addonMap,effectiveBilling)` → 12+ groups.
+- `agentsComposerFiles(projectName,effectiveBilling,hasAgent,hasI18n,effectiveFramework)` enrichedAgents replaces old AGENTS/CLAUDE/.cursor/.windsurf filtered.
 - Dedup via Map path→file + sort by path + `__PROJECT_NAME__` replace in path and content.
 
 Each composer `<5 imports` guideline, monorepo/index.ts exceeds but via intentional delegation (acknowledged).
@@ -33,7 +33,7 @@ Each composer `<5 imports` guideline, monorepo/index.ts exceeds but via intentio
 - `modules-composer.ts` → modules package empty starter.
 - `apps-composer.ts` → apps/web files choose via effectiveFramework next vs tanstack vs myframework future, imports core/pages/components/api/tests fragments.
 - `billing-composer.ts` → delegates to `billingFiles()` which aggregates billing domain/schema/providers/webhooks/ui based on addonMap billing effective.
-- `services-composer.ts` + `core-services-aggregator.ts` + `eve-aggregator.ts` + `agents-composer.ts` — services/eve/agents conditional on hasEve/hasI18n/billing.
+- `services-composer.ts` + `core-services-aggregator.ts` + `harness-aggregator.ts` + `agents-composer.ts` — services/harness/agents conditional on hasAgent/hasI18n/billing.
 
 ## Shared Concept: `file()`, `packageJson()`, `tsconfig()`, `codeScripts()`
 
@@ -53,7 +53,7 @@ Internal deps `workspace:*` for `@repo/*`.
 
 Same pattern for `shared/env/` split 449 LOC → `billing.ts`, `core.ts`, `builders.ts` each <300 etc.
 
-Deployment output is split between `root/deploy.ts` (target selection, Dockerfile, provider bindings, operational health route), `root/deploy-guides.ts` (BuildKit secret command, health probe, production Compose, and platform guidance), and `root/cloudflare.ts` (framework-aware Worker artifacts and operations). Keep the 30-second Compose/Fly grace aligned with `process-supervisor.ts`'s 20-second graceful plus 5-second forced budget. Docker Eve state must use the explicit named volume in `compose.production.yml`; never replace it with an anonymous Dockerfile `VOLUME`.
+Deployment output is split between `root/deploy.ts` (target selection, Dockerfile, provider bindings, operational health route), `root/deploy-guides.ts` (BuildKit secret command, health probe, production Compose, and platform guidance), and `root/cloudflare.ts` (framework-aware Worker artifacts and operations). Keep the 30-second Compose/Fly grace aligned with `process-supervisor.ts`'s 20-second graceful plus 5-second forced budget. Docker Harness state must use the explicit named volume in `compose.production.yml`; never replace it with an anonymous Dockerfile `VOLUME`.
 
 Cloudflare must remain a first-class `ResolvedProjectConfig`/`GenerationPlan`
 target. Next emits OpenNext config, Edge `middleware.ts`, an R2 incremental
@@ -69,7 +69,7 @@ runtime Worker secrets separate, and preserve dashboard variables on deploy
 with `--keep-vars`.
 
 Support-catalog bindings allow Cloudflare only for web + Convex/none. Reject
-PostgreSQL until Hyperdrive is request-scoped, Eve until its runtime is
+PostgreSQL until Hyperdrive is request-scoped, Agent until its runtime is
 Workers-native, and PDF until admission is globally coordinated. Any change
 must preserve owner/lifecycle/provenance records and the eight installed Worker
 corners; do not patch the final template array post hoc.
@@ -107,7 +107,7 @@ History Yellow #3: extracted forgot-password 66 LOC, reset-password 80 LOC, sett
 
 ## Adding New App Composer
 
-If new deployable (e.g., `apps/eve`, `apps/api` separate), add to `apps-composer.ts` conditional on feature/database etc.
+If new deployable (e.g., `apps/harness`, `apps/api` separate), add to `apps-composer.ts` conditional on feature/database etc.
 
 ## SSOT Points
 

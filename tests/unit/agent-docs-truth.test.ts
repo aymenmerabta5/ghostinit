@@ -37,7 +37,7 @@ function cfg(partial: Partial<ProjectConfig>): ProjectConfig {
 const CORNERS: Array<{ label: string; config: ProjectConfig }> = [
   {
     label: "monorepo/next",
-    config: cfg({ billing: ["stripe"], features: ["i18n", "eve"] }),
+    config: cfg({ billing: ["stripe"], features: ["i18n", "agent"] }),
   },
   {
     label: "monorepo/tanstack",
@@ -45,7 +45,7 @@ const CORNERS: Array<{ label: string; config: ProjectConfig }> = [
   },
   {
     label: "single/next",
-    config: cfg({ mode: "single", billing: ["stripe"], features: ["i18n", "eve"] }),
+    config: cfg({ mode: "single", billing: ["stripe"], features: ["i18n", "agent"] }),
   },
   {
     label: "single/tanstack",
@@ -53,7 +53,7 @@ const CORNERS: Array<{ label: string; config: ProjectConfig }> = [
       mode: "single",
       framework: "tanstack-start",
       billing: ["stripe"],
-      features: ["i18n", "eve"],
+      features: ["i18n", "agent"],
     }),
   },
   {
@@ -216,7 +216,7 @@ describe("generated agent instructions tell the truth", () => {
             expect(doc).not.toContain("Next.js");
             expect(doc).not.toContain("App Router");
             expect(doc).not.toContain("next-intl");
-            expect(doc).not.toContain("withEve");
+            expect(doc).not.toContain("withAgent");
             expect(doc).toContain("VITE_");
             expect(doc).not.toContain("NEXT_PUBLIC_");
           } else {
@@ -273,20 +273,20 @@ describe("generated agent instructions tell the truth", () => {
           scripts?: Record<string, string>;
         };
         const scripts = manifest.scripts ?? {};
-        const hasIntegratedSingleEve =
+        const hasIntegratedSingleHarness =
           config.mode === "single" &&
-          (config.eve === true || (config.features ?? []).includes("eve"));
+          (config.agent === true || (config.features ?? []).includes("agent"));
         if (config.framework === "tanstack-start") {
           const expectedStart = `${config.runtime === "node" ? "node" : "bun"} .output/server/index.mjs`;
           expect(scripts).toMatchObject({
             dev: "vite dev --port 3000",
-            build: hasIntegratedSingleEve ? "bun scripts/build-with-eve.mjs" : "vite build",
-            start: hasIntegratedSingleEve
+            build: hasIntegratedSingleHarness ? "bun scripts/build-with-harness.mjs" : "vite build",
+            start: hasIntegratedSingleHarness
               ? "bun --env-file=.env.local run start:production"
               : expectedStart,
             typecheck: "tsr generate && tsc --noEmit",
           });
-          if (hasIntegratedSingleEve) {
+          if (hasIntegratedSingleHarness) {
             expect(scripts["build:web"]).toBe("vite build");
             expect(scripts["start:web"]).toBe(expectedStart);
           }
@@ -296,9 +296,9 @@ describe("generated agent instructions tell the truth", () => {
             config.database === "postgres" &&
             config.messaging === true &&
             config.apps.includes("web");
-          const hasEve = config.eve === true || (config.features ?? []).includes("eve");
+          const hasHarness = config.agent === true || (config.features ?? []).includes("agent");
           const bunNext = `bun${config.pdf ? " --preload @react-pdf/renderer" : ""} ./node_modules/next/dist/bin/next`;
-          const expectedDev = hasEve
+          const expectedDev = hasHarness
             ? "bun scripts/start-development.mjs"
             : hasCustomNextServer
               ? `bun ${config.mode === "single" ? "." : "../.."}/scripts/start-next-server.mjs ${config.runtime} dev`
@@ -308,9 +308,9 @@ describe("generated agent instructions tell the truth", () => {
           const expectedBuild = `${hasCustomNextServer ? "bun run build:server && " : ""}${config.runtime === "bun" ? `${bunNext} build --webpack` : "next build"}`;
           expect(scripts.dev).toBe(expectedDev);
           expect(scripts.build).toBe(
-            hasIntegratedSingleEve ? "bun scripts/build-with-eve.mjs" : expectedBuild,
+            hasIntegratedSingleHarness ? "bun scripts/build-with-harness.mjs" : expectedBuild,
           );
-          if (hasIntegratedSingleEve) expect(scripts["build:web"]).toBe(expectedBuild);
+          if (hasIntegratedSingleHarness) expect(scripts["build:web"]).toBe(expectedBuild);
           expect(scripts.typecheck).toBe("tsc --noEmit");
           for (const doc of docs) {
             expect(doc).toContain(expectedDev);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { billingFiles } from "../../src/templates/billing-generator";
 import { generateProjectFiles } from "../../src/templates/default";
-import { eveFiles } from "../../src/templates/eve";
+import { harnessFiles } from "../../src/templates/harness";
 
 function aggProvider(files: any[], name: string) {
   return files
@@ -290,8 +290,8 @@ describe("billing provider — chargily (Algeria EDAHABIA/CIB checkout-only serv
     const { billing } = await import("../../packages/versions");
     expect(billing["@chargily/chargily-pay"]).toBe("2.1.0");
     expect(billing.stripe).toBe("22.6.2");
-    expect(billing["@paddle/paddle-node-sdk"]).toBe("3.10.0");
-    expect(billing["@paddle/paddle-js"]).toBe("1.6.5");
+    expect(billing["@paddle/paddle-node-sdk"]).toBe("3.12.0");
+    expect(billing["@paddle/paddle-js"]).toBe("1.6.6");
     expect(billing["@polar-sh/sdk"]).toBe("0.49.0");
     expect(billing["@polar-sh/nextjs"]).toBe("0.9.6");
   });
@@ -365,11 +365,11 @@ describe("billing provider — chargily (Algeria EDAHABIA/CIB checkout-only serv
     expect(turbo).toContain("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY");
   });
 
-  it("eve templates include billing-renewal.md monthly cron for chargily manual recurring via DB + checkout", () => {
-    const files = eveFiles("testapp", "bun", ["chargily"]);
+  it("harness templates include billing-renewal.md monthly cron for chargily manual recurring via DB + checkout", () => {
+    const files = harnessFiles("testapp", "bun", ["chargily"]);
     const renewalMd = files.find((f: any) => f.path.includes("billing-renewal.md"))?.content ?? "";
     const renewalExample =
-      files.find((f: any) => f.path === "apps/eve/examples/schedules/billing-renewal.ts")
+      files.find((f: any) => f.path === "apps/harness/examples/schedules/billing-renewal.ts")
         ?.content ?? "";
 
     expect(renewalMd).toBeDefined();

@@ -41,20 +41,20 @@ export function rootFiles(
         hasWeb: profile.apps?.includes("web") ?? true,
         hasMobile: profile.apps?.includes("mobile") ?? false,
         hasDesktop: profile.apps?.includes("desktop") ?? false,
-        hasEve: profile.eve === true,
+        hasHarness: profile.agent === true,
       }
     : undefined;
   const hasImageSizePatch = profile?.apps?.includes("mobile") ?? false;
   const hasOpenNextPatch = deploy === "cloudflare" && profile?.framework === "nextjs";
   const hasExpoToolchainPatches = profile?.apps?.includes("mobile") ?? false;
-  const hasEveUndiciOverride = profile?.eve === true;
+  const hasHarnessUndiciOverride = profile?.agent === true;
   const hasElectronToolchainPatches = profile?.apps?.includes("desktop") ?? false;
   const packageFile = integrateDependencyAuditManifest(
     rootPackageJson(projectName, runtime, addonMap, profile),
     hasImageSizePatch,
     hasOpenNextPatch,
     hasExpoToolchainPatches,
-    hasEveUndiciOverride,
+    hasHarnessUndiciOverride,
     hasElectronToolchainPatches,
   );
   return [

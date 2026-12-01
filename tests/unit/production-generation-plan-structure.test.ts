@@ -31,7 +31,7 @@ const BASE_INPUT = {
   withApi: false,
   withEmail: false,
   withAnalytics: false,
-  withEve: false,
+  withAgent: false,
   withI18n: false,
   withPdf: false,
   withMessaging: false,
@@ -150,6 +150,9 @@ describe("production GenerationPlan structure", () => {
       expect(unresolvedRelativeImports(plan), corner.label).toEqual([]);
       const dependencyTools = dependencyAuditFiles(
         corner.input.apps?.includes("mobile") === true,
+        false,
+        corner.input.apps?.includes("mobile") === true,
+        corner.input.apps?.includes("desktop") === true,
       ).filter((file) => isDependencyAuditToolingFile(file.path));
       expect(dependencyTools).toHaveLength(4);
       for (const tool of dependencyTools) {
@@ -266,7 +269,7 @@ describe("production GenerationPlan structure", () => {
     expect(globalEnv).toEqual(getCapabilityScopedGlobalEnvKeys(resolved));
   });
 
-  test("agent instruction documents stay core when Eve is enabled", () => {
+  test("agent instruction documents stay core when Agent is enabled", () => {
     const { plan } = productionPlan({
       database: "postgres",
       preset: "saas",
@@ -274,8 +277,8 @@ describe("production GenerationPlan structure", () => {
       withApi: true,
       withEmail: true,
       withAnalytics: true,
-      withEve: true,
-      features: ["eve"],
+      withAgent: true,
+      features: ["agent"],
     });
     const agents = plan.files.find(({ physicalPath }) => physicalPath === "AGENTS.md");
 

@@ -52,7 +52,7 @@ const PLACEHOLDER_SECRETS: RootSecrets = Object.freeze({
   authSecret: "REPLACE_WITH_A_STRONG_SECRET_AT_LEAST_32_CHARS",
   postgresPassword: "REPLACE_WITH_A_STRONG_POSTGRES_PASSWORD",
   notificationTokenEncryptionKey: "REPLACE_WITH_32_BYTE_BASE64URL_KEY",
-  eveInternalAuthSecret: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
+  harnessInternalAuthSecret: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
 });
 
 const TANSTACK_SERVER_FUNCTIONS_PATH = /^(?:apps\/web\/)?src\/lib\/server-functions\.ts$/;
@@ -87,7 +87,7 @@ const CAPABILITY_PATH_RULES: readonly {
   { capability: "analytics", pattern: /(?:^|\/)(?:analytics|posthog|ingest)(?:\/|[.-])/i },
   { capability: "i18n", pattern: /(?:^|\/)(?:i18n|locales?|messages)(?:\/|[.-])/i },
   { capability: "pdf", pattern: /(?:^|\/)(?:pdf|documents?)(?:\/|[.-])/i },
-  { capability: "eve", pattern: /(?:^|\/)(?:eve|agent)(?:\/|[.-])/i },
+  { capability: "agent", pattern: /(?:^|\/)(?:agent|agent)(?:\/|[.-])/i },
   { capability: "jobs", pattern: /(?:^|\/)(?:jobs?|workers?|schedules?)(?:\/|[.-])/i },
   {
     capability: "transport",
@@ -293,7 +293,7 @@ export function resolvedToLegacyRenderConfig(config: ResolvedProjectConfig): Pro
     api: caps.transport,
     email: caps.email,
     analytics: caps.analytics,
-    eve: caps.eve,
+    agent: caps.agent,
     i18n: caps.i18n,
     pdf: caps.pdf,
     messaging: caps.messaging,
@@ -328,7 +328,7 @@ export function compileLegacyTemplateTarget(config: ResolvedProjectConfig): Lega
       api: legacy.api,
       email: legacy.email,
       analytics: legacy.analytics,
-      eve: legacy.eve,
+      agent: legacy.agent,
       i18n: legacy.i18n,
       pdf: legacy.pdf,
       messaging: legacy.messaging,
@@ -443,8 +443,8 @@ const SELF_ISSUED_SECRET_POLICIES = Object.freeze({
     bytes: 48,
     encoding: "base64url",
   },
-  EVE_INTERNAL_AUTH_SECRET: {
-    reference: "eve.internal-auth-secret",
+  HARNESS_INTERNAL_AUTH_SECRET: {
+    reference: "agent.internal-auth-secret",
     bytes: 32,
     encoding: "base64url",
   },

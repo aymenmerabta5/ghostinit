@@ -41,7 +41,7 @@ function config(mode: Mode, messaging: boolean, storage: boolean): ProjectConfig
     api: messaging || storage,
     email: false,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     billing: [],

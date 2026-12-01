@@ -36,6 +36,7 @@ export const CLI_OPTIONS = {
   "with-email": { type: "boolean" as const, default: false },
   "with-analytics": { type: "boolean" as const, default: false },
   "with-cache": { type: "boolean" as const, default: false },
+  "with-agent": { type: "boolean" as const, default: false },
   "with-eve": { type: "boolean" as const, default: false },
   "with-i18n": { type: "boolean" as const, default: false },
   "with-pdf": { type: "boolean" as const, default: false },
@@ -90,7 +91,7 @@ export interface CreateParsed {
   withEmail?: boolean;
   withAnalytics?: boolean;
   withCache?: boolean;
-  withEve?: boolean;
+  withAgent?: boolean;
   withI18n?: boolean;
   withPdf?: boolean;
   withMessaging?: boolean;
@@ -124,6 +125,7 @@ export function parseCreateSpecific(
       "with-email": getBoolean(values["with-email"]),
       "with-analytics": getBoolean(values["with-analytics"]),
       "with-cache": getBoolean(values["with-cache"]),
+      "with-agent": getBoolean(values["with-agent"]),
       "with-eve": getBoolean(values["with-eve"]),
       "with-i18n": getBoolean(values["with-i18n"]),
       "with-pdf": getBoolean(values["with-pdf"]),
@@ -184,7 +186,7 @@ export function buildGlobalOptions(
     withEmail: createParsed.withEmail,
     withAnalytics: createParsed.withAnalytics,
     withCache: createParsed.withCache,
-    withEve: createParsed.withEve,
+    withAgent: createParsed.withAgent,
     withI18n: createParsed.withI18n,
     withPdf: createParsed.withPdf,
     withMessaging: createParsed.withMessaging,

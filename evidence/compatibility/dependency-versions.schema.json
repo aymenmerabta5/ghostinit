@@ -24,7 +24,7 @@
     "auditedAt": { "type": "string", "format": "date-time" },
     "asOf": { "type": "string", "format": "date" },
     "registry": { "const": "https://registry.npmjs.org" },
-    "bun": { "const": "1.4.0" },
+    "bun": { "const": "1.4.5" },
     "supplyChain": {
       "type": "object",
       "additionalProperties": false,

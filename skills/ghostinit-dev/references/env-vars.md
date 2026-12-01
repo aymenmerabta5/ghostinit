@@ -54,7 +54,7 @@ Split from 449 LOC god file into:
   - Resend: `RESEND_API_KEY`, `EMAIL_FROM`.
   - Upstash: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` via `cacheEnvExampleLines()`/`cacheEnvLocalLines()` in `builders.ts` — required by the optional cache package and by production API mutation rate limiting for auth+transport; placeholders are normalized away by cache-off config schemas and allow only the bounded development/test limiter fallback. Capability sanitization removes the pair when neither owner is selected.
 
-- `builders.ts`: `envExampleContent(projectName,secrets,selectedBilling,hasEve,hasI18n,runtime)`, `envLocalContent(...)`, `envPlaceholderContent()`, `filteredEnvExample(projectName,secrets,selectedBilling,...)` which `root-composer.ts` uses to replace raw .env.example file, `filteredEnvLocal`.
+- `builders.ts`: `envExampleContent(projectName,secrets,selectedBilling,hasAgent,hasI18n,runtime)`, `envLocalContent(...)`, `envPlaceholderContent()`, `filteredEnvExample(projectName,secrets,selectedBilling,...)` which `root-composer.ts` uses to replace raw .env.example file, `filteredEnvLocal`.
 
 Pattern for new billing var:
 

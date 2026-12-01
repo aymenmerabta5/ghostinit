@@ -54,7 +54,7 @@ function manifest(files: readonly TemplateFile[], mode: "monorepo" | "single") {
 
 describe("generated Expo PostHog analytics", () => {
   test("pins the audited React Native SDK and gates its full native implementation", () => {
-    expect(analytics["posthog-react-native"]).toBe("4.64.2");
+    expect(analytics["posthog-react-native"]).toBe("4.87.2");
     for (const mode of ["monorepo", "single"] as const) {
       const enabled = generateMobile(mode, true);
       const disabled = generateMobile(mode, false);

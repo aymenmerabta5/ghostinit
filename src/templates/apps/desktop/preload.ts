@@ -1,9 +1,12 @@
-import { desktopEvePreloadBridge, desktopEvePreloadType } from "../fragments/eve/index.js";
+import {
+  desktopHarnessPreloadBridge,
+  desktopHarnessPreloadType,
+} from "../fragments/harness/index.js";
 
 export function desktopPreloadContent(
   hasAuth = true,
   hasI18n = false,
-  hasEve = false,
+  hasHarness = false,
   hasRemoteTransport = hasAuth,
   hasConvex = false,
   hasConvexStorage = false,
@@ -24,8 +27,8 @@ export function desktopPreloadContent(
   const i18nBridge = hasI18n
     ? '  getSystemLocale: () => ipcRenderer.invoke("desktop:get-system-locale"),\n'
     : "";
-  const eveType = hasEve ? desktopEvePreloadType() : "";
-  const eveBridge = hasEve ? desktopEvePreloadBridge() : "";
+  const harnessType = hasHarness ? desktopHarnessPreloadType() : "";
+  const harnessBridge = hasHarness ? desktopHarnessPreloadBridge() : "";
   const apiType = hasRemoteTransport
     ? `  apiFetch: (input: { body: Uint8Array | null; headers: [string, string][]; method: string; url: string }) => Promise<{ body: Uint8Array; headers: [string, string][]; status: number; statusText: string }>;
 `
@@ -98,7 +101,7 @@ ${hasConvex ? "  readonly convexUrl: string;\n" : ""}${hasConvexStorage ? "  con
   getAppBranding: () => Promise<{ name: string; version: string }>;
   getClientSettings: () => Promise<DesktopClientSettings | undefined>;
   setClientSettings: (v: DesktopClientSettings) => Promise<void>;
-${authTypes}${i18nType}${eveType}${apiType}  windowMinimize: () => Promise<void>;
+${authTypes}${i18nType}${harnessType}${apiType}  windowMinimize: () => Promise<void>;
   windowMaximize: () => Promise<void>;
   windowClose: () => Promise<void>;
   updatesCheck: () => Promise<DesktopUpdateCheck>;
@@ -113,7 +116,7 @@ ${hasConvex ? "  convexUrl: desktopConvexUrl(),\n" : ""}${hasConvexStorage ? '  
   getAppBranding: () => ipcRenderer.invoke("desktop:get-app-branding"),
   getClientSettings: () => ipcRenderer.invoke("desktop:get-client-settings"),
   setClientSettings: (v) => ipcRenderer.invoke("desktop:set-client-settings", v),
-${authBridge}${i18nBridge}${eveBridge}${apiBridge}  windowMinimize: () => ipcRenderer.invoke("desktop:window-minimize"),
+${authBridge}${i18nBridge}${harnessBridge}${apiBridge}  windowMinimize: () => ipcRenderer.invoke("desktop:window-minimize"),
   windowMaximize: () => ipcRenderer.invoke("desktop:window-maximize"),
   windowClose: () => ipcRenderer.invoke("desktop:window-close"),
   updatesCheck: () => ipcRenderer.invoke("desktop:updates-check"),

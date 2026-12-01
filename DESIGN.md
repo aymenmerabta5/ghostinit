@@ -370,7 +370,7 @@ use the active locale, and subscription/invoice status labels use the existing
 EN/FR/AR catalogs. Structured feature-flag JSON stays left-to-right inside RTL
 layouts. Native button text inherits its containing button variant so composed
 labels receive the intended semantic foreground and size. User-authored manual
-review notes, notification text, and Eve messages isolate their automatic text
+review notes, notification text, and Agent messages isolate their automatic text
 direction at DOM boundaries. Native text retains its platform-specific contract.
 
 Conversation-read failures include their localized explanation and refresh
@@ -397,7 +397,7 @@ and its task record describe the maintained behavior and verification contract.
   controls, loading states, and ownership rules.
 
 - Agent routes compose focused header, transcript, and prompt components. The
-  route retains the Eve connection and error boundary, the transcript owns
+  route retains the Harness connection and error boundary, the transcript owns
   message presentation and streaming announcements, and the prompt owns its
   editable input. PDF routes compose a focused workspace; bounded sample data
   lives in a pure module shared by each app's templates. These structural splits
@@ -587,7 +587,7 @@ framework-specific link emission.
 ### Single-project marketing
 
 Single Next.js and TanStack Start landing sections receive explicit resolved
-auth, API, database, billing, and Eve options. Authentication links and cards
+auth, API, database, billing, and Agent options. Authentication links and cards
 appear only when authentication is selected; billing links and cards appear only
 with billing. Database badges distinguish Postgres/Drizzle from Convex and omit
 database claims when no database is selected. Directory badges follow the
@@ -645,7 +645,7 @@ the existing web/desktop account boundary and Expo root already discard old
 local state. The fixed proof passes 187 checks using the actual generated
 providers; Expo, desktop, and network effects are controlled adapters, so this is
 not a device or real-server runtime claim. Permanent operation regressions and
-formatted-size checks complement that proof. Eve keeps the SDK's existing
+formatted-size checks complement that proof. The Harness client keeps the eve SDK's existing
 per-hook abort cleanup.
 
 ## Motion and imagery

@@ -9,9 +9,6 @@ import {
   BRACES_PATCH_CONTENT,
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
   NODE_FORGE_PATCH_CONTENT,
   NODE_FORGE_PATCH_KEY,
   NODE_FORGE_PATCH_PATH,
@@ -56,11 +53,6 @@ export {
   NODE_FORGE_PATCH_CONTENT,
   NODE_FORGE_PATCH_SHA256,
   NODE_FORGE_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_SHA256,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
 } from "./dependency-audit-policy.js";
 
 export function dependencyAuditFiles(
@@ -78,20 +70,12 @@ export function dependencyAuditFiles(
     ),
     file(
       "scripts/audit-dependencies.ts",
-      dependencyAuditScriptContent(
-        hasImageSizePatch,
-        hasOpenNextPatch,
-        hasExpoToolchainPatches,
-        hasElectronToolchainPatches,
-      ),
+      dependencyAuditScriptContent(hasImageSizePatch, hasOpenNextPatch, hasExpoToolchainPatches),
     ),
     file(
       ".gitattributes",
       generatedGitattributesContent(
-        hasImageSizePatch ||
-          hasOpenNextPatch ||
-          hasExpoToolchainPatches ||
-          hasElectronToolchainPatches,
+        hasImageSizePatch || hasOpenNextPatch || hasExpoToolchainPatches,
       ),
     ),
     ...(hasImageSizePatch ? [file(IMAGE_SIZE_PATCH_PATH, IMAGE_SIZE_PATCH_CONTENT)] : []),
@@ -101,9 +85,6 @@ export function dependencyAuditFiles(
           file(NODE_FORGE_PATCH_PATH, NODE_FORGE_PATCH_CONTENT),
         ]
       : []),
-    ...(hasElectronToolchainPatches
-      ? [file(HTTP_CACHE_SEMANTICS_PATCH_PATH, HTTP_CACHE_SEMANTICS_PATCH_CONTENT)]
-      : []),
   ];
 }
 
@@ -112,7 +93,7 @@ export function integrateDependencyAuditManifest(
   hasImageSizePatch: boolean,
   hasOpenNextPatch = false,
   hasExpoToolchainPatches = false,
-  hasEveUndiciOverride = false,
+  hasHarnessUndiciOverride = false,
   hasElectronToolchainPatches = false,
 ): TemplateFile {
   if (packageFile.path !== "package.json") {
@@ -174,19 +155,16 @@ export function integrateDependencyAuditManifest(
       [OPENNEXT_AWS_WINDOWS_PATCH_KEY]: OPENNEXT_AWS_WINDOWS_PATCH_PATH,
     };
   }
-  if (hasEveUndiciOverride) {
+  if (hasHarnessUndiciOverride) {
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       undici: dependencyOverrides.undici,
     };
   }
   if (hasElectronToolchainPatches) {
-    manifest.patchedDependencies = {
-      ...manifest.patchedDependencies,
-      [HTTP_CACHE_SEMANTICS_PATCH_KEY]: HTTP_CACHE_SEMANTICS_PATCH_PATH,
-    };
-    // The caret range floats past the reviewed release and unbinds the patch,
-    // so desktop projects also floor the reviewed version.
+    // The Electron toolchain floats http-cache-semantics on a caret range.
+    // Floor it on the reviewed release, which carries upstream's status and
+    // Vary fixes; the withdrawn 4.2.0 advisory needs no patch on this line.
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       "http-cache-semantics": dependencyOverrides["http-cache-semantics"],

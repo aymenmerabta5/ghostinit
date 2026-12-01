@@ -69,9 +69,9 @@ test("scheduled and manual E2E billing profiles resolve to complete generated pl
   expect(
     scheduled.map(({ framework, features, billing }) => ({ framework, features, billing })),
   ).toEqual([
-    { framework: "tanstack-start", features: "eve", billing: "polar,chargily,manual" },
-    { framework: "nextjs", features: "eve,i18n", billing: "paddle,chargily,manual" },
-    { framework: "nextjs", features: "eve", billing: "stripe,chargily" },
+    { framework: "tanstack-start", features: "agent", billing: "polar,chargily,manual" },
+    { framework: "nextjs", features: "agent,i18n", billing: "paddle,chargily,manual" },
+    { framework: "nextjs", features: "agent", billing: "stripe,chargily" },
   ]);
   expect(defaults.billing.default).toBe("stripe,chargily,manual");
   const profiles = [
@@ -120,7 +120,7 @@ test("scheduled and manual E2E billing profiles resolve to complete generated pl
     expect(config.api).toBe(true);
     expect(config.email).toBe(true);
     expect(config.analytics).toBe(true);
-    expect(config.eve).toBe(true);
+    expect(config.agent).toBe(true);
     expect(config.i18n).toBe(profile.features.split(",").includes("i18n"));
     if (profile.id !== "manual-demo") {
       for (const provider of config.billing) scheduledProviders.add(provider);
@@ -129,7 +129,7 @@ test("scheduled and manual E2E billing profiles resolve to complete generated pl
     const paths = new Set(plan.files.map(({ physicalPath }) => physicalPath));
     for (const path of [
       "apps/web/package.json",
-      "apps/eve/package.json",
+      "apps/harness/package.json",
       "packages/auth/src/server.ts",
       "packages/api/src/index.ts",
       "packages/database/src/index.ts",
@@ -615,8 +615,8 @@ test("generated-project gate is streaming, tree-safe, exact-local, and capabilit
     "feature-flags",
     "jobs",
     "standalone-storage",
-    "single-eve-next",
-    "single-eve-tanstack",
+    "single-agent-next",
+    "single-agent-tanstack",
     "single-expo-frontend",
     "single-electron-frontend",
     "maximal-multi-app",
@@ -635,9 +635,9 @@ test("generated-project gate is streaming, tree-safe, exact-local, and capabilit
   expect(cornerSource("single-convex")).toContain('"--with-storage"');
   expect(cornerSource("next-convex")).toContain('"--with-messaging"');
   expect(cornerSource("single-tanstack")).toContain('"--with-messaging"');
-  expect(cornerSource("single-eve-next")).toContain('"--with-eve"');
-  expect(cornerSource("single-eve-tanstack")).toContain('"tanstack-start"');
-  expect(cornerSource("single-eve-tanstack")).toContain('"--with-eve"');
+  expect(cornerSource("single-agent-next")).toContain('"--with-agent"');
+  expect(cornerSource("single-agent-tanstack")).toContain('"tanstack-start"');
+  expect(cornerSource("single-agent-tanstack")).toContain('"--with-agent"');
   expect(cornerSource("features")).toContain('"--cache",\n      "redis"');
   expect(cornerSource("desktop")).toContain('"--apps", "web,mobile,desktop"');
   expect(cornerSource("maximal-multi-app")).toContain('"web,mobile,desktop"');
@@ -894,7 +894,7 @@ test("production E2E builds representative runtimes with strict lifecycle cleanu
   expect(billingBuild).toContain("createProject(`billing-${provider}`, [");
   expect(billingBuild).toContain('"--billing",');
   expect(billingBuild).toContain("`${provider},chargily,manual`,");
-  expect(billingBuild).toContain('"--with-eve",');
+  expect(billingBuild).toContain('"--with-agent",');
   expect(billingBuild).toContain("installAndVerify(projectRoot, `billing-${provider}`, {");
   for (const project of ["tanstack-messaging", "tanstack-convex", "custom-heavy", "multi-app"]) {
     expect(source).toContain(`createProject("${project}"`);

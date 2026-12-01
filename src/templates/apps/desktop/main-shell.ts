@@ -3,7 +3,7 @@ export interface DesktopMainShellOptions {
   readonly authImport: string;
   readonly authStorage: string;
   readonly apiTransportImport: string;
-  readonly eveHelpers: string;
+  readonly harnessHelpers: string;
   readonly i18nSchema: string;
   readonly i18nSetting: string;
 }
@@ -13,7 +13,7 @@ export function desktopMainShellContent(options: DesktopMainShellOptions): strin
     apiTransportImport,
     authImport,
     authStorage,
-    eveHelpers,
+    harnessHelpers,
     i18nSchema,
     i18nSetting,
     hasConvex,
@@ -69,7 +69,7 @@ function desktopStore(): Store<DesktopStore> {
   return storeInstance;
 }
 
-${authStorage}${eveHelpers}
+${authStorage}${harnessHelpers}
 let mainWindow: BrowserWindow | null = null;
 const DEFAULT_DEV_RENDERER_URL = "http://localhost:5173";
 

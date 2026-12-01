@@ -39,7 +39,7 @@ export function tanstackPageFiles(
   hasI18n = false,
   hasBilling = true,
   selectedBilling: readonly BillingProviderName[] = BILLING_PROVIDERS,
-  hasEve = false,
+  hasHarness = false,
 ): TemplateFile[] {
   const hasAdminUi = hasAuth && hasApi && (isConvex || isPostgres);
   return [
@@ -49,7 +49,7 @@ export function tanstackPageFiles(
       hasAuth,
       hasApi,
       hasBilling,
-      hasEve,
+      hasHarness,
       database: isConvex ? "convex" : isPostgres ? "postgres" : "none",
     }),
     ...(hasAuth

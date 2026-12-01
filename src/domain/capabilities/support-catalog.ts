@@ -164,12 +164,12 @@ const capabilityDeployBindings = [
     deployTargets: ["none", "fly", "docker"],
   },
   {
-    capability: "eve",
+    capability: "agent",
     database: "postgres",
     deployTargets: ["none", "vercel", "fly", "docker"],
   },
   {
-    capability: "eve",
+    capability: "agent",
     database: "convex",
     deployTargets: ["none", "vercel", "fly", "docker"],
   },
@@ -502,8 +502,8 @@ const capabilities = [
     ),
   },
   {
-    id: "eve",
-    description: "Server-hosted Eve agents exposed through typed transport.",
+    id: "agent",
+    description: "Server-hosted Agent agents exposed through typed transport.",
     requirements: [
       { kind: "capability", capability: "auth" },
       { kind: "capability", capability: "transport" },
@@ -511,13 +511,13 @@ const capabilities = [
       { kind: "persistence" },
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
-    acceptanceOperationIds: ["eve.invoke.v1"],
+    acceptanceOperationIds: ["agent.invoke.v1"],
     clientSurfaceRequired: true,
     clientBindings: clientBindings(
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
     ),
   },
   {

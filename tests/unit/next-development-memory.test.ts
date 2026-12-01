@@ -13,7 +13,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
     rewrites?: unknown;
     serverExternalPackages?: string[];
     intl?: boolean;
-    eve?: boolean;
+    agent?: boolean;
   }
 
   async function evaluate(
@@ -37,7 +37,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       { env: { NODE_ENV: nodeEnv, CI: ci } },
       (config: Config) => async () => ({
         ...config,
-        eve: true,
+        agent: true,
         experimental: { ...config.experimental, turbo: {}, pluginOption: "preserved" },
       }),
       () => (config: Config) => ({ ...config, intl: true }),
@@ -59,9 +59,9 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
 
   describe("generated Next local memory policy", () => {
     for (const mode of ["monorepo", "single"] as const) {
-      for (const eve of [false, true]) {
+      for (const agent of [false, true]) {
         for (const i18n of [false, true]) {
-          test(`${mode}/eve-${eve}/i18n-${i18n} bounds local workers and development caches without changing CI or plugins`, async () => {
+          test(`${mode}/agent-${agent}/i18n-${i18n} bounds local workers and development caches without changing CI or plugins`, async () => {
             const files = generateProjectFiles(
               projectConfigSchema.parse({
                 name: "next-memory",
@@ -74,7 +74,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
                 auth: true,
                 api: true,
                 billing: ["chargily", globalProvider],
-                features: [...(eve ? ["eve"] : []), ...(i18n ? ["i18n"] : [])],
+                features: [...(agent ? ["agent"] : []), ...(i18n ? ["i18n"] : [])],
                 cache: "none",
                 deploy: "none",
               }),
@@ -108,8 +108,8 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
                 }[globalProvider],
               );
               expect(Boolean(config.intl)).toBe(i18n);
-              expect(Boolean(config.eve)).toBe(eve);
-              if (eve) {
+              expect(Boolean(config.agent)).toBe(agent);
+              if (agent) {
                 expect(config.experimental?.pluginOption).toBe("preserved");
                 expect(config.experimental?.turbo).toBeUndefined();
               }

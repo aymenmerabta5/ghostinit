@@ -45,16 +45,16 @@ describe("architecture analyzer hardening", () => {
     );
   });
 
-  test("analyzes Expo, Eve, Convex, desktop, tests, and single roots", async () => {
+  test("analyzes Expo, Agent, Convex, desktop, tests, and single roots", async () => {
     for (const [name, dependencies] of [
       ["mobile", { expo: "1" }],
-      ["eve", { eve: "1" }],
+      ["harness", { eve: "1" }],
       ["desktop", { electron: "1" }],
     ] as const) {
       json(`apps/${name}/package.json`, { name, dependencies });
     }
     file("apps/mobile/app/index.tsx", `import "./missing-mobile"; export default () => null;`);
-    file("apps/eve/agent/tool.mts", `export { tool } from "./missing-eve";`);
+    file("apps/harness/agent/tool.mts", `export { tool } from "./missing-eve";`);
     file("apps/desktop/electron.vite.config.cts", `import config = require("./missing-desktop");`);
     file("convex/users.mjs", `export * from "./missing-convex";`);
     file("tests/root.test.cjs", `require("./missing-test");`);
@@ -66,7 +66,7 @@ describe("architecture analyzer hardening", () => {
 
     expect(unresolved).toEqual([
       "apps/desktop/electron.vite.config.cts",
-      "apps/eve/agent/tool.mts",
+      "apps/harness/agent/tool.mts",
       "apps/mobile/app/index.tsx",
       "convex/users.mjs",
       "src/single.jsx",

@@ -2,12 +2,12 @@ export interface DesktopMainLifecycleOptions {
   readonly apiTransportHandler: string;
   readonly authHandlers: string;
   readonly authReadyLog: string;
-  readonly eveHandler: string;
+  readonly harnessHandler: string;
   readonly i18nHandler: string;
 }
 
 export function desktopMainLifecycleContent(options: DesktopMainLifecycleOptions): string {
-  const { apiTransportHandler, authHandlers, authReadyLog, eveHandler, i18nHandler } = options;
+  const { apiTransportHandler, authHandlers, authReadyLog, harnessHandler, i18nHandler } = options;
   return `const DESKTOP_STARTUP_SMOKE_ARGUMENT = "--ghostinit-startup-smoke";
 if (process.argv.includes(DESKTOP_STARTUP_SMOKE_ARGUMENT)) {
   // Never make termination depend on a GUI executable's stdout flush callback.
@@ -60,7 +60,7 @@ ${authReadyLog}
 ${authHandlers}
 ${apiTransportHandler}
 ${i18nHandler}
-${eveHandler}
+${harnessHandler}
   ipcMain.handle("desktop:window-minimize", (event) => {
     assertTrustedIpc(event);
     return mainWindow?.minimize();

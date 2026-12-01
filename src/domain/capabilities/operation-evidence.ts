@@ -215,18 +215,18 @@ export const CAPABILITY_OPERATION_EVIDENCE = [
     "renders every generated document with local fonts after enforcing request authorization",
   ),
   {
-    capability: "eve",
-    operationId: "eve.invoke.v1",
+    capability: "agent",
+    operationId: "agent.invoke.v1",
     artifacts: [
       {
         kind: "bun-test",
-        path: "tests/unit/eve-platform-client-parity.test.ts",
+        path: "tests/unit/harness-platform-client-parity.test.ts",
         testName:
           "the generated protocol follows create, catch-up, and fixed-session continuation semantics",
       },
       {
         kind: "bun-test",
-        path: "tests/unit/eve-durable-lifecycle.test.ts",
+        path: "tests/unit/harness-durable-lifecycle.test.ts",
         testName:
           "mounts the same private facade, callback, hook, and web client in both TanStack modes",
       },

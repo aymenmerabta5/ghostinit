@@ -28,7 +28,7 @@ function config(mode: "monorepo" | "single") {
     api: true,
     email: false,
     analytics: false,
-    eve: true,
+    agent: true,
     i18n: false,
     pdf: false,
     messaging: false,

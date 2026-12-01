@@ -51,7 +51,7 @@ export function cloudflarePlan(options: CloudflarePlanOptions = {}): GenerationP
     withApi: options.auth ?? false,
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: true,
     withPdf: false,
     withMessaging: false,

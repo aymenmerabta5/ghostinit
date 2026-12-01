@@ -29,7 +29,7 @@ function resolved(
     withApi: billing.length > 0 || featureFlags === "posthog",
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: false,
     withPdf: false,
     withMessaging: false,

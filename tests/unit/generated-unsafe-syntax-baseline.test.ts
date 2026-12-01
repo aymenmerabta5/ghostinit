@@ -90,7 +90,7 @@ function capabilityState(config: ProjectConfig): Record<(typeof CAPABILITY_IDS)[
     analytics: config.analytics === true,
     i18n: config.i18n === true,
     pdf: config.pdf === true,
-    eve: config.eve === true,
+    agent: config.agent === true,
     notifications: config.notifications === true,
     featureFlags: config.featureFlags === "posthog",
     jobs: config.jobs === true,
@@ -111,7 +111,7 @@ const statelessCapabilities = new Set<(typeof CAPABILITY_IDS)[number]>([
   "analytics",
   "i18n",
   "pdf",
-  "eve",
+  "agent",
   "featureFlags",
 ]);
 

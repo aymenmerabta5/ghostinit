@@ -50,7 +50,7 @@ jobs:
           node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - run: bun install --frozen-lockfile
@@ -118,15 +118,15 @@ jobs:
           - id: tanstack-polar-manual
             framework: tanstack-start
             billing: polar,chargily,manual
-            features: eve
+            features: agent
           - id: next-paddle-manual
             framework: nextjs
             billing: paddle,chargily,manual
-            features: eve,i18n
+            features: agent,i18n
           - id: next-dual
             framework: nextjs
             billing: stripe,chargily
-            features: eve
+            features: agent
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -136,7 +136,7 @@ jobs:
           node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - run: bun install --frozen-lockfile
@@ -184,7 +184,7 @@ jobs:
           node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - run: bun install --frozen-lockfile
@@ -234,7 +234,7 @@ jobs:
           node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - run: bun install --frozen-lockfile
@@ -267,7 +267,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
-          bun-version: 1.4.0
+          bun-version: 1.4.5
       - name: Verify committed lock release age
         run: bun run check:lock-age
       - run: bun install --frozen-lockfile

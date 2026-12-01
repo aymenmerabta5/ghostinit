@@ -20,14 +20,14 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
 
   const CASES: Array<{ name: string; config: ProjectConfig }> = [
     {
-      name: "default monorepo with Expo, desktop, and Eve",
+      name: "default monorepo with Expo, desktop, and Agent",
       config: config({
         mode: "monorepo",
         preset: "saas",
         framework: "nextjs",
         database: "postgres",
         billing: ["stripe", "chargily"],
-        features: ["eve", "i18n"],
+        features: ["agent", "i18n"],
         apps: ["web", "mobile", "desktop"],
       }),
     },
@@ -192,7 +192,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
         api: true,
         email: true,
         analytics: true,
-        eve: true,
+        agent: true,
         i18n: true,
         pdf: true,
         messaging: true,

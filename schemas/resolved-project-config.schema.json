@@ -276,7 +276,7 @@
         "analytics",
         "i18n",
         "pdf",
-        "eve",
+        "agent",
         "notifications",
         "featureFlags",
         "jobs"
@@ -291,7 +291,7 @@
           "const": "bun"
         },
         "version": {
-          "const": "1.4.0"
+          "const": "1.4.5"
         }
       }
     },
@@ -343,7 +343,7 @@
         "analytics",
         "i18n",
         "pdf",
-        "eve",
+        "agent",
         "notifications",
         "featureFlags",
         "jobs"
@@ -452,7 +452,7 @@
         "pdf": {
           "type": "boolean"
         },
-        "eve": {
+        "agent": {
           "type": "boolean"
         },
         "notifications": {

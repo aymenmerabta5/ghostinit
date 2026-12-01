@@ -17,7 +17,7 @@ function generate(mode: "monorepo" | "single", runtime: "bun" | "node", messagin
       api: true,
       email: true,
       analytics: true,
-      eve: true,
+      agent: true,
       i18n: true,
       pdf: true,
       messaging,

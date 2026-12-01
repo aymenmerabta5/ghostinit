@@ -78,7 +78,7 @@ const testEnvironment: Readonly<Record<string, string>> = {
   UPSTASH_REDIS_REST_URL: "https://redis.example.test",
   UPSTASH_REDIS_REST_TOKEN: "ghostinit-test-only-token",
   AI_GATEWAY_API_KEY: "REPLACE_WITH_TEST_AI_GATEWAY_API_KEY",
-  EVE_INTERNAL_AUTH_SECRET: "ghostinit-test-only-eve-secret-0123456789abcdef",
+  HARNESS_INTERNAL_AUTH_SECRET: "ghostinit-test-only-agent-secret-0123456789abcdef",
   EVE_NEXT_PRODUCTION_ORIGIN: "http://127.0.0.1:3000",
   STORAGE_DRIVER: "local",
   STORAGE_BUCKET: "ghostinit-test-only",

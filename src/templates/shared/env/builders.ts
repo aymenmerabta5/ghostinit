@@ -56,12 +56,12 @@ function jobsEnvLines(): string[] {
   ];
 }
 
-function eveEnvLines(internalAuthSecret: string): string[] {
+function harnessEnvLines(internalAuthSecret: string): string[] {
   return [
-    "# Eve durable agent — string model IDs use Vercel AI Gateway",
+    "# Agent durable agent — string model IDs use Vercel AI Gateway",
     `AI_GATEWAY_API_KEY=${ENV_PLACEHOLDERS.AI_GATEWAY_API_KEY}`,
-    `EVE_INTERNAL_AUTH_SECRET=${internalAuthSecret}`,
-    "# Leave origin empty for the integrated withEve process; set it for a separate Eve service",
+    `HARNESS_INTERNAL_AUTH_SECRET=${internalAuthSecret}`,
+    "# Leave origin empty for the integrated withEve process; set it for a separate Agent service",
     `EVE_NEXT_PRODUCTION_ORIGIN=${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_ORIGIN}`,
     `EVE_NEXT_PRODUCTION_PORT=${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT}`,
   ];
@@ -123,8 +123,8 @@ export function envExampleContent(
   lines.push("");
   lines.push(...jobsEnvLines());
   lines.push("");
-  if (audience.hasEve) {
-    lines.push(...eveEnvLines(ENV_PLACEHOLDERS.EVE_INTERNAL_AUTH_SECRET));
+  if (audience.hasHarness) {
+    lines.push(...harnessEnvLines(ENV_PLACEHOLDERS.HARNESS_INTERNAL_AUTH_SECRET));
     lines.push("");
   }
   if (mode === "monorepo") {
@@ -214,9 +214,11 @@ export function envLocalContent(
   lines.push("");
   lines.push(...jobsEnvLines());
   lines.push("");
-  if (audience.hasEve) {
+  if (audience.hasHarness) {
     lines.push(
-      ...eveEnvLines(secrets.eveInternalAuthSecret ?? ENV_PLACEHOLDERS.EVE_INTERNAL_AUTH_SECRET),
+      ...harnessEnvLines(
+        secrets.harnessInternalAuthSecret ?? ENV_PLACEHOLDERS.HARNESS_INTERNAL_AUTH_SECRET,
+      ),
     );
     lines.push("");
   }
@@ -277,9 +279,11 @@ export function filteredEnvLocal(
   lines.push("");
   lines.push(...jobsEnvLines());
   lines.push("");
-  if (audience.hasEve) {
+  if (audience.hasHarness) {
     lines.push(
-      ...eveEnvLines(secrets.eveInternalAuthSecret ?? ENV_PLACEHOLDERS.EVE_INTERNAL_AUTH_SECRET),
+      ...harnessEnvLines(
+        secrets.harnessInternalAuthSecret ?? ENV_PLACEHOLDERS.HARNESS_INTERNAL_AUTH_SECRET,
+      ),
     );
     lines.push("");
   }

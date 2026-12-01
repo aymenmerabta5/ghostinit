@@ -2,10 +2,10 @@ import type { AddonInstallerMap } from "../../../lib/addons.js";
 import { file, type TemplateFile } from "../../shared.js";
 import { desktopAnalyticsFile } from "../fragments/desktop-analytics.js";
 import {
-  desktopEveFiles,
-  eveProtocolAcceptanceFile,
-  eveProtocolFile,
-} from "../fragments/eve/index.js";
+  desktopHarnessFiles,
+  harnessProtocolAcceptanceFile,
+  harnessProtocolFile,
+} from "../fragments/harness/index.js";
 import { platformI18nFiles } from "../fragments/platform-i18n.js";
 import {
   canonicalQueryAuthHookContent,
@@ -104,7 +104,7 @@ export function desktopCoreFiles(
         capabilities.hasAuth,
         "monorepo",
         capabilities.hasI18n,
-        capabilities.hasEve,
+        capabilities.hasHarness,
         capabilities.hasApi,
         hasConvexAuth,
         hasConvexStorage,
@@ -119,7 +119,7 @@ export function desktopCoreFiles(
       desktopPreloadContent(
         capabilities.hasAuth,
         capabilities.hasI18n,
-        capabilities.hasEve,
+        capabilities.hasHarness,
         capabilities.hasAuth || capabilities.hasApi,
         hasConvexAuth,
         hasConvexStorage,
@@ -178,11 +178,11 @@ export function desktopCoreFiles(
   }
   if (capabilities.hasAnalytics) files.push(desktopAnalyticsFile("monorepo"));
   if (capabilities.hasI18n) files.push(...platformI18nFiles("desktop", "monorepo"));
-  if (capabilities.hasEve) {
+  if (capabilities.hasHarness) {
     files.push(
-      eveProtocolFile("desktop", "monorepo"),
-      ...desktopEveFiles("monorepo", capabilities.hasI18n),
-      eveProtocolAcceptanceFile("desktop", "monorepo"),
+      harnessProtocolFile("desktop", "monorepo"),
+      ...desktopHarnessFiles("monorepo", capabilities.hasI18n),
+      harnessProtocolAcceptanceFile("desktop", "monorepo"),
     );
   }
 

@@ -45,7 +45,7 @@ export const ENV_PLACEHOLDERS = {
   FEATURE_FLAG_TIMEOUT_MS: "2500",
   NOTIFICATION_TOKEN_ENCRYPTION_KEY: "REPLACE_WITH_32_BYTE_BASE64URL_KEY",
   AI_GATEWAY_API_KEY: "REPLACE_WITH_AI_GATEWAY_API_KEY",
-  EVE_INTERNAL_AUTH_SECRET: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
+  HARNESS_INTERNAL_AUTH_SECRET: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
   EVE_NEXT_PRODUCTION_ORIGIN: "",
   EVE_NEXT_PRODUCTION_PORT: "4274",
   JOB_WORKER_ID: "",
@@ -161,9 +161,9 @@ export const GLOBAL_ENV_KEYS: readonly string[] = [
   "VITE_ANALYTICS_DISABLED",
   // Notification inbox/device security
   "NOTIFICATION_TOKEN_ENCRYPTION_KEY",
-  // Eve durable-agent integration
+  // Agent durable-runtime integration
   "AI_GATEWAY_API_KEY",
-  "EVE_INTERNAL_AUTH_SECRET",
+  "HARNESS_INTERNAL_AUTH_SECRET",
   "EVE_NEXT_PRODUCTION_ORIGIN",
   "EVE_NEXT_PRODUCTION_PORT",
   // Durable jobs
@@ -223,12 +223,12 @@ export interface GlobalEnvAudience {
   readonly hasWeb?: boolean;
   readonly hasMobile?: boolean;
   readonly hasDesktop?: boolean;
-  readonly hasEve?: boolean;
+  readonly hasHarness?: boolean;
 }
 
-const EVE_ENV_KEYS = new Set([
+const HARNESS_ENV_KEYS = new Set([
   "AI_GATEWAY_API_KEY",
-  "EVE_INTERNAL_AUTH_SECRET",
+  "HARNESS_INTERNAL_AUTH_SECRET",
   "EVE_NEXT_PRODUCTION_ORIGIN",
   "EVE_NEXT_PRODUCTION_PORT",
 ]);
@@ -265,7 +265,7 @@ export function getGlobalEnvKeys(
   }
 
   return deduped.filter((key) => {
-    if (audience.hasEve !== true && EVE_ENV_KEYS.has(key)) return false;
+    if (audience.hasHarness !== true && HARNESS_ENV_KEYS.has(key)) return false;
     const family = publicEnvironmentFamily(key);
     if (family && !enabledFamilies.has(family)) return false;
     if (!hasDesktop && (key === "ELECTRON_IS_DEV" || key === "ELECTRON_*")) return false;

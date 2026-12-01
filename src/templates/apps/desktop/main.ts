@@ -1,4 +1,7 @@
-import { desktopEveMainHandler, desktopEveMainHelpers } from "../fragments/eve/index.js";
+import {
+  desktopHarnessMainHandler,
+  desktopHarnessMainHelpers,
+} from "../fragments/harness/index.js";
 import { desktopMainLifecycleContent } from "./main-lifecycle.js";
 import { desktopMainShellContent } from "./main-shell.js";
 import type { DesktopMode } from "./model.js";
@@ -7,7 +10,7 @@ export function desktopMainContent(
   hasAuth = true,
   mode: DesktopMode = "monorepo",
   hasI18n = false,
-  hasEve = false,
+  hasHarness = false,
   hasApi = false,
   hasConvex = false,
   hasConvexStorage = false,
@@ -167,8 +170,8 @@ async function startDesktopOAuth(value: unknown): Promise<{ completed: true }> {
   });
 `
     : "";
-  const eveHelpers = hasEve ? desktopEveMainHelpers() : "";
-  const eveHandler = hasEve ? desktopEveMainHandler() : "";
+  const harnessHelpers = hasHarness ? desktopHarnessMainHelpers() : "";
+  const harnessHandler = hasHarness ? desktopHarnessMainHandler() : "";
   const apiTransportImport = hasRemoteTransport
     ? 'import { handleDesktopApiRequest } from "./server/transport/api-fetch.js";'
     : "";
@@ -195,7 +198,7 @@ async function startDesktopOAuth(value: unknown): Promise<{ completed: true }> {
       hasConvex,
       authImport,
       authStorage,
-      eveHelpers,
+      harnessHelpers,
       i18nSchema,
       i18nSetting,
     }) +
@@ -203,7 +206,7 @@ async function startDesktopOAuth(value: unknown): Promise<{ completed: true }> {
       apiTransportHandler: apiTransportHandler + convexTransportHandler,
       authHandlers,
       authReadyLog,
-      eveHandler,
+      harnessHandler,
       i18nHandler,
     })
   );

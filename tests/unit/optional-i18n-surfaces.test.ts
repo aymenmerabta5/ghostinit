@@ -29,7 +29,7 @@ function generate(
       api: true,
       email: true,
       analytics: false,
-      eve: true,
+      agent: true,
       i18n,
       pdf: true,
       billing: [],

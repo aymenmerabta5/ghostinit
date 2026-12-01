@@ -332,38 +332,40 @@ describe("V2 GenerationPlan production pipeline", () => {
     );
   });
 
-  test("plans Eve facade authentication as a post-verification self-issued secret", () => {
+  test("plans Agent facade authentication as a post-verification self-issued secret", () => {
     const resolution = resolveCreateConfig({
-      name: "eve-secret",
+      name: "agent-secret",
       runtime: "bun",
       mode: "monorepo",
       framework: "nextjs",
       billing: [],
-      features: ["eve"],
+      features: ["agent"],
       database: "postgres",
       databaseWasExplicit: true,
       apps: ["web"],
       preset: "saas",
       cache: "none",
       deploy: "none",
-      withEve: true,
+      withAgent: true,
     });
     expect(resolution.ok).toBe(true);
     if (!resolution.ok) return;
     const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
       desiredConfig: resolution.desiredConfig,
     });
-    expect(plan.secrets.find(({ reference }) => reference === "eve.internal-auth-secret")).toEqual(
+    expect(
+      plan.secrets.find(({ reference }) => reference === "agent.internal-auth-secret"),
+    ).toEqual(
       expect.objectContaining({
         kind: "generate-self-issued",
-        environmentKey: "EVE_INTERNAL_AUTH_SECRET",
+        environmentKey: "HARNESS_INTERNAL_AUTH_SECRET",
         bytes: 32,
         encoding: "base64url",
       }),
     );
     const env = plan.files.find(({ physicalPath }) => physicalPath === ".env.local");
     expect(env?.content).toContain(
-      "EVE_INTERNAL_AUTH_SECRET=REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
+      "HARNESS_INTERNAL_AUTH_SECRET=REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
     );
   });
 
@@ -470,7 +472,7 @@ describe("V2 GenerationPlan production pipeline", () => {
       "BETTER_AUTH_SECRET",
       "BETTER_AUTH_URL",
       "CHARGILY_API_KEY",
-      "EVE_INTERNAL_AUTH_SECRET",
+      "HARNESS_INTERNAL_AUTH_SECRET",
       "FEATURE_FLAG_TIMEOUT_MS",
       "GITHUB_CLIENT_SECRET",
       "GOOGLE_CLIENT_SECRET",
@@ -504,7 +506,7 @@ describe("V2 GenerationPlan production pipeline", () => {
           withApi: false,
           withEmail: false,
           withAnalytics: false,
-          withEve: false,
+          withAgent: false,
           withI18n: false,
           withPdf: false,
           withMessaging: false,

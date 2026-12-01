@@ -228,7 +228,7 @@
           "const": "bun"
         },
         "version": {
-          "const": "1.4.0"
+          "const": "1.4.5"
         }
       }
     },
@@ -373,7 +373,7 @@
         "pdf": {
           "type": "boolean"
         },
-        "eve": {
+        "agent": {
           "type": "boolean"
         },
         "notifications": {

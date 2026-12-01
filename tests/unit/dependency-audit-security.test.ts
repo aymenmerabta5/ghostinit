@@ -42,11 +42,6 @@ import {
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
   BRACES_PATCH_SHA256,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_SHA256,
   NODE_FORGE_PATCH_ADVISORIES,
   NODE_FORGE_PATCH_CONTENT,
   NODE_FORGE_PATCH_KEY,
@@ -70,7 +65,6 @@ const reviewedInstalledDigests = [
 const reviewedAdvisories = [
   "GHSA-5p2g-fcmc-qvqq",
   "GHSA-86w9-cpqp-85rv",
-  "GHSA-ch52-4w7c-c8xp",
   "GHSA-vfj7-8cjw-p6xm",
   "GHSA-w3rx-r6r6-pgpr",
 ] as const;
@@ -238,27 +232,8 @@ describe("reviewed image-size advisory containment", () => {
     expect([...NODE_FORGE_PATCH_ADVISORIES]).toEqual(["GHSA-86w9-cpqp-85rv"]);
   });
 
-  test("pins the reviewed http-cache-semantics patch bytes", () => {
-    expect(createHash("sha256").update(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).digest("hex")).toBe(
-      HTTP_CACHE_SEMANTICS_PATCH_SHA256,
-    );
-    expect(HTTP_CACHE_SEMANTICS_PATCH_SHA256).toBe(
-      "da0f0c3f67d4f57af1368ae196c2755a97daf6c743dd983b789d9e78844af24c",
-    );
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).not.toContain("\r");
-    // The backport carries upstream's Vary hardening and status propagation.
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).toContain("if (name === '*') {");
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).toContain("status: this._status,");
-    expect([...HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES]).toEqual(["GHSA-ch52-4w7c-c8xp"]);
-    const audit = dependencyAuditScriptContent(false, false, false, true);
-    expect(audit).toContain("ede1cc404a492fa348eb9d97a3007a0d72aa717bd22cd86a56bd0824c19729ca");
-    expect(audit).toContain(
-      "if (HAS_ELECTRON_TOOLCHAIN_PATCHES) verifyHttpCacheSemanticsPatchInstalled(root, manifest);",
-    );
-  });
-
   for (const mode of ["monorepo", "single"] as const) {
-    test(`${mode} desktop emits the http-cache-semantics patch without mobile patches`, () => {
+    test(`${mode} desktop floors http-cache-semantics without mobile patches`, () => {
       const files = generateProjectFiles(
         projectConfigSchema.parse({
           name: `${mode}-desktop`,
@@ -278,11 +253,9 @@ describe("reviewed image-size advisory containment", () => {
         patchedDependencies?: Record<string, string>;
         overrides?: Record<string, string>;
       };
-      expect(manifest.patchedDependencies?.[HTTP_CACHE_SEMANTICS_PATCH_KEY]).toBe(
-        HTTP_CACHE_SEMANTICS_PATCH_PATH,
-      );
-      expect(byPath.get(HTTP_CACHE_SEMANTICS_PATCH_PATH)).toBe(HTTP_CACHE_SEMANTICS_PATCH_CONTENT);
-      expect(manifest.overrides?.["http-cache-semantics"]).toBe("4.2.0");
+      expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();
+      expect(byPath.has("patches/http-cache-semantics@4.3.0.patch")).toBe(false);
+      expect(manifest.overrides?.["http-cache-semantics"]).toBe("4.3.0");
       expect(manifest.overrides?.["undici"]).toBeUndefined();
       expect(manifest.patchedDependencies?.[IMAGE_SIZE_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(IMAGE_SIZE_PATCH_PATH)).toBe(false);
@@ -291,7 +264,7 @@ describe("reviewed image-size advisory containment", () => {
       expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
       expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
-        dependencyAuditScriptContent(false, false, false, true),
+        dependencyAuditScriptContent(false, false, false),
       );
     });
   }
@@ -359,8 +332,8 @@ describe("reviewed image-size advisory containment", () => {
           expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
           expect(byPath.get(".gitattributes")).toBe(generatedGitattributesContent(false));
         }
-        expect(manifest.patchedDependencies?.[HTTP_CACHE_SEMANTICS_PATCH_KEY]).toBeUndefined();
-        expect(byPath.has(HTTP_CACHE_SEMANTICS_PATCH_PATH)).toBe(false);
+        expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();
+        expect(byPath.has("patches/http-cache-semantics@4.3.0.patch")).toBe(false);
       });
     }
   }
@@ -416,7 +389,7 @@ describe("reviewed image-size advisory containment", () => {
     const accepted = runFixtureAuditWithMockedBunAudit(mockedAdvisoryResult(reviewedReport));
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
     expect(`${accepted.stdout}\n${accepted.stderr}`).toContain(
-      "Dependency audit passed with 5 exactly patched advisories",
+      `Dependency audit passed with ${reviewedAdvisories.length} exactly patched advisories`,
     );
 
     const unreviewed = runFixtureAuditWithMockedBunAudit(

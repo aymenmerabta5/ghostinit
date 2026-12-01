@@ -41,14 +41,14 @@ export function singleEnvContent(
   hasEmail = true,
   hasCache = false,
   hasNotifications = false,
-  hasEve = false,
+  hasHarness = false,
 ): string {
   return serverRuntimeContent({
     database: isConvex ? "convex" : "postgres",
     hasEmail,
     hasCache,
     hasNotifications,
-    hasEve,
+    hasHarness,
   });
 }
 
@@ -61,9 +61,9 @@ export function singleEnvFiles(
   const database = databaseFromMap(addonMap);
   const hasCache = addonEnabled(addonMap, "cache");
   const hasNotifications = addonEnabled(addonMap, "notifications");
-  const hasEve = addonEnabled(addonMap, "eve");
+  const hasHarness = addonEnabled(addonMap, "agent");
   const isConvex = database === "convex";
-  const options = { database, hasEmail, hasCache, hasNotifications, hasEve } as const;
+  const options = { database, hasEmail, hasCache, hasNotifications, hasHarness } as const;
   return [
     file("src/lib/env/server-schema.ts", serverSchemaContent(options)),
     file("src/lib/env/server.ts", serverRuntimeContent(options)),

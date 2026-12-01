@@ -69,7 +69,7 @@ describe("architecture layer policy", () => {
       ["packages/core/src/identity/domain/user.ts", "Domain"],
       ["packages/services/src/identity/application/service.ts", "Application"],
       ["packages/jobs-runtime/src/adapters/jobs/postgres.ts", "Application"],
-      ["apps/eve/agent/tools/check.ts", "Application"],
+      ["apps/harness/agent/tools/check.ts", "Application"],
       ["packages/billing/src/providers/stripe/client.ts", "Vendors"],
       ["convex/users.ts", "Vendors"],
       ["packages/database/src/index.ts", "Supporting"],

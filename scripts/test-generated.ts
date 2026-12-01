@@ -224,7 +224,7 @@ const CORNER_DEFINITIONS: Corner[] = [
   },
   {
     id: "no-billing",
-    args: ["--database", "postgres", "--billing", "none", "--features", "eve,i18n"],
+    args: ["--database", "postgres", "--billing", "none", "--features", "agent,i18n"],
   },
   { id: "mobile", args: ["--apps", "web,mobile", "--database", "postgres", "--billing", "stripe"] },
   {
@@ -244,7 +244,7 @@ const CORNER_DEFINITIONS: Corner[] = [
     ],
   },
   {
-    id: "single-eve-next",
+    id: "single-agent-next",
     args: [
       "--mode",
       "single",
@@ -258,11 +258,11 @@ const CORNER_DEFINITIONS: Corner[] = [
       "none",
       "--with-auth",
       "--with-api",
-      "--with-eve",
+      "--with-agent",
     ],
   },
   {
-    id: "single-eve-tanstack",
+    id: "single-agent-tanstack",
     args: [
       "--mode",
       "single",
@@ -276,7 +276,7 @@ const CORNER_DEFINITIONS: Corner[] = [
       "none",
       "--with-auth",
       "--with-api",
-      "--with-eve",
+      "--with-agent",
     ],
   },
   {
@@ -318,7 +318,7 @@ const CORNER_DEFINITIONS: Corner[] = [
       "postgres",
       "--billing",
       "none",
-      "--with-eve",
+      "--with-agent",
       "--with-i18n",
       "--with-pdf",
       "--with-messaging",
@@ -389,7 +389,7 @@ const CORNER_DEFINITIONS: Corner[] = [
       "--with-api",
       "--with-email",
       "--with-analytics",
-      "--with-eve",
+      "--with-agent",
       "--with-i18n",
       "--with-pdf",
       "--with-messaging",

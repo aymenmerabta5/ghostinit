@@ -3,7 +3,7 @@ import { ONLINE_BILLING_PROVIDERS } from "../../domain/project/choices.js";
 import { BILLING_PROVIDER_PACKAGES } from "../billing/provider-packages.js";
 
 export interface NextConfigOptions {
-  readonly hasEve?: boolean;
+  readonly hasHarness?: boolean;
   readonly hasI18n?: boolean;
   readonly hasPdf?: boolean;
   readonly hasCloudflare?: boolean;

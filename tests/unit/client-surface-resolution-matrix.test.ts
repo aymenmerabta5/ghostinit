@@ -22,7 +22,7 @@ const SUPPORTED_TARGETS: Readonly<Record<CapabilityId, readonly string[]>> = {
   analytics: ["nextjs", "tanstack-start", "expo", "electron"],
   i18n: ["nextjs", "tanstack-start", "expo", "electron"],
   pdf: ["nextjs", "tanstack-start", "expo", "electron"],
-  eve: ["nextjs", "tanstack-start", "expo", "electron"],
+  agent: ["nextjs", "tanstack-start", "expo", "electron"],
   notifications: ["nextjs", "tanstack-start", "expo", "electron"],
   featureFlags: ["nextjs", "tanstack-start", "expo", "electron"],
   jobs: ["nextjs", "tanstack-start", "expo", "electron"],

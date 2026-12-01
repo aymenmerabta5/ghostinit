@@ -7,14 +7,14 @@ import { FR_MESSAGES } from "../../src/templates/i18n/messages/fr.js";
 import { AR_MESSAGES } from "../../src/templates/i18n/messages/ar.js";
 
 const profiles = [
-  { database: "none", auth: false, api: false, billing: false, eve: false },
-  { database: "none", auth: false, api: true, billing: false, eve: false },
-  { database: "convex", auth: false, api: false, billing: false, eve: false },
-  { database: "convex", auth: true, api: true, billing: false, eve: false },
-  { database: "convex", auth: true, api: true, billing: true, eve: false },
-  { database: "postgres", auth: false, api: false, billing: false, eve: false },
-  { database: "postgres", auth: true, api: true, billing: false, eve: false },
-  { database: "postgres", auth: true, api: true, billing: true, eve: true },
+  { database: "none", auth: false, api: false, billing: false, agent: false },
+  { database: "none", auth: false, api: true, billing: false, agent: false },
+  { database: "convex", auth: false, api: false, billing: false, agent: false },
+  { database: "convex", auth: true, api: true, billing: false, agent: false },
+  { database: "convex", auth: true, api: true, billing: true, agent: false },
+  { database: "postgres", auth: false, api: false, billing: false, agent: false },
+  { database: "postgres", auth: true, api: true, billing: false, agent: false },
+  { database: "postgres", auth: true, api: true, billing: true, agent: true },
 ] as const;
 
 describe("marketing follows the resolved project", () => {
@@ -39,7 +39,7 @@ describe("marketing follows the resolved project", () => {
             withApi: profile.api,
             withEmail: false,
             withAnalytics: false,
-            withEve: profile.eve,
+            withAgent: profile.agent,
             withI18n: true,
           });
           if (!result.ok) throw new Error(result.message);
@@ -64,8 +64,8 @@ describe("marketing follows the resolved project", () => {
           expect(content.includes('t("features.apiTitle")')).toBe(profile.api);
           expect(content.includes('t("single.billingTitle")')).toBe(profile.billing);
           const directories = [...content.matchAll(/path:\s*"([^"]+)"/g)].map((match) => match[1]!);
-          expect(directories.includes(mode === "single" ? "agent/" : "apps/eve/")).toBe(
-            profile.eve,
+          expect(directories.includes(mode === "single" ? "agent/" : "apps/harness/")).toBe(
+            profile.agent,
           );
           expect(directories.includes("convex/")).toBe(profile.database === "convex");
           expect(

@@ -412,10 +412,10 @@ describe("e2e: generated project structure (no install)", () => {
     },
   );
 
-  it("create with --features eve generates eve app", () => {
-    const projectRoot = createProject(tmp, "evedemo", ["--features", "eve"]);
+  it("create with deprecated --features eve generates the harness app", () => {
+    const projectRoot = createProject(tmp, "harnessdemo", ["--features", "eve"]);
 
-    expect(existsSync(join(projectRoot, "apps/eve/package.json"))).toBe(true);
-    expect(existsSync(join(projectRoot, "apps/eve/agent/agent.ts"))).toBe(true);
+    expect(existsSync(join(projectRoot, "apps/harness/package.json"))).toBe(true);
+    expect(existsSync(join(projectRoot, "apps/harness/agent/agent.ts"))).toBe(true);
   });
 });

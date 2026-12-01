@@ -70,13 +70,16 @@ export function dockerHealthcheckInstruction(): string {
   return `HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["bun", "-e", "const response = await fetch('http://127.0.0.1:3000${DEPLOY_HEALTH_PATH}'); if (!response.ok) process.exit(1)"]`;
 }
 
-export function productionComposeContent(projectName: string, eveWorkflowPath?: string): string {
+export function productionComposeContent(
+  projectName: string,
+  harnessWorkflowPath?: string,
+): string {
   const name = dockerName(projectName);
-  const appVolume = eveWorkflowPath
-    ? `    volumes:\n      - eve_workflow_data:${eveWorkflowPath}\n`
+  const appVolume = harnessWorkflowPath
+    ? `    volumes:\n      - harness_workflow_data:${harnessWorkflowPath}\n`
     : "";
-  const topLevelVolume = eveWorkflowPath
-    ? `volumes:\n  eve_workflow_data:\n    # Stable across container replacement; do not remove it with compose down -v.\n    name: "\${COMPOSE_PROJECT_NAME:-${name}}_eve_workflow_data"\n`
+  const topLevelVolume = harnessWorkflowPath
+    ? `volumes:\n  harness_workflow_data:\n    # Stable across container replacement; do not remove it with compose down -v.\n    name: "\${COMPOSE_PROJECT_NAME:-${name}}_harness_workflow_data"\n`
     : "";
   return `# Production application Compose file. The development Postgres service remains in docker-compose.yml.
 services:
@@ -107,15 +110,15 @@ ${topLevelVolume}`;
 export function dockerDeploymentGuideContent(
   projectName: string,
   expectedBunVersion: string,
-  eveWorkflowPath?: string,
+  harnessWorkflowPath?: string,
   singleReplica = false,
 ): string {
   const name = dockerName(projectName);
-  const composeVolume = eveWorkflowPath
-    ? `\nThe Compose file mounts the stable named volume \`${name}_eve_workflow_data\` at \`${eveWorkflowPath}\`. \`docker compose down\` preserves it; never use \`down -v\` unless deleting Workflow state is intentional.\n`
+  const composeVolume = harnessWorkflowPath
+    ? `\nThe Compose file mounts the stable named volume \`${name}_harness_workflow_data\` at \`${harnessWorkflowPath}\`. \`docker compose down\` preserves it; never use \`down -v\` unless deleting Workflow state is intentional.\n`
     : "";
-  const standaloneVolume = eveWorkflowPath
-    ? ` \\\n  --mount type=volume,src=${name}_eve_workflow_data,dst=${eveWorkflowPath}`
+  const standaloneVolume = harnessWorkflowPath
+    ? ` \\\n  --mount type=volume,src=${name}_harness_workflow_data,dst=${harnessWorkflowPath}`
     : "";
   const replicaRule = singleReplica
     ? "\nThis profile uses process-local admission or Workflow state. Run exactly one application replica until a shared transactional adapter is configured.\n"

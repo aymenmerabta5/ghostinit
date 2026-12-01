@@ -55,7 +55,7 @@ function deploymentTargetOptions() {
     {
       value: "cloudflare",
       label: "Cloudflare Workers",
-      hint: "Web: TanStack native / Next OpenNext; Convex/none; no PostgreSQL, Eve, or PDF",
+      hint: "Web: TanStack native / Next OpenNext; Convex/none; no PostgreSQL, Agent, or PDF",
     },
     {
       value: "docker",
@@ -333,7 +333,7 @@ export async function promptInteractive(
                 {
                   value: "monorepo",
                   label: "Monorepo",
-                  hint: "recommended for AI — apps/web + apps/eve + packages/* + apps/api",
+                  hint: "recommended for AI — apps/web + apps/harness + packages/* + apps/api",
                 },
                 {
                   value: "single",
@@ -411,7 +411,11 @@ export async function promptInteractive(
               initialValues: initial.features,
               required: false,
               options: [
-                { value: "eve", label: "Eve", hint: "durable AI agent hybrid via withEve()" },
+                {
+                  value: "agent",
+                  label: "Agent",
+                  hint: "durable AI agent hybrid mounted through the harness runtime",
+                },
                 { value: "i18n", label: "i18n", hint: "next-intl internationalization" },
                 {
                   value: "pdf",
@@ -530,7 +534,7 @@ export async function promptInteractive(
                 { value: "email", label: "Email", hint: "Resend templates" },
                 { value: "analytics", label: "Analytics", hint: "PostHog client+server" },
                 { value: "cache", label: "Cache (Redis)", hint: "Upstash Redis + memory fallback" },
-                { value: "eve", label: "Eve", hint: "durable AI agent hybrid" },
+                { value: "agent", label: "Agent", hint: "durable AI agent hybrid" },
                 { value: "i18n", label: "i18n", hint: "next-intl internationalization" },
                 {
                   value: "pdf",

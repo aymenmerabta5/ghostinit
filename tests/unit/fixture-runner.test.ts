@@ -85,6 +85,16 @@ describe("compatibility fixture runner plan", () => {
             args: ["run", "check:image-size-patch"],
             timeoutMs: 300_000,
           },
+          {
+            label: "check:braces-patch",
+            args: ["run", "check:braces-patch"],
+            timeoutMs: 300_000,
+          },
+          {
+            label: "check:node-forge-patch",
+            args: ["run", "check:node-forge-patch"],
+            timeoutMs: 300_000,
+          },
           { label: "typecheck", args: ["run", "typecheck"], timeoutMs: 300_000 },
           { label: "check:tv", args: ["run", "check:tv"], timeoutMs: 300_000 },
           { label: "check:twa", args: ["run", "check:twa"], timeoutMs: 300_000 },

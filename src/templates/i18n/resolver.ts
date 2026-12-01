@@ -83,7 +83,7 @@ export function resolveI18nParams(
             (v && typeof v === "object" && "inUse" in (v as Record<string, unknown>)),
         );
         const hasFrameworkOrFeatureKeys = Object.keys(obj).some((k) =>
-          ["i18n", "eve", "tanstack-start", "nextjs", "monorepo", "single"].includes(k),
+          ["i18n", "agent", "tanstack-start", "nextjs", "monorepo", "single"].includes(k),
         );
         if (looksLikeAddonMap || hasFrameworkOrFeatureKeys) {
           if (!obj.mode && !obj.runtime && !obj.framework && !obj.addons && !obj.addonRegistry) {

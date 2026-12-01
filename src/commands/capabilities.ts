@@ -32,7 +32,7 @@ const CLI_DEFAULTS = Object.freeze({
 const DEPRECATIONS = Object.freeze([
   {
     option: "features",
-    replacements: ["with-eve", "with-i18n"],
+    replacements: ["with-agent", "with-i18n"],
     removalVersion: "3.0.0",
   },
   {

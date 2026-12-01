@@ -20,7 +20,7 @@ const rootPackage = (scripts: Record<string, string>) =>
 describe("production E2E Next listener binding", () => {
   for (const mode of ["monorepo", "single"] as const) {
     for (const runtime of ["bun", "node"] as const) {
-      for (const topology of ["web", "eve", "jobs", "eve-jobs"] as const) {
+      for (const topology of ["web", "agent", "jobs", "agent-jobs"] as const) {
         test(`${mode}/${runtime}/${topology} configures direct Next scripts and preserves root supervision`, () => {
           const files = generateProjectFiles(
             projectConfigSchema.parse({
@@ -35,7 +35,7 @@ describe("production E2E Next listener binding", () => {
               api: false,
               email: false,
               analytics: false,
-              eve: topology.includes("eve"),
+              agent: topology.includes("agent"),
               jobs: topology.includes("jobs"),
               billing: [],
               features: [],
@@ -69,7 +69,7 @@ describe("production E2E Next listener binding", () => {
           delete after.scripts;
           expect(after).toEqual(before);
           if (mode === "monorepo") expect(source("package.json")).toBe(originalRoot);
-          else if (topology.includes("eve"))
+          else if (topology.includes("agent"))
             expect(JSON.parse(edit.content).scripts.start).toBe(
               JSON.parse(originalRoot).scripts.start,
             );
@@ -116,7 +116,7 @@ describe("production E2E Next listener binding", () => {
       start: "bun --env-file=.env.local run start:production",
       "start:production": "bun scripts/start-production.mjs",
       "start:web": "bun run --cwd apps/web start",
-      "start:eve": "bun apps/eve/.output/server/index.mjs",
+      "start:harness": "bun apps/harness/.output/server/index.mjs",
     });
     writeFileSync(join(root, "package.json"), originalRoot);
     writeFileSync(

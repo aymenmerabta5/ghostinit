@@ -231,7 +231,7 @@ describe("monorepo frontend tooling survives capability filtering", () => {
         withApi: false,
         withEmail: false,
         withAnalytics: false,
-        withEve: false,
+        withAgent: false,
         withI18n: false,
         withPdf: false,
         withMessaging: false,

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-10-10T17:18:57.937Z",
-  "lockSha256": "70445df9aa13ea01696f334f7a8425f663734e4efd5b0e184c8e4b547bd5eaf4",
+  "auditedAt": "2026-12-01T16:51:48.996Z",
+  "lockSha256": "452d580c024ab6962d64c8e0abde5076fdf35cd44d9ac283f4371b891a93601c",
   "releases": [
     {
       "package": "@babel/code-frame",
@@ -3163,9 +3163,9 @@
     },
     {
       "package": "react-native-web",
-      "version": "0.21.3",
-      "publishedAt": "2026-09-25T15:00:31.693Z",
-      "integrity": "sha512-ozvZM0z8UWfduoKnYx03KUccM2LdHNaW8nNJu4Md0glyqWL+Ysa6dRZzMOO6Yp/hhTYT9yluwjknpd9l04uvDw=="
+      "version": "0.21.4",
+      "publishedAt": "2026-10-08T13:34:10.933Z",
+      "integrity": "sha512-77B6KlalB4osNIck91TNFixPkYPsTbuNEvw8P7IV+4v4/5wZSBRKZnw0Zhx6YjuauDTz71gc8IW+fVhcBMjr5A=="
     },
     {
       "package": "react-native-worklets",
@@ -3535,9 +3535,9 @@
     },
     {
       "package": "tailwind-merge",
-      "version": "3.7.0",
-      "publishedAt": "2026-09-12T20:10:15.257Z",
-      "integrity": "sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA=="
+      "version": "3.7.1",
+      "publishedAt": "2026-11-19T23:08:45.734Z",
+      "integrity": "sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ=="
     },
     {
       "package": "tailwind-variants",
@@ -3550,6 +3550,12 @@
       "version": "4.3.3",
       "publishedAt": "2026-07-16T12:03:35.267Z",
       "integrity": "sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ=="
+    },
+    {
+      "package": "tailwindcss",
+      "version": "4.3.5",
+      "publishedAt": "2026-11-06T15:16:02.164Z",
+      "integrity": "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="
     },
     {
       "package": "tapable",
@@ -3679,9 +3685,9 @@
     },
     {
       "package": "uniwind",
-      "version": "1.12.1",
-      "publishedAt": "2026-10-01T12:12:35.017Z",
-      "integrity": "sha512-u0OVMVqefGchOpsPIwIYvcF2Jl9JtVVaXBb+wfqAYoyLrhN27Ll50aQ7aFT81k73JSq+He6dNlcbTl2Qb9cTMw=="
+      "version": "1.14.0",
+      "publishedAt": "2026-11-17T12:22:18.707Z",
+      "integrity": "sha512-/BPPRlsV3Nvs9rQs2WCdzU28xmL9fzjWN+M3zsYviLcNYAtB00GSx59sN2TlTonWSU8I+H3xf2txrIT4OaGxCA=="
     },
     {
       "package": "unpipe",

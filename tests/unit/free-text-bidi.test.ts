@@ -7,8 +7,8 @@ import { notificationWorkspaceContent } from "../../src/templates/apps/capabilit
 import type { CapabilityClientOptions } from "../../src/templates/apps/capability-clients/shared.js";
 import { notificationsLibFiles } from "../../src/templates/apps/fragments/lib/notifications.js";
 import { agentComponentFiles } from "../../src/templates/apps/fragments/agent/components.js";
-import { desktopEveFiles } from "../../src/templates/apps/fragments/eve/desktop.js";
-import { expoEveFiles } from "../../src/templates/apps/fragments/eve/expo.js";
+import { desktopHarnessFiles } from "../../src/templates/apps/fragments/harness/desktop.js";
+import { expoHarnessFiles } from "../../src/templates/apps/fragments/harness/expo.js";
 import {
   elements,
   generatedFormHarness,
@@ -286,7 +286,7 @@ describe("user-authored free-text direction boundaries", () => {
     });
 
   for (const mode of ["single", "monorepo"] as const)
-    test("web Eve message paragraphs " + mode, () => {
+    test("web Agent message paragraphs " + mode, () => {
       const source = emitted(agentComponentFiles(mode), "/components/agent-transcript.tsx");
       for (const text of samples)
         for (const role of ["user", "assistant"]) {
@@ -319,8 +319,8 @@ describe("user-authored free-text direction boundaries", () => {
 
   for (const mode of ["single", "monorepo"] as const)
     for (const i18n of [false, true])
-      test("desktop Eve message boundary " + mode + i18n, () => {
-        const source = emitted(desktopEveFiles(mode, i18n), "/components/agent-view.tsx");
+      test("desktop Agent message boundary " + mode + i18n, () => {
+        const source = emitted(desktopHarnessFiles(mode, i18n), "/components/agent-view.tsx");
         for (const text of samples)
           for (const role of ["user", "assistant"]) {
             const props = {
@@ -349,8 +349,8 @@ describe("user-authored free-text direction boundaries", () => {
       const note = notificationProps("Native notification.");
       const notification = render(source, "NotificationsWorkspace", note.props);
       expect(exact(notification, "CardDescription", note.item.body).props.dir).toBeUndefined();
-      const eve = emitted(expoEveFiles(mode, true), "/components/agent-view.tsx");
-      const transcript = render(eve, "AgentView", {
+      const expoAgent = emitted(expoHarnessFiles(mode, true), "/components/agent-view.tsx");
+      const transcript = render(expoAgent, "AgentView", {
         isPending: false,
         isAuthenticated: true,
         messages: [{ id: 1, role: "assistant", text: "Native message." }],

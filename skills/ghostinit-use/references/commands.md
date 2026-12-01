@@ -45,11 +45,11 @@ Scaffolds new project folder `<name>` under `--cwd` (default cwd).
 | `--with-email`        | flag                                                         | off        | Opt-in Resend email                                                                                                                                           |
 | `--with-analytics`    | flag                                                         | off        | Opt-in PostHog                                                                                                                                                |
 | `--with-cache`        | flag                                                         | off        | Opt-in Upstash Redis (same as --cache redis)                                                                                                                  |
-| `--with-eve`          | flag                                                         | off        | Opt-in Eve AI hybrid; --features eve deprecated alias                                                                                                         |
+| `--with-agent`        | flag                                                         | off        | Opt-in Agent AI hybrid; --with-eve and --features eve are deprecated aliases                                                                                  |
 | `--with-i18n`         | flag                                                         | off        | Opt-in next-intl; --features i18n deprecated alias                                                                                                            |
 | `--with-pdf`          | flag                                                         | off        | Opt-in React PDF renderer; custom only                                                                                                                        |
 | `--with-messaging`    | flag                                                         | off        | Opt-in DM messaging (requires DB+auth+api); custom only, saas/frontend opt-in                                                                                 |
-| `--features`          | `eve,i18n,none` deprecated alias                             | `none`     | Alias for --with-eve/--with-i18n (case-insensitive deduped)                                                                                                   |
+| `--features`          | `agent,i18n,none` (`eve` deprecated)                         | `none`     | Canonical features; legacy `eve` canonicalises to `agent` (case-insensitive deduped)                                                                          |
 | `--database`          | `postgres,convex,none`                                       | `postgres` | DB provider; frontend defaults to none if not set                                                                                                             |
 | `--runtime`           | `bun,node`                                                   | `bun`      | Executor for generated scripts                                                                                                                                |
 | `--cwd`               | path                                                         | `.`        | Parent where project created                                                                                                                                  |
@@ -63,21 +63,21 @@ Scaffolds new project folder `<name>` under `--cwd` (default cwd).
 | `--list`              | flag                                                         | off        | List (only `add`/`status`): `add --list` modules, `status --list` alias                                                                                       |
 | `--quiet` / `--debug` | flag                                                         | off        | Log verbosity                                                                                                                                                 |
 
-Invalid `--mode/framework/database/apps/preset/cache/deploy` → throws validation error exit 17 or exit 2 for combo, no silent fallback. Billing: partially unknown tolerated (`stripe,unknown` → `stripe`), fully unknown → throws exit 17. Features: deprecated alias, same tolerance (`eve,unknown`→`eve`, fully unknown→throws). Apps: `both` → `web,mobile`; `all` → `web,mobile,desktop`, repeatable/comma: `--apps web --apps mobile` == `--apps web,mobile`. Auth validation: `--with-auth` + `--database none` → exit 2 blocked (requires postgres|convex). Preset frontend with no explicit --database defaults to `none`. Cloudflare validation rejects PostgreSQL, Eve, and server-side PDF; select Convex or no database and keep those capabilities off.
+Invalid `--mode/framework/database/apps/preset/cache/deploy` → throws validation error exit 17 or exit 2 for combo, no silent fallback. Billing: partially unknown tolerated (`stripe,unknown` → `stripe`), fully unknown → throws exit 17. Features: deprecated alias, same tolerance (`agent,unknown`→`agent`, legacy `eve`→`agent`, fully unknown→throws). Apps: `both` → `web,mobile`; `all` → `web,mobile,desktop`, repeatable/comma: `--apps web --apps mobile` == `--apps web,mobile`. Auth validation: `--with-auth` + `--database none` → exit 2 blocked (requires postgres|convex). Preset frontend with no explicit --database defaults to `none`. Cloudflare validation rejects PostgreSQL, Agent, and server-side PDF; select Convex or no database and keep those capabilities off.
 
-Interactive when TTY and no --json/--yes/--ci: preset-first wizard. First prompts project name (if missing), then `What are you building?` select SaaS Starter / Frontend Only / Custom. Branching: SaaS → mode, framework, database (postgres|convex), billing multiselect, apps, features (eve/i18n); Frontend → mode, stack (nextjs|tanstack-start|expo|both), install confirm; Custom → mode, framework, database (postgres|convex|none), apps, addons 7-toggle (auth/api/email/analytics/cache/eve/i18n), billing, install confirm. Cancel → exit 130.
+Interactive when TTY and no --json/--yes/--ci: preset-first wizard. First prompts project name (if missing), then `What are you building?` select SaaS Starter / Frontend Only / Custom. Branching: SaaS → mode, framework, database (postgres|convex), billing multiselect, apps, features (agent/i18n); Frontend → mode, stack (nextjs|tanstack-start|expo|both), install confirm; Custom → mode, framework, database (postgres|convex|none), apps, addons 7-toggle (auth/api/email/analytics/cache/agent/i18n), billing, install confirm. Cancel → exit 130.
 
 ### Example
 
 ```bash
-ghostinit create my-app --yes --cwd /tmp --mode monorepo --framework nextjs --apps web,mobile --database postgres --billing stripe,chargily --with-eve --with-i18n --no-install --json
+ghostinit create my-app --yes --cwd /tmp --mode monorepo --framework nextjs --apps web,mobile --database postgres --billing stripe,chargily --with-agent --with-i18n --no-install --json
 # stdout: {"success":true,"exitCode":0,"data":{"projectName":"my-app","projectRoot":"/tmp/my-app","filesWritten":216,...},"meta":{"command":"create","durationMs":1234}}
 # deprecated alias still works:
-ghostinit create my-app --preset saas --features eve,i18n --yes --no-install
+ghostinit create my-app --preset saas --features agent,i18n --yes --no-install
 # frontend minimal:
 ghostinit create my-app --preset frontend --stack nextjs --yes --no-install
 # custom pick-your-own:
-ghostinit create my-app --preset custom --with-auth --with-api --with-cache --cache redis --with-eve --database postgres --yes --no-install
+ghostinit create my-app --preset custom --with-auth --with-api --with-cache --cache redis --with-agent --database postgres --yes --no-install
 
 ghostinit create my-app --apps web,mobile
 ghostinit create my-app --apps mobile --mode monorepo --preset frontend --database none

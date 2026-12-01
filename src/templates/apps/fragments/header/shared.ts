@@ -1,7 +1,7 @@
 export type RouterType = "next" | "tanstack";
 
 export interface HeaderNavigationCapabilities {
-  readonly eve?: boolean;
+  readonly agent?: boolean;
   readonly notifications?: boolean;
   readonly storage?: boolean;
   readonly featureFlags?: boolean;

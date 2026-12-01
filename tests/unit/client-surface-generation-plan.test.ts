@@ -293,9 +293,9 @@ describe("GenerationPlan client surface evidence", () => {
     });
   }
 
-  test("proves PDF and Eve artifacts across a Next-hosted multi-app project", () => {
+  test("proves PDF and Agent artifacts across a Next-hosted multi-app project", () => {
     const resolution = resolveCreateConfig({
-      name: "pdf-eve-surfaces",
+      name: "pdf-agent-surfaces",
       runtime: "bun",
       mode: "monorepo",
       framework: "nextjs",
@@ -308,14 +308,14 @@ describe("GenerationPlan client surface evidence", () => {
       cache: "none",
       deploy: "none",
       withPdf: true,
-      withEve: true,
+      withAgent: true,
     });
     expect(resolution.ok).toBe(true);
     if (!resolution.ok) throw new Error(resolution.message);
     const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
       desiredConfig: resolution.desiredConfig,
     });
-    for (const capability of ["pdf", "eve"] as const) {
+    for (const capability of ["pdf", "agent"] as const) {
       for (const app of resolution.resolvedConfig.apps) {
         const files = plan.files.filter(
           ({ provenance }) => provenance.capability === capability && provenance.appId === app.id,

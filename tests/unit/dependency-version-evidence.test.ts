@@ -491,29 +491,29 @@ describe("dependency version audit evidence", () => {
       oxlint: versions.tooling.oxlint,
       oxfmt: versions.tooling.oxfmt,
     }).toEqual({
-      next: "16.3.8",
-      electron: "44.5.1",
-      s3: "3.1146.0",
-      shadcn: "4.21.1",
-      lucide: "1.51.0",
+      next: "16.4.6",
+      electron: "45.4.1",
+      s3: "3.1176.0",
+      shadcn: "4.23.0",
+      lucide: "1.79.0",
       eve: "0.44.4",
-      ai: "7.0.79",
+      ai: "7.0.181",
       nitro: "3.0.260610-beta",
-      oxlint: "1.86.0",
-      oxfmt: "0.71.0",
+      oxlint: "1.95.0",
+      oxfmt: "0.80.0",
     });
 
     const audited = new Map(evidence.pins.map((pin) => [pin.scope, pin]));
     for (const [scope, pinned] of [
-      ["nextStack.next", "16.3.8"],
-      ["electron.electron", "44.5.1"],
-      ["storage.@aws-sdk/client-s3", "3.1146.0"],
-      ["ui.shadcn", "4.21.1"],
-      ["ui.lucide-react", "1.51.0"],
-      ["tooling.oxlint", "1.86.0"],
-      ["tooling.oxfmt", "0.71.0"],
-      ["host.devDependencies.oxlint", "1.86.0"],
-      ["host.dependencies.oxfmt", "0.71.0"],
+      ["nextStack.next", "16.4.6"],
+      ["electron.electron", "45.4.1"],
+      ["storage.@aws-sdk/client-s3", "3.1176.0"],
+      ["ui.shadcn", "4.23.0"],
+      ["ui.lucide-react", "1.79.0"],
+      ["tooling.oxlint", "1.95.0"],
+      ["tooling.oxfmt", "0.80.0"],
+      ["host.devDependencies.oxlint", "1.95.0"],
+      ["host.dependencies.oxfmt", "0.80.0"],
     ] as const) {
       expect(audited.get(scope), scope).toMatchObject({
         pinned,
@@ -523,11 +523,11 @@ describe("dependency version audit evidence", () => {
     }
     expect(audited.get("runtime.node")).toMatchObject({
       pinned: "24.19.0",
-      eligibleLatest: "26.10.0",
+      eligibleLatest: "26.13.1",
       status: "compatibility-hold",
     });
     expect(audited.get("orpc.@orpc/client")).toMatchObject({
-      pinned: "1.15.4",
+      pinned: "1.16.5",
       eligibleLatest: "2.0.0",
       status: "compatibility-hold",
     });
@@ -541,12 +541,12 @@ describe("dependency version audit evidence", () => {
       status: "compatibility-hold",
     });
     expect(audited.get("eve.ai")).toMatchObject({
-      pinned: "7.0.79",
-      status: "compatibility-hold",
+      pinned: "7.0.181",
+      status: "latest",
     });
     expect(audited.get("eve.just-bash")).toMatchObject({
-      pinned: "3.4.2",
-      status: "compatibility-hold",
+      pinned: "3.6.1",
+      status: "latest",
     });
   });
 });

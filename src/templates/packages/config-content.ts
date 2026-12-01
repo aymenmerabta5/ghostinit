@@ -5,7 +5,7 @@ export interface ServerEnvTemplateOptions {
   hasEmail: boolean;
   hasCache: boolean;
   hasNotifications: boolean;
-  hasEve?: boolean;
+  hasHarness?: boolean;
 }
 
 const WEB_PUBLIC_NAMES = [
@@ -282,9 +282,9 @@ export function serverSchemaContent(options: ServerEnvTemplateOptions): string {
   const notificationSchema = options.hasNotifications
     ? `    NOTIFICATION_TOKEN_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),\n`
     : "";
-  const eveSchema = options.hasEve
+  const harnessSchema = options.hasHarness
     ? `    AI_GATEWAY_API_KEY: z.string().min(1).default("REPLACE_WITH_AI_GATEWAY_API_KEY"),
-    EVE_INTERNAL_AUTH_SECRET: z.string().min(32),
+    HARNESS_INTERNAL_AUTH_SECRET: z.string().min(32),
     EVE_NEXT_PRODUCTION_ORIGIN: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
     EVE_NEXT_PRODUCTION_PORT: z.coerce.number().int().min(1).max(65535).default(4274),\n`
     : "";
@@ -322,7 +322,7 @@ ${emailSchema}    STRIPE_SECRET_KEY: z.string().min(1).default("REPLACE_WITH_STR
     POSTHOG_HOST: z.string().min(1).optional().default("https://us.i.posthog.com"),
     POSTHOG_API_KEY: z.string().min(1).optional().default("REPLACE_WITH_POSTHOG_KEY"),
     FEATURE_FLAG_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2500),
-${notificationSchema}${eveSchema}    JOB_WORKER_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
+${notificationSchema}${harnessSchema}    JOB_WORKER_ID: z.preprocess((value) => value === "" ? undefined : value, z.string().min(1).optional()),
     JOB_WORKER_POLL_MS: z.coerce.number().int().min(250).max(60000).default(1000),
     JOB_HEARTBEAT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
     JOB_LEASE_MS: z.coerce.number().int().min(3000).max(900000).default(30000),
@@ -349,9 +349,9 @@ export function serverRuntimeContent(options: ServerEnvTemplateOptions): string 
   const notificationRuntime = options.hasNotifications
     ? `    NOTIFICATION_TOKEN_ENCRYPTION_KEY: process.env.NOTIFICATION_TOKEN_ENCRYPTION_KEY,\n`
     : "";
-  const eveRuntime = options.hasEve
+  const harnessRuntime = options.hasHarness
     ? `    AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
-    EVE_INTERNAL_AUTH_SECRET: process.env.EVE_INTERNAL_AUTH_SECRET,
+    HARNESS_INTERNAL_AUTH_SECRET: process.env.HARNESS_INTERNAL_AUTH_SECRET,
     EVE_NEXT_PRODUCTION_ORIGIN: process.env.EVE_NEXT_PRODUCTION_ORIGIN,
     EVE_NEXT_PRODUCTION_PORT: process.env.EVE_NEXT_PRODUCTION_PORT,\n`
     : "";
@@ -391,7 +391,7 @@ ${emailRuntime}    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     POSTHOG_HOST: process.env.POSTHOG_HOST,
     POSTHOG_API_KEY: process.env.POSTHOG_API_KEY,
     FEATURE_FLAG_TIMEOUT_MS: process.env.FEATURE_FLAG_TIMEOUT_MS,
-${notificationRuntime}${eveRuntime}    JOB_WORKER_ID: process.env.JOB_WORKER_ID,
+${notificationRuntime}${harnessRuntime}    JOB_WORKER_ID: process.env.JOB_WORKER_ID,
     JOB_WORKER_POLL_MS: process.env.JOB_WORKER_POLL_MS,
     JOB_HEARTBEAT_MS: process.env.JOB_HEARTBEAT_MS,
     JOB_LEASE_MS: process.env.JOB_LEASE_MS,

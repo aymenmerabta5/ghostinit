@@ -32,7 +32,7 @@ function expoDashboardScreenContent(capabilities: ExpoCapabilities): string {
     capabilities.hasFeatureFlags ||
     capabilities.hasJobs ||
     capabilities.hasPdf ||
-    capabilities.hasEve;
+    capabilities.hasHarness;
   let content = expoDashboardContent(capabilities.hasI18n, hasCapabilityNavigation);
   if (!capabilities.hasBilling) {
     content = content
@@ -78,7 +78,7 @@ function expoDashboardScreenContent(capabilities: ExpoCapabilities): string {
     capabilities.hasPdf
       ? `                <Link href="/pdf" asChild><Button variant="outline"><Text>${navigationLabel("pdf", "PDF")}</Text></Button></Link>`
       : "",
-    capabilities.hasEve
+    capabilities.hasHarness
       ? `                <Link href="/agent" asChild><Button variant="outline"><Text>${navigationLabel("agent", "Agent")}</Text></Button></Link>`
       : "",
   ].filter(Boolean);

@@ -69,7 +69,7 @@ export async function initCommand(args: string[], options: GlobalOptions): Promi
     withApi: options.withApi,
     withEmail: options.withEmail,
     withAnalytics: options.withAnalytics,
-    withEve: options.withEve,
+    withAgent: options.withAgent,
     withI18n: options.withI18n,
     withPdf: options.withPdf,
     withMessaging: options.withMessaging,

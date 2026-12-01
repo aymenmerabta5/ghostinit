@@ -1,7 +1,7 @@
 /**
  * Secrets used when writing .env.local.
  *
- * `authSecret`, `postgresPassword`, and Eve's internal facade secret are
+ * `authSecret`, `postgresPassword`, and Agent's internal facade secret are
  * self-issued — GhostInit mints them.
  * Everything else is issued by a third party (Resend, Stripe, Chargily, Paddle,
  * Polar) and is therefore optional: when absent the env writer emits the
@@ -13,8 +13,8 @@ export interface RootSecrets {
   postgresPassword: string;
   /** Self-issued 32-byte base64url key; production generators always materialize it. */
   notificationTokenEncryptionKey?: string;
-  /** Self-issued 32-byte base64url secret for the private Next-to-Eve facade. */
-  eveInternalAuthSecret?: string;
+  /** Self-issued 32-byte base64url secret for the private Next-to-Agent facade. */
+  harnessInternalAuthSecret?: string;
   resendApiKey?: string;
   stripeSecretKey?: string;
   stripeWebhookSecret?: string;

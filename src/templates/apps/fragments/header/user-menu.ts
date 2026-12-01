@@ -16,7 +16,7 @@ export function headerUserMenuContent(
   const billingDestination = destination(hasBilling, "/billing", "billing");
   const messagingDestination = destination(hasMessaging, "/messages", "messages");
   const extraDestinations = [
-    destination(router === "next" && navigation.eve, "/agent", "agent"),
+    destination(router === "next" && navigation.agent, "/agent", "agent"),
     destination(navigation.notifications, "/notifications", "notifications"),
     destination(navigation.storage, "/storage", "storage"),
     destination(navigation.featureFlags, "/feature-flags", "featureFlags"),

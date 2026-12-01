@@ -33,7 +33,7 @@ const BASE_INPUT = {
   withApi: false,
   withEmail: false,
   withAnalytics: false,
-  withEve: false,
+  withAgent: false,
   withI18n: false,
   withPdf: false,
   withMessaging: false,
@@ -145,7 +145,7 @@ describe("Cloudflare Workers support contract", () => {
     }
   });
 
-  test("rejects PostgreSQL, Eve, and PDF at the typed resolver boundary", () => {
+  test("rejects PostgreSQL, Agent, and PDF at the typed resolver boundary", () => {
     const rejected = [
       {
         label: "postgres",
@@ -154,8 +154,8 @@ describe("Cloudflare Workers support contract", () => {
         message: "request-scoped Hyperdrive adapter",
       },
       {
-        label: "eve",
-        input: { database: "convex", withEve: true } satisfies Partial<CreateInput>,
+        label: "agent",
+        input: { database: "convex", withAgent: true } satisfies Partial<CreateInput>,
         reason: "capability-deploy-binding-unsupported",
         message: "persistent Node.js sidecar",
       },

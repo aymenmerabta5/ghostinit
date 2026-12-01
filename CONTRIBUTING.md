@@ -172,7 +172,7 @@ src/generators/
   module.ts, use-case.ts, procedure.ts, action.ts, shared.ts (AST extraction)
 src/templates/
   root.ts                        package.json, turbo.json, bunfig.toml (generated hoist=true), oxlint, env via shared/env.ts
-  packages.ts, database.ts, auth.ts, api.ts, ui.ts, modules.ts, services.ts, email.ts, analytics.ts, i18n.ts, eve.ts
+  packages.ts, database.ts, auth.ts, api.ts, ui.ts, modules.ts, services.ts, email.ts, analytics.ts, i18n.ts, agent.ts
   versions.ts                    Re-exports from @repo/versions ghostinitVersion
   billing/
     index.ts, domain/, schema/, providers/{stripe,paddle,chargily,polar}/{client,checkout,customer,portal,webhook,subscriptions,mappers}.ts
@@ -182,7 +182,7 @@ src/templates/
     tanstack-{core,pages,api,components}.ts  — TanStack Start variant
   modes/monorepo/
     index.ts                     monorepoFiles() assembler → dedup + sort + __PROJECT_NAME__ replace
-    {root,packages,database,auth,api,ui,modules,apps,billing,services,agents,core-services,eve}-composer.ts
+    {root,packages,database,auth,api,ui,modules,apps,billing,services,agents,core-services,agent}-composer.ts
     utils.ts                     buildSecrets(), selectedBillingFromAddons()
   modes/single/                   Next/TanStack web or frontend-only Expo/Electron; no workspaces
   shared/
@@ -342,7 +342,7 @@ and dry-run output all describe the same project.
 - Next.js uses `@opennextjs/cloudflare`; TanStack Start uses the native
   `@cloudflare/vite-plugin` plus `vite-tsconfig-paths`.
 - Both frameworks support monorepo and single web modes with Convex or no
-  database. PostgreSQL requires a request-scoped Hyperdrive adapter, Eve needs a
+  database. PostgreSQL requires a request-scoped Hyperdrive adapter, Agent needs a
   Workers-native runtime, and server-side PDF needs shared admission control;
   the resolver rejects those combinations rather than emitting a partial app.
 - The target emits `wrangler.jsonc`, `scripts/cloudflare.mjs`,
@@ -374,14 +374,14 @@ canonical release gate remains `bun run test:generated -- --all`.
 
 See [the operational and evidence contract](./docs/engineering/CLOUDFLARE_WORKERS.md).
 
-## How to Add New Feature (eve, i18n)
+## How to Add New Feature (agent, i18n)
 
 Same pattern as billing but simpler — feature flags.
 
 1. Add to `availableFeatures` in `src/lib/addons.ts`:
 
    ```ts
-   export const availableFeatures = ["eve", "i18n", "myfeature"] as const;
+   export const availableFeatures = ["agent", "i18n", "myfeature"] as const;
    ```
 
 2. Create template folder `src/templates/myfeature/` or file `src/templates/myfeature.ts` with explicit named exports.
@@ -400,7 +400,7 @@ Same pattern as billing but simpler — feature flags.
   1. `Bun.build({ entrypoints: ["./src/cli.ts"], outdir: "dist", target: "node", external: ["oxc-parser"] })` → `dist/cli.js` keeps shebang, external sourcemap.
   2. `bunx tsc -p src/tsconfig.json` emits real `.d.ts` + `.d.ts.map` + `.tsbuildinfo`. **Not fake `export {}`**. Verifies `dist/cli.d.ts` size >10 bytes.
 
-- **`turbo.json`** (host) — used for GH CI locally? Actually host uses oxlint/oxfmt + tsc. Generated turbo.json derives comprehensive cache inputs from the environment manifest, then filters them to selected capabilities and app audiences (for example DATABASE_URL, BETTER_AUTH_SECRET, provider keys, Eve's `AI_GATEWAY_API_KEY`/`EVE_*`, and the applicable public prefix), with `inputs: [$TURBO_DEFAULT$, .env*]` and `outputs: [dist/**, .next/**, .vinxi/**, .output/**]`.
+- **`turbo.json`** (host) — used for GH CI locally? Actually host uses oxlint/oxfmt + tsc. Generated turbo.json derives comprehensive cache inputs from the environment manifest, then filters them to selected capabilities and app audiences (for example DATABASE_URL, BETTER_AUTH_SECRET, provider keys, Agent's `AI_GATEWAY_API_KEY`/`EVE_*`, and the applicable public prefix), with `inputs: [$TURBO_DEFAULT$, .env*]` and `outputs: [dist/**, .next/**, .vinxi/**, .output/**]`.
 
 - **`bunfig.toml`**
   - Host: `linker = "isolated", hoist = false, frozenLockfile = true` — hermetic reproducibility.
@@ -485,7 +485,7 @@ TanStack messaging, TanStack Convex, single and monorepo custom capability-heavy
 
 ```bash
 rm -rf /tmp/gi-test && mkdir /tmp/gi-test
-bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --features eve,i18n
+bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --features agent,i18n
 cd /tmp/gi-test/demo
 cat turbo.json | grep globalEnv
 cat bunfig.toml

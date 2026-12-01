@@ -132,7 +132,7 @@ describe("addon registry - constants", () => {
   });
 
   it("has expected features", () => {
-    expect(availableFeatures).toContain("eve");
+    expect(availableFeatures).toContain("agent");
     expect(availableFeatures).toContain("i18n");
   });
 
@@ -153,12 +153,12 @@ describe("addon registry - constants", () => {
 
 describe("addon registry - features parsing", () => {
   it("parses single feature", () => {
-    expect(parseFeaturesInput("eve")).toEqual(["eve"]);
+    expect(parseFeaturesInput("eve")).toEqual(["agent"]);
   });
 
   it("parses comma-separated features dedup trim lower", () => {
-    expect(parseFeaturesInput("eve,i18n").sort()).toEqual(["eve", "i18n"]);
-    expect(parseFeaturesInput("eve, eve , EVE").sort()).toEqual(["eve"]);
+    expect(parseFeaturesInput("agent,i18n").sort()).toEqual(["agent", "i18n"]);
+    expect(parseFeaturesInput("eve, eve , EVE").sort()).toEqual(["agent"]);
   });
 
   it("parses none/empty -> []", () => {
@@ -264,11 +264,11 @@ describe("addon registry - buildAddonInstallerMap", () => {
   it("marks selected features as inUse", () => {
     const map = buildAddonInstallerMap({
       billing: [],
-      features: ["eve"],
+      features: ["agent"],
       database: "postgres",
       mode: "single",
     });
-    expect(map["eve"]?.inUse).toBe(true);
+    expect(map["agent"]?.inUse).toBe(true);
     expect(map["i18n"]?.inUse).toBe(false);
   });
 
