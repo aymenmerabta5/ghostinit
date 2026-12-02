@@ -538,7 +538,9 @@ if (action === "preview") {
       child.once("error", rej);
     });
     child.stdin!.end();
-    expect(await result).toBe(0);
+    const exitCode = await result;
+    if (exitCode !== 0) throw new Error(`preview wrapper exited ${exitCode}:\n${output}`);
+    expect(exitCode).toBe(0);
     expect(output).not.toContain("recovery is retained");
     expect(
       readdirSync(fixture.root).some((n) =>
