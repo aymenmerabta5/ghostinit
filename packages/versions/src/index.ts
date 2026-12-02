@@ -9,7 +9,7 @@
  * Registry and compatibility checks are enforced by `bun run check:versions`.
  */
 
-export const ghostinitVersion = "0.1.0" as const;
+export const ghostinitVersion = "0.1.1" as const;
 
 export interface SupplyChainPolicy {
   readonly minimumReleaseAgeSeconds: number;

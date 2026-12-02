@@ -1,6 +1,6 @@
 {
   "name": "ghostinit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Production-grade Bun-powered CLI that generates well-structured monorepos with architectural linting (inspired by modular monolith, build-time enforcement via oxc-parser) for Next.js/TanStack Start.",
   "license": "MIT",
