@@ -908,7 +908,20 @@ function createPersistence(
         })
         .onConflictDoNothing({ target: [teamMembers.teamId, teamMembers.userId] })
         .returning();
-      if (rows[0]) return toTeamMembership(rows[0]);
+      if (rows[0]) {
+        const teamRows = await database
+          .select({ memberCount: teams.memberCount })
+          .from(teams)
+          .where(eq(teams.id, input.teamId))
+          .limit(1);
+        if (teamRows[0]) {
+          await database
+            .update(teams)
+            .set({ memberCount: teamRows[0].memberCount + 1, updatedAt: input.createdAt })
+            .where(eq(teams.id, input.teamId));
+        }
+        return toTeamMembership(rows[0]);
+      }
       const replay = await database
         .select()
         .from(teamMembers)
@@ -932,9 +945,23 @@ function createPersistence(
             eq(sessions.activeTeamId, input.teamId),
           ),
         );
-      await database
+      const removed = await database
         .delete(teamMembers)
-        .where(and(eq(teamMembers.teamId, input.teamId), eq(teamMembers.userId, input.userId)));
+        .where(and(eq(teamMembers.teamId, input.teamId), eq(teamMembers.userId, input.userId)))
+        .returning({ id: teamMembers.id });
+      if (removed[0]) {
+        const teamRows = await database
+          .select({ memberCount: teams.memberCount })
+          .from(teams)
+          .where(eq(teams.id, input.teamId))
+          .limit(1);
+        if (teamRows[0]) {
+          await database
+            .update(teams)
+            .set({ memberCount: Math.max(0, teamRows[0].memberCount - 1), updatedAt: input.removedAt })
+            .where(eq(teams.id, input.teamId));
+        }
+      }
     },
   };
 }

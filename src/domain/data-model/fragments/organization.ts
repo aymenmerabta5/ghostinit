@@ -175,6 +175,7 @@ export const organizationIdentityEntities = [
     fields: [
       field("id", "id", "text", { primaryKey: true, required: true }),
       field("name", "name", "text", { required: true }),
+      field("memberCount", "member_count", "integer", { required: true, default: 0 }),
       field("organizationId", "organization_id", "text", {
         required: true,
         reference: { entity: "organizations", field: "id", onDelete: "cascade" },
@@ -225,17 +226,20 @@ export const organizationIdentityEntities = [
         required: true,
         reference: { entity: "users", field: "id", onDelete: "cascade" },
       }),
+      field("membershipKey", "membership_key", "text", { unique: true }),
       field("createdAt", "created_at", "timestamp", { required: true, default: "now" }),
     ],
     indexes: [
       index("team_members_team_idx", ["teamId"]),
       index("team_members_user_idx", ["userId"]),
       index("team_members_team_user_idx", ["teamId", "userId"], true),
+      index("team_members_membership_key_idx", ["membershipKey"], true),
     ],
     constraints: [
       foreignKey("team_members_team_fk", ["teamId"], "teams", "id", "cascade"),
       foreignKey("team_members_user_fk", ["userId"], "users", "id", "cascade"),
       unique("team_members_team_user_unique", ["teamId", "userId"]),
+      unique("team_members_membership_key_unique", ["membershipKey"]),
     ],
     lifecycle: { createdAt: "createdAt", deletion: "cascade" },
     operationIds: [

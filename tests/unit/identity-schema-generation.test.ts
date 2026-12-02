@@ -83,6 +83,16 @@ describe("generated identity schema conformance", () => {
             `export const ${entity.storage.postgresExport} = pgTable(`,
           );
         }
+        // Better Auth 1.7.28 writes team member counts and per-membership keys.
+        expect(schema, "team member count").toMatch(
+          /memberCount: integer\(["']member_count["']\)\.default\(0\)\.notNull\(\)/,
+        );
+        expect(schema, "team membership key").toMatch(
+          /membershipKey: text\(["']membership_key["']\)/,
+        );
+        expect(schema, "team membership key uniqueness").toMatch(
+          /uniqueIndex\(["']team_members_membership_key_idx["']\)\.on\(table\.membershipKey\)/,
+        );
         for (const [model, binding] of [
           ["user", "users"],
           ["account", "accounts"],

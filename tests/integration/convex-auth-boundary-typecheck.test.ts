@@ -139,6 +139,8 @@ type AuthAdapter = {
   updateMany: InternalMutation;
   deleteOne: DeleteSessionMutation;
   deleteMany: InternalMutation;
+  consumeOne: InternalMutation;
+  incrementOne: InternalMutation;
 };
 type AppApi = ApiFromModules<{
   auth: typeof auth;
