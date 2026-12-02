@@ -213,7 +213,10 @@ describe("generated form rejection recovery", () => {
     let fail = true;
     const operation = async () => {
       if (fail) throw new Error("private transport details");
-      return { error: null, data: { totpURI: "otpauth://reviewed", backupCodes: ["backup"] } };
+      return {
+        error: null,
+        data: { method: "totp", totpURI: "otpauth://reviewed", backupCodes: ["backup"] },
+      };
     };
     const ui = settingsFeatureHarness(
       settingsSource("single", "tanstack", "settings/model.ts", "settings/mutations.ts"),

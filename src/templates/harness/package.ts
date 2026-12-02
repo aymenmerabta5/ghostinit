@@ -33,7 +33,6 @@ export function harnessPackageJson(projectName: string, isBun: boolean): Templat
           "@repo/kernel": "workspace:*",
           "@repo/modules": "workspace:*",
           "@repo/workflows": "workspace:*",
-          "@vercel/connect": v.eve["@vercel/connect"],
           ai: v.eve.ai,
           eve: v.eve.eve,
           "just-bash": v.eve["just-bash"],

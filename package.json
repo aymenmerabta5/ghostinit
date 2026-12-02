@@ -68,8 +68,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@better-auth/core": "1.6.33",
-    "@better-auth/passkey": "1.6.33",
+    "@better-auth/core": "1.7.28",
+    "@better-auth/passkey": "1.7.28",
     "@electric-sql/pglite": "0.5.8",
     "@electric-sql/pglite-socket": "0.2.10",
     "@orpc/client": "1.16.5",
@@ -82,7 +82,7 @@
     "@types/node": "24.19.1",
     "@upstash/redis": "1.41.1",
     "ajv": "8.20.0",
-    "better-auth": "1.6.33",
+    "better-auth": "1.7.28",
     "dejavu-fonts-ttf": "2.37.3",
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",

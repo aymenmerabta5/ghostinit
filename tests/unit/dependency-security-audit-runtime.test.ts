@@ -164,6 +164,42 @@ describe("strict Bun security reports", () => {
     }
   });
 
+  it("accepts blocker records with and without Bun's override field", () => {
+    const report = testFixReport();
+    const blocked = {
+      name: "vulnerable-child",
+      from: "1.0.0",
+      to: "1.0.1",
+      downgrade: false,
+      latestFixes: false,
+      blockers: [
+        {
+          dependent: "vulnerable-child@1.0.0",
+          range: "1.0.0",
+          bundled: false,
+        },
+      ],
+    };
+    const parseBlocked = (value: unknown): readonly string[] =>
+      parseAuditFixReport(JSON.stringify({ ...report, blocked: [value] }), false).blockedPackages;
+    expect(parseBlocked(blocked)).toEqual(["vulnerable-child"]);
+    expect(
+      parseBlocked({
+        ...blocked,
+        blockers: [{ ...blocked.blockers[0], override: "vulnerable-child" }],
+      }),
+    ).toEqual(["vulnerable-child"]);
+    expect(
+      parseBlocked({
+        ...blocked,
+        blockers: [{ ...blocked.blockers[0], override: null }],
+      }),
+    ).toEqual(["vulnerable-child"]);
+    expect(() =>
+      parseBlocked({ ...blocked, blockers: [{ ...blocked.blockers[0], override: 42 }] }),
+    ).toThrow("override");
+  });
+
   it("rejects ambiguous, stale, foreign-workspace, escaping and incompatible edits", () => {
     const edit = {
       file: "package.json",

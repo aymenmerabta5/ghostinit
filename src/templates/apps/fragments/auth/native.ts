@@ -204,7 +204,7 @@ export function useTwoFactorSetup() {
   const session = useAuthSessionQuery();
   const enable = useAuthOwnedMutation(async (password: string) => {
     const result = await enableTwoFactor(password);
-    if (result.error || !result.data?.totpURI) throw new Error("Two-factor setup failed");
+    if (result.error || !result.data || result.data.method !== "totp") throw new Error("Two-factor setup failed");
     return result.data.totpURI;
   });
   const verify = useAuthOwnedMutation(async (code: string) => {

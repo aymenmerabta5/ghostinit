@@ -108,7 +108,7 @@ function patchTanStackHarnessEnvironment(content: string): string {
 
 function patchAgentPage(content: string): string {
   return content
-    .replace(/useHarnessAgent\(\)/g, 'useHarnessAgent({ host: "/api/agent" })')
+    .replace(/useEveAgent\(\)/g, 'useEveAgent({ host: "/api/agent" })')
     .replace(
       /Mounted same-origin via withEve\. Cookie auth flows[^<.]*(?:\.)?/g,
       "Authenticated through the same-origin application boundary.",

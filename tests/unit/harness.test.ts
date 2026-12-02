@@ -17,7 +17,7 @@ describe("harness durable agent app template", () => {
     };
     expect(pkg.dependencies.eve).toBe(harnessVersions.eve);
     expect(pkg.dependencies.ai).toBe(harnessVersions.ai);
-    expect(pkg.dependencies["@vercel/connect"]).toBe(harnessVersions["@vercel/connect"]);
+    expect(pkg.dependencies["@vercel/connect"]).toBeUndefined();
     expect(pkg.dependencies.zod).toBeTruthy();
     expect(pkg.dependencies["@repo/database"]).toBe("workspace:*");
     expect(pkg.dependencies["@repo/workflows"]).toBe("workspace:*");

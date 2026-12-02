@@ -13,12 +13,12 @@
                     },
     "summary":  {
                     "auditedScopes":  173,
-                    "uniquePackages":  143,
-                    "latestScopes":  109,
-                    "compatibilityHeldScopes":  64,
-                    "uniqueCompatibilityHolds":  55,
+                    "uniquePackages":  142,
+                    "latestScopes":  118,
+                    "compatibilityHeldScopes":  55,
+                    "uniqueCompatibilityHolds":  49,
                     "auditedLockfiles":  4,
-                    "lockedPackageVersions":  1085,
+                    "lockedPackageVersions":  1083,
                     "missingPins":  0,
                     "unreviewedPins":  0
                 },
@@ -51,64 +51,10 @@
                             "scope":  "dependency-refresh",
                             "from":  "2026-10-10",
                             "to":  "2026-12-01",
-                            "reason":  "Refresh every catalog, host, and fixture pin to the newest age-eligible stable release; hold the Expo SDK 57 matrix, the TanStack Start/Vite 7/Nitro line that eve 0.44 pins, the Better Auth 1.6 lockstep, the OpenNext Windows patch line, the oRPC v1 wire format (v2 is beta-only), Bun toolchain types, and new SDK majors behind documented compatibility holds."
+                            "reason":  "Refresh every catalog, host, and fixture pin to the newest age-eligible stable release; hold the Expo SDK 57 matrix, the TanStack Start/Vite 7/Nitro line that eve 0.44 pins, the OpenNext Windows patch line, the oRPC v1 wire format (v2 is beta-only), Bun toolchain types, and new SDK majors behind documented compatibility holds."
                         }
                     ],
     "holds":  [
-                  {
-                      "package":  "@better-auth/core",
-                      "pinned":  "1.6.33",
-                      "reasonCode":  "better-auth-lockstep",
-                      "detail":  "@convex-dev/better-auth 0.12.7 requires better-auth \u003e=1.6.11 \u003c1.7.0, so the auth group, Expo client plugin, and passkey plugin stay on the matching 1.6.33 release.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@convex-dev%2Fbetter-auth",
-                                       "https://registry.npmjs.org/better-auth"
-                                   ],
-                      "scopes":  [
-                                     "auth.@better-auth/core",
-                                     "host.devDependencies.@better-auth/core"
-                                 ]
-                  },
-                  {
-                      "package":  "@better-auth/expo",
-                      "pinned":  "1.6.33",
-                      "reasonCode":  "better-auth-lockstep",
-                      "detail":  "@convex-dev/better-auth 0.12.7 requires better-auth \u003e=1.6.11 \u003c1.7.0, so the auth group, Expo client plugin, and passkey plugin stay on the matching 1.6.33 release.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@convex-dev%2Fbetter-auth",
-                                       "https://registry.npmjs.org/better-auth"
-                                   ],
-                      "scopes":  [
-                                     "auth.@better-auth/expo"
-                                 ]
-                  },
-                  {
-                      "package":  "@better-auth/passkey",
-                      "pinned":  "1.6.33",
-                      "reasonCode":  "better-auth-lockstep",
-                      "detail":  "@convex-dev/better-auth 0.12.7 requires better-auth \u003e=1.6.11 \u003c1.7.0, so the auth group, Expo client plugin, and passkey plugin stay on the matching 1.6.33 release.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@convex-dev%2Fbetter-auth",
-                                       "https://registry.npmjs.org/better-auth"
-                                   ],
-                      "scopes":  [
-                                     "auth.@better-auth/passkey",
-                                     "host.devDependencies.@better-auth/passkey"
-                                 ]
-                  },
-                  {
-                      "package":  "@convex-dev/better-auth",
-                      "pinned":  "0.12.7",
-                      "reasonCode":  "better-auth-lockstep",
-                      "detail":  "@convex-dev/better-auth 0.12.7 requires better-auth \u003e=1.6.11 \u003c1.7.0, so the auth group, Expo client plugin, and passkey plugin stay on the matching 1.6.33 release.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@convex-dev%2Fbetter-auth",
-                                       "https://registry.npmjs.org/better-auth"
-                                   ],
-                      "scopes":  [
-                                     "convex.@convex-dev/better-auth"
-                                 ]
-                  },
                   {
                       "package":  "@electric-sql/pglite",
                       "pinned":  "0.5.8",
@@ -317,19 +263,6 @@
                                  ]
                   },
                   {
-                      "package":  "@vercel/connect",
-                      "pinned":  "1.0.0",
-                      "reasonCode":  "eve-validated-api",
-                      "detail":  "Generated agent applications target the eve 0.44 sandbox API; eve 1.x moved to a Vite 8 peer, a Nitro release candidate, and a restructured sandbox surface that needs its own migration.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/eve",
-                                       "https://registry.npmjs.org/@vercel%2Fconnect"
-                                   ],
-                      "scopes":  [
-                                     "eve.@vercel/connect"
-                                 ]
-                  },
-                  {
                       "package":  "@vitejs/plugin-react",
                       "pinned":  "5.2.0",
                       "reasonCode":  "tanstack-vite7-line",
@@ -352,20 +285,6 @@
                                    ],
                       "scopes":  [
                                      "expo.babel-preset-expo"
-                                 ]
-                  },
-                  {
-                      "package":  "better-auth",
-                      "pinned":  "1.6.33",
-                      "reasonCode":  "better-auth-lockstep",
-                      "detail":  "@convex-dev/better-auth 0.12.7 requires better-auth \u003e=1.6.11 \u003c1.7.0, so the auth group, Expo client plugin, and passkey plugin stay on the matching 1.6.33 release.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@convex-dev%2Fbetter-auth",
-                                       "https://registry.npmjs.org/better-auth"
-                                   ],
-                      "scopes":  [
-                                     "auth.better-auth",
-                                     "host.devDependencies.better-auth"
                                  ]
                   },
                   {
@@ -733,7 +652,7 @@
                   },
                   {
                       "package":  "vite",
-                      "pinned":  "7.3.6",
+                      "pinned":  "7.3.7",
                       "reasonCode":  "tanstack-vite7-line",
                       "detail":  "The TanStack Start packages, Vite 7, and the React plugin are validated as one line. TanStack Start 1.169.x requires Vite 8, while eve 0.44 exact-pins Nitro 3.0.260610-beta, which peers on Vite 7.",
                       "evidence":  [
@@ -1221,69 +1140,63 @@
                            },
                            {
                                "package":  "@better-auth/core",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:43.452Z",
-                               "integrity":  "sha512-DTadFTdcEad+IAmcJAEVGjD+6wtjt8BkLqmfBdRK+AeYOHaKy/gwtSlmxDuHKfsRaOmn1P8/gtEi/L5wVeEojQ=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:15:39.383Z",
+                               "integrity":  "sha512-hg2RD1FWup0zAbdVG+LqOquho7LW166OzcQXFp05a/GKlLZyYzhSDussFd5Rlzh8sNnwWKeiSK5Wz3QEBzoWWA=="
                            },
                            {
                                "package":  "@better-auth/drizzle-adapter",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:42.830Z",
-                               "integrity":  "sha512-/BXRx0FoqoWKV3LZLWjnPJHHGvXEZro7goVzzV7K7ZPZG+PbBa+HYN+eJuXSMFb3JCwJEhW+JNLHWekzHQnTLA=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:14:38.114Z",
+                               "integrity":  "sha512-L8Xw/3hDpXvEZwlPAOogpgFSQ8sPunGQM3BG6dFXWZkXRIXjp3ZJOITu2oS2oWkIRn7L/8V1FGJJY6pbqYmraQ=="
                            },
                            {
                                "package":  "@better-auth/kysely-adapter",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:43.237Z",
-                               "integrity":  "sha512-CUYXGxJhx29iilmCr2jdzWBGg/Iq1XjghGlRO15N5SsR+hz8KOGob57UFMVtHEQAhN3tcdgJNllx/ZLmNCyO/A=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:10:45.119Z",
+                               "integrity":  "sha512-4YVzRfcGtyrFaltk0Nv9TnN6bba2KUxP6pSmw+lqt5KO6vnXSg1gpTGAgZwuMKhpvVLvnO7Eilc+CWXet2c3Gg=="
                            },
                            {
                                "package":  "@better-auth/memory-adapter",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:07:43.543Z",
-                               "integrity":  "sha512-vw8uuW+zWUd4TLNnmtlwIiUb4jcj/mAopKWohv7ojDR6Esha7ZkM6EsW8W1PVdRhAfLiHeGqh0RvNtFm5mNDjQ=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:15:44.683Z",
+                               "integrity":  "sha512-LPGyUbkQDinwRq7bE42sVeNvy8Q4ynear6TZwkZF34OAheaTsfKZnvIVFMjUZkIJ+Japv9ziALD4x15OZtyoJA=="
                            },
                            {
                                "package":  "@better-auth/mongo-adapter",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:07:47.897Z",
-                               "integrity":  "sha512-JxAENypnmQbYcNboePWafLaP2egLgKQYoKPnZ8dNvaV50/h/dSlBDn1KaUrEMkJWjRXQ2rwgJzUl2yvGxQUZow=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:11:11.642Z",
+                               "integrity":  "sha512-k1jaHxALobvohPHtt1qjhQKCAVtINVT88ae7b3ZPh7QSM+otuPDlh4MuNhT+RZ/4DNYa6UL30Fq6HhpetzaqqA=="
                            },
                            {
                                "package":  "@better-auth/passkey",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:48.201Z",
-                               "integrity":  "sha512-lYJq3d2gxnaOY63UN+aY2NtFB+9SvbqXOv+vOcl5hJdAC3jYXKoAxaitV3/sXNsywef9MYhcTCVl0Oipgnfm5Q=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:13:43.683Z",
+                               "integrity":  "sha512-JUdZ4ZQ96cmOIJQ1pdkOJ9XN9kjfgATgCQPQkQDgohSYkUatNYBPOGZ002q5X3SldixoWqbr0dMUbMKg9x/HZw=="
                            },
                            {
                                "package":  "@better-auth/prisma-adapter",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:08:50.250Z",
-                               "integrity":  "sha512-wloYc35VpI7tjuWgOckB4GVX8y0Ow12ER5CfSqc55K88BefgRtR3brruZ9GhHSll+ZIxjf/0p5IGa+z8rKUR2Q=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:12:42.922Z",
+                               "integrity":  "sha512-30Q/+HMqwsFQ+HeLLUwZ01F52Dh6F65Syl4o88QoNDn1VN9CFDvhPl2lojHr2dREzQoRlov6VMZBE/PMrFoB+w=="
                            },
                            {
                                "package":  "@better-auth/telemetry",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:49.029Z",
-                               "integrity":  "sha512-k8BmE90sWIXlst84zyvCjWoXuftdujCmevlDDI86zXg81Pl+F2AZFPZFXzWkqaNmecnUjbm9bohNGCY6JonWQQ=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:12:48.026Z",
+                               "integrity":  "sha512-a798mVvOqvUHEikjggFDLnxgm+1MJI7f03eslJc4zp/vElsNw9TC2gnT4Flg/BeLuemMe8liD5SRJmM3TaG9XQ=="
                            },
                            {
                                "package":  "@better-auth/utils",
-                               "version":  "0.4.2",
-                               "publishedAt":  "2026-06-15T22:10:05.683Z",
-                               "integrity":  "sha512-AUxrvu+HaaODsUyzDxFgwd/8RZ1yZaYo42LXKSrU2oGgR38pS1ij8nqQKNgtTWoYGpNevNXtCfgTy6loHveW9A=="
-                           },
-                           {
-                               "package":  "@better-auth/utils",
-                               "version":  "0.5.0",
-                               "publishedAt":  "2026-07-25T07:39:13.646Z",
-                               "integrity":  "sha512-BL8W4EfIZFwlu0r54m3v1ztjDhu6dDe/amLTm0xybmbZaNgYUqhD3SjpAsnq0q8YD6/ki4iwIgxJNLP/N3TxiA=="
+                               "version":  "0.5.1",
+                               "publishedAt":  "2026-10-24T15:51:59.999Z",
+                               "integrity":  "sha512-WETqw5vQ52uQ/xwWR4E8rTgT6fDEr/wnS+otDNkBCa/69281FCF32OKDdQUcahMCnjsvqXBNiEvAQHFB0EVRRg=="
                            },
                            {
                                "package":  "@better-fetch/fetch",
-                               "version":  "1.3.1",
-                               "publishedAt":  "2026-06-15T22:04:05.928Z",
-                               "integrity":  "sha512-ABkD1WhyfPZprKRQI3bhATjeiFuNWC9PXhfGWqL+sg/gKrM977oFrYkdb4msM3hgUGonr7KlOsOFT5TU2rht9g=="
+                               "version":  "1.3.3",
+                               "publishedAt":  "2026-10-24T15:11:12.134Z",
+                               "integrity":  "sha512-U6SlDt/GUWtK2JAxS/NhdoYTEim+EL1G5byz2TUj83KjLZBUpYzb5SmX0aXaCnbGkAjFKnV/o/0+cyXMbEcqqg=="
                            },
                            {
                                "package":  "@chargily/chargily-pay",
@@ -2388,12 +2301,6 @@
                                "version":  "2.4.0",
                                "publishedAt":  "2026-08-27T13:02:42.588Z",
                                "integrity":  "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="
-                           },
-                           {
-                               "package":  "@opentelemetry/semantic-conventions",
-                               "version":  "1.43.0",
-                               "publishedAt":  "2026-07-09T20:06:28.122Z",
-                               "integrity":  "sha512-eSYWTm620tTk45EKSedaUL8MFYI8hW164hIXsgIHyxu3VobUB3fFCu5t0hQby6OoWRPsG1KkKUG2M5UadiLiVg=="
                            },
                            {
                                "package":  "@orpc/client",
@@ -4035,15 +3942,15 @@
                            },
                            {
                                "package":  "better-auth",
-                               "version":  "1.6.33",
-                               "publishedAt":  "2026-09-14T22:06:43.487Z",
-                               "integrity":  "sha512-QkVKOmJw/LQ3HjIib2wx2Td0xB9EuPgw0ARYPKeFu3niN0VSBW32j4QwfewFZOQi5Hb/jOB6U+wdvtBhF7+URw=="
+                               "version":  "1.7.28",
+                               "publishedAt":  "2026-11-24T15:16:40.837Z",
+                               "integrity":  "sha512-Ux3LBegiy6O8txablum7sGB4+6SXefOeEoiiHbs8Aj0bOmW6uPNgzLj8BTNZV1Ov10UmH7CFf0fvgqX9TUeIjQ=="
                            },
                            {
                                "package":  "better-call",
-                               "version":  "1.4.0",
-                               "publishedAt":  "2026-08-07T11:07:06.126Z",
-                               "integrity":  "sha512-bBKOT4vv1kZLDgxVePdilk/Jwkn+dtRRsmi3DzHcDP+WnswyVl6dR59l2HEeP/0cB+bDoopASAesWDPIdd/zZA=="
+                               "version":  "1.4.6",
+                               "publishedAt":  "2026-11-18T15:18:17.569Z",
+                               "integrity":  "sha512-tJ3lkMFeQProwiuZiQApwgVmYmBfXM4sAP7HxMsnAFtl4NWZhamG+RGoMNgHwGYkmcB+3eWyo3vgt4sWUUSdQA=="
                            },
                            {
                                "package":  "bidi-js",
@@ -7331,9 +7238,9 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:43.452Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:15:39.383Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:31:57.501Z",
                      "eligibleLatest":  "1.7.28",
@@ -7347,9 +7254,9 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:05:31.354Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:12:11.608Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:29:55.304Z",
                      "eligibleLatest":  "1.7.28",
@@ -7363,9 +7270,9 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:48.201Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:13:43.683Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:29:07.912Z",
                      "eligibleLatest":  "1.7.28",
@@ -7379,9 +7286,9 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:43.487Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:16:40.837Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:30:57.817Z",
                      "eligibleLatest":  "1.7.28",
@@ -7603,9 +7510,9 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "0.12.7",
-                     "pinnedPublishedAt":  "2026-11-03T08:09:44.861Z",
+                     "status":  "latest",
+                     "pinned":  "0.13.1",
+                     "pinnedPublishedAt":  "2026-11-20T08:12:43.707Z",
                      "registryLatest":  "0.13.1",
                      "registryLatestPublishedAt":  "2026-11-20T08:12:43.707Z",
                      "eligibleLatest":  "0.13.1",
@@ -7724,6 +7631,22 @@
                      "eligibleLatestPublishedAt":  "2026-11-20T21:04:15.832Z"
                  },
                  {
+                     "scope":  "dependencyOverrides.ws",
+                     "group":  "dependencyOverrides",
+                     "key":  "ws",
+                     "package":  "ws",
+                     "source":  "catalog",
+                     "exists":  true,
+                     "currentDeprecated":  null,
+                     "status":  "latest",
+                     "pinned":  "8.23.0",
+                     "pinnedPublishedAt":  "2026-11-12T21:39:13.861Z",
+                     "registryLatest":  "8.23.1",
+                     "registryLatestPublishedAt":  "2026-11-27T18:19:04.388Z",
+                     "eligibleLatest":  "8.23.0",
+                     "eligibleLatestPublishedAt":  "2026-11-12T21:39:13.861Z"
+                 },
+                 {
                      "scope":  "electron.electron",
                      "group":  "electron",
                      "key":  "electron",
@@ -7834,22 +7757,6 @@
                      "registryLatestPublishedAt":  "2026-11-27T16:12:05.942Z",
                      "eligibleLatest":  "6.39.0",
                      "eligibleLatestPublishedAt":  "2026-11-18T19:48:04.706Z"
-                 },
-                 {
-                     "scope":  "eve.@vercel/connect",
-                     "group":  "eve",
-                     "key":  "@vercel/connect",
-                     "package":  "@vercel/connect",
-                     "source":  "catalog",
-                     "exists":  true,
-                     "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.0.0",
-                     "pinnedPublishedAt":  "2026-08-22T22:33:01.798Z",
-                     "registryLatest":  "2.9.6",
-                     "registryLatestPublishedAt":  "2026-11-25T20:47:18.997Z",
-                     "eligibleLatest":  "2.9.5",
-                     "eligibleLatestPublishedAt":  "2026-11-19T20:39:09.737Z"
                  },
                  {
                      "scope":  "eve.ai",
@@ -8419,9 +8326,9 @@
                      "source":  "host",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:43.452Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:15:39.383Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:31:57.501Z",
                      "eligibleLatest":  "1.7.28",
@@ -8435,9 +8342,9 @@
                      "source":  "host",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:48.201Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:13:43.683Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:29:07.912Z",
                      "eligibleLatest":  "1.7.28",
@@ -8643,9 +8550,9 @@
                      "source":  "host",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.6.33",
-                     "pinnedPublishedAt":  "2026-09-14T22:06:43.487Z",
+                     "status":  "latest",
+                     "pinned":  "1.7.28",
+                     "pinnedPublishedAt":  "2026-11-24T15:16:40.837Z",
                      "registryLatest":  "1.7.29",
                      "registryLatestPublishedAt":  "2026-11-28T16:30:57.817Z",
                      "eligibleLatest":  "1.7.28",
@@ -9540,8 +9447,8 @@
                      "exists":  true,
                      "currentDeprecated":  null,
                      "status":  "compatibility-hold",
-                     "pinned":  "7.3.6",
-                     "pinnedPublishedAt":  "2026-06-25T01:51:49.605Z",
+                     "pinned":  "7.3.7",
+                     "pinnedPublishedAt":  "2026-10-06T05:11:19.017Z",
                      "registryLatest":  "8.4.0",
                      "registryLatestPublishedAt":  "2026-11-26T10:59:36.131Z",
                      "eligibleLatest":  "8.3.8",

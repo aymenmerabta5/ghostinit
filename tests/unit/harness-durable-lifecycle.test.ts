@@ -106,7 +106,7 @@ describe("Harness server-authoritative admission lifecycle", () => {
         "const agent = useAgentSession();",
       );
       expect(sourceFrom(files, `${root}/features/agent/queries.ts`)).toContain(
-        'useHarnessAgent({ host: "/api/agent" })',
+        'useEveAgent({ host: "/api/agent" })',
       );
       expect(sourceFrom(files, ".env.local")).toContain(
         "EVE_NEXT_PRODUCTION_ORIGIN=http://127.0.0.1:4274",

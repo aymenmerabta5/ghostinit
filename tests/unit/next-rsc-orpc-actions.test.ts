@@ -295,7 +295,7 @@ describe("Next RSC-first application and Server Action boundaries", () => {
         );
 
         const agentQueries = content(files, `${root}src/features/agent/queries.ts`);
-        expect(agentQueries).toContain('useHarnessAgent({ host: "/api/agent" })');
+        expect(agentQueries).toContain('useEveAgent({ host: "/api/agent" })');
         expect(content(files, `${root}src/app/api/agent/[...path]/route.ts`)).toContain(
           "handleHarnessFacadeRequest",
         );

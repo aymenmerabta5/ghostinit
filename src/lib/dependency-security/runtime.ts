@@ -171,6 +171,24 @@ async function auditReport(
   return parseAuditReport(command.stdout, command.exitCode);
 }
 
+/**
+ * Bun's audit fix rewrites manifest declarations even with `--lockfile-only`.
+ * The runner owns manifest edits transactionally, so restore the reviewed
+ * source bytes before validating and re-materializing the declared changes.
+ */
+async function restoreSecurityCandidateManifests(
+  candidate: string,
+  snapshot: SecurityWorkspaceSnapshot,
+): Promise<void> {
+  const tx = new FsTransaction(candidate);
+  for (const path of snapshot.manifests.keys()) {
+    const expected = snapshot.files.get(path);
+    if (typeof expected !== "string") invalid(`workspace manifest ${path} is missing`);
+    if ((await tx.readText(path)) !== expected) await tx.write(path, expected);
+  }
+  await tx.commit();
+}
+
 async function assertCandidateInputs(
   candidate: string,
   snapshot: SecurityWorkspaceSnapshot,
@@ -346,6 +364,7 @@ async function execute(
       true,
     );
     report = parseAuditFixReport(command.stdout, false);
+    await restoreSecurityCandidateManifests(candidate, snapshot);
     await assertCandidateInputs(candidate, snapshot, true);
   }
   const edits = prepareSecurityManifestEdits(snapshot, report, before, originalEvidence);

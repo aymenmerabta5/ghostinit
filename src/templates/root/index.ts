@@ -49,6 +49,7 @@ export function rootFiles(
   const hasExpoToolchainPatches = profile?.apps?.includes("mobile") ?? false;
   const hasHarnessUndiciOverride = profile?.agent === true;
   const hasElectronToolchainPatches = profile?.apps?.includes("desktop") ?? false;
+  const hasConvexDatabase = profile?.database === "convex";
   const packageFile = integrateDependencyAuditManifest(
     rootPackageJson(projectName, runtime, addonMap, profile),
     hasImageSizePatch,
@@ -56,6 +57,7 @@ export function rootFiles(
     hasExpoToolchainPatches,
     hasHarnessUndiciOverride,
     hasElectronToolchainPatches,
+    hasConvexDatabase,
   );
   return [
     packageFile,

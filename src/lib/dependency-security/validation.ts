@@ -17,14 +17,19 @@ export function record(
   value: unknown,
   label: string,
   keys?: readonly string[],
+  optionalKeys: readonly string[] = [],
 ): Record<string, unknown> {
   if (!isRecord(value)) invalid(`${label} must be an object`);
-  if (
-    keys &&
-    (Object.keys(value).length !== keys.length ||
-      Object.keys(value).some((key) => !keys.includes(key)))
-  ) {
-    invalid(`${label} has missing or unsupported fields`);
+  if (keys) {
+    const actual = Object.keys(value);
+    const allowed = new Set([...keys, ...optionalKeys]);
+    if (
+      actual.some((key) => !allowed.has(key)) ||
+      actual.length < keys.length ||
+      keys.some((key) => !Object.prototype.hasOwnProperty.call(value, key))
+    ) {
+      invalid(`${label} has missing or unsupported fields`);
+    }
   }
   return value;
 }

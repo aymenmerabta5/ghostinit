@@ -74,10 +74,10 @@ export function agentComponentFiles(mode: "single" | "monorepo"): TemplateFile[]
     file(`${root}/features/agent/components/agent-prompt.tsx`, agentPromptContent()),
     file(
       `${root}/features/agent/queries.ts`,
-      `import { useHarnessAgent } from "eve/react";
+      `import { useEveAgent } from "eve/react";
 
 // Keep streaming state, subscriptions and cancellation owned by the Agent SDK.
-export function useAgentSession() { return useHarnessAgent({ host: "/api/agent" }); }
+export function useAgentSession() { return useEveAgent({ host: "/api/agent" }); }
 `,
     ),
     file(

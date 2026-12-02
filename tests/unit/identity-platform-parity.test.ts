@@ -166,6 +166,7 @@ describe("identity platform parity", () => {
       expect(adapter).toContain("authClient.deleteUser");
       expect(adapter).toContain("authClient.twoFactor.enable");
       expect(mutations).toContain("identityClient.enableTwoFactor");
+      expect(mutations).toContain('result.data.method !== "totp"');
       expect(mutations).toContain("totpUri: result.data.totpURI");
       expect(mutations).toContain("backupCodes: result.data.backupCodes");
       expect(workflow).toContain('prepare.run({ kind: "enable", password: value.password })');
@@ -184,6 +185,9 @@ describe("identity platform parity", () => {
     expect(
       source(generated, "apps/desktop/src/renderer/features/auth/use-two-factor-setup.ts"),
     ).toContain("await enableTwoFactor(password)");
+    expect(
+      source(generated, "apps/desktop/src/renderer/features/auth/use-two-factor-setup.ts"),
+    ).toContain('result.data.method !== "totp"');
   });
 
   test("native credential sign-in preserves the two-factor continuation", () => {

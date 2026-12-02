@@ -47,7 +47,7 @@ function agentHarness(mode: "single" | "monorepo", session: unknown) {
       FieldLabel: "FieldLabel",
       AgentHeader: "AgentHeader",
       AgentTranscript: "AgentTranscript",
-      useHarnessAgent: (options: unknown) => {
+      useEveAgent: (options: unknown) => {
         requests.push(options);
         return session;
       },

@@ -42,7 +42,9 @@ describe("pinned Better Auth magic-link token storage semantics", () => {
     const context = await auth.$context;
 
     expect(deliveredToken).toBe(rawToken);
-    expect(await context.internalAdapter.findVerificationValue(rawToken)).not.toBeNull();
+    expect(
+      await context.internalAdapter.findVerificationValue(`magic-link:${rawToken}`),
+    ).not.toBeNull();
   });
 
   test('storeToken: "hashed" persists only the digest while delivering the bearer token', async () => {
@@ -51,9 +53,11 @@ describe("pinned Better Auth magic-link token storage semantics", () => {
     const hashedToken = await sha256Base64Url(rawToken);
 
     expect(deliveredToken).toBe(rawToken);
-    expect(await context.internalAdapter.findVerificationValue(rawToken)).toBeNull();
-    expect(await context.internalAdapter.findVerificationValue(hashedToken)).toMatchObject({
-      identifier: hashedToken,
+    expect(await context.internalAdapter.findVerificationValue(`magic-link:${rawToken}`)).toBeNull();
+    expect(
+      await context.internalAdapter.findVerificationValue(`magic-link:${hashedToken}`),
+    ).toMatchObject({
+      identifier: `magic-link:${hashedToken}`,
     });
   });
 });

@@ -95,6 +95,7 @@ export function integrateDependencyAuditManifest(
   hasExpoToolchainPatches = false,
   hasHarnessUndiciOverride = false,
   hasElectronToolchainPatches = false,
+  hasConvexDatabase = false,
 ): TemplateFile {
   if (packageFile.path !== "package.json") {
     throw new Error("Dependency audit integration requires the root package.json");
@@ -168,6 +169,14 @@ export function integrateDependencyAuditManifest(
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       "http-cache-semantics": dependencyOverrides["http-cache-semantics"],
+    };
+  }
+  if (hasConvexDatabase) {
+    // convex 1.51.0 exact-pins ws 8.21.0; the reviewed override only moves it
+    // to the advisory-fixed release on the same major line.
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      ws: dependencyOverrides.ws,
     };
   }
   return { ...packageFile, content: `${JSON.stringify(manifest, null, 2)}\n` };

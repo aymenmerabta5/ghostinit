@@ -125,7 +125,7 @@ describe("Harness browser authentication and durable ownership", () => {
           "useAgentSession()",
         );
         expect(source(files, `${clientRoot}/features/agent/queries.ts`)).toContain(
-          'useHarnessAgent({ host: "/api/agent" })',
+          'useEveAgent({ host: "/api/agent" })',
         );
         expect(
           files

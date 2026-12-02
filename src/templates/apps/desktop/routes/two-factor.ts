@@ -42,7 +42,7 @@ ${i18n.hookLine}
       if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? ${i18n.value("twoFactor.genericError", "Invalid")}); return; }
       const res = await authClient.twoFactor.enable({ password: parsed.data.password });
       if (res.error) { setError(${hasI18n ? 't("twoFactor.genericError")' : 'res.error.message ?? "Failed"'}); return; }
-      setTotpUri(String((res.data as { totpURI?: string })?.totpURI ?? ""));
+      setTotpUri(res.data && res.data.method === "totp" ? res.data.totpURI : "");
       setSuccess(${i18n.value("twoFactor.scanDescription", "Scan TOTP URI then verify")});
     },
   });

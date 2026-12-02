@@ -608,6 +608,7 @@ export function singleFiles(
     hasExpoToolchainPatches,
     hasHarness,
     hasElectronToolchainPatches,
+    effectiveDatabaseSingle === "convex",
   );
   deduped = dedupeFilesOrThrow([
     ...deduped,

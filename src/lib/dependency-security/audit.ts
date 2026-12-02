@@ -143,13 +143,20 @@ export function parseAuditFixReport(source: string, dryRun: boolean): AuditFixRe
     if (typeof item.downgrade !== "boolean" || typeof item.latestFixes !== "boolean")
       invalid("invalid blocked fix flags");
     for (const value of list(item.blockers, "blockers")) {
-      const blocker = record(value, "blocker", ["dependent", "range", "bundled"]);
+      const blocker = record(value, "blocker", ["dependent", "range", "bundled"], ["override"]);
       if (
         typeof blocker.dependent !== "string" ||
         typeof blocker.range !== "string" ||
         typeof blocker.bundled !== "boolean"
       )
         invalid("invalid dependency range blocker");
+      if (
+        blocker.override !== undefined &&
+        blocker.override !== null &&
+        (typeof blocker.override !== "string" ||
+          ["__proto__", "constructor", "prototype"].includes(blocker.override))
+      )
+        invalid("invalid dependency range blocker override");
     }
     return name;
   });

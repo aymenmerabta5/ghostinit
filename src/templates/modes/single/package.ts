@@ -164,7 +164,6 @@ function buildDeps(
     deps.eve = `^${v.eve.eve}`;
     deps["just-bash"] = v.eve["just-bash"];
     deps.ai = `^${v.eve.ai}`;
-    deps["@vercel/connect"] = `^${v.eve["@vercel/connect"]}`;
   }
   if (hasI18n && !isTanstack) {
     deps["next-intl"] = `^${v.i18n["next-intl"]}`;
@@ -614,7 +613,6 @@ export function singlePackageJsonExpo(
     deps.eve = `^${v.eve.eve}`;
     deps["just-bash"] = v.eve["just-bash"];
     deps.ai = `^${v.eve.ai}`;
-    deps["@vercel/connect"] = `^${v.eve["@vercel/connect"]}`;
   }
   const scripts: Record<string, string> = isConvex
     ? {

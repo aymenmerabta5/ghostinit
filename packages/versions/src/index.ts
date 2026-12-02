@@ -64,22 +64,26 @@ export const convex = {
   // NONE of those exist in 0.8.7 — that mismatch made every Convex project fail
   // at module load, and `convex deploy` fail on a missing `/auth-config` subpath.
   //
-  // @convex-dev/better-auth@0.12.7 peers on convex ^1.25.0 and
-  // better-auth >=1.6.11 <1.7.0 (we pin the latest compatible 1.6.x). The
-  // 0.13.x line moved to better-auth >=1.7.25, so it moves only together with
-  // the auth group below.
+  // @convex-dev/better-auth@0.13.1 peers on convex ^1.25.0 and
+  // better-auth >=1.7.25 <1.8.0. The 0.12.x line cannot take the 1.7 auth
+  // group, and the 1.6 auth line is affected by the GHSA-965c-763c-88jm,
+  // GHSA-r4xp-prcw-77qf, and GHSA-q84f-53jg-9ppm advisories, so both move
+  // together. 0.13.1 keeps the 0.12 export surface used by the templates.
   convex: "1.51.0",
-  "@convex-dev/better-auth": "0.12.7",
+  "@convex-dev/better-auth": "0.13.1",
 } as const;
 
 export const auth = {
-  "better-auth": "1.6.33",
-  "@better-auth/core": "1.6.33",
+  // 1.7.29 is the registry latest but is younger than the seven-day release
+  // age policy; 1.7.28 is the newest eligible release and already carries the
+  // 1.7.7 security fixes for the advisories above.
+  "better-auth": "1.7.28",
+  "@better-auth/core": "1.7.28",
   // Passkeys moved to a dedicated official package in Better Auth 1.6.
   // Keep this exact pin aligned with better-auth so their plugin types agree.
-  "@better-auth/passkey": "1.6.33",
+  "@better-auth/passkey": "1.7.28",
   // Expo client plugin — must track the better-auth version above.
-  "@better-auth/expo": "1.6.33",
+  "@better-auth/expo": "1.7.28",
 } as const;
 
 export const orpc = {
@@ -131,7 +135,7 @@ export const tanstackStart = {
   // Vite 8 and carries the maintained h3 line. Its config and WebSocket runtime
   // APIs differ from 3.0.0, so keep this pin coupled to the generated Nitro
   // config/runtime compatibility tests.
-  vite: "7.3.6",
+  vite: "7.3.7",
   "@vitejs/plugin-react": "5.2.0",
   nitro: "3.0.260610-beta",
   "@tailwindcss/vite": "4.3.5",
@@ -210,7 +214,6 @@ export const eve = {
   ai: "7.0.181",
   // eve 0.44 peers just-bash ^3.1.0, so the 3.6 line stays inside its range.
   "just-bash": "3.6.1",
-  "@vercel/connect": "1.0.0",
 } as const;
 
 export const billing = {
@@ -347,6 +350,9 @@ export const storage = {
 export const dependencyOverrides = {
   undici: "8.13.1",
   "http-cache-semantics": "4.3.0",
+  // convex 1.51.0 exact-pins the vulnerable ws 8.21.0 for its local backend.
+  // 8.23.0 is the reviewed release that carries GHSA-37g9-w4hg-h9qr's fix.
+  ws: "8.23.0",
 } as const;
 
 export const catalog = {

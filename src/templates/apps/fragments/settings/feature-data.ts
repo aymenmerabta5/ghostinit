@@ -105,6 +105,7 @@ export function useTwoFactorMutation() {
     if (input.kind === "enable") {
       const result = await identityClient.enableTwoFactor({ password: input.password });
       if (result.error || !result.data) throw identityFailure(result.error);
+      if (result.data.method !== "totp") throw new Error("Two-factor authenticator enrollment is unavailable.");
       return { kind: "challenge" as const, totpUri: result.data.totpURI, backupCodes: result.data.backupCodes };
     }
     const result = input.kind === "verify"
