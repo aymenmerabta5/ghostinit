@@ -8,8 +8,20 @@ export interface RouteLoadingOptions {
   readonly agent: boolean;
 }
 
+const SKELETON_MODULES: Readonly<Record<string, string>> = {
+  AuthRouteSkeleton: "route-skeletons",
+  ProfileRouteSkeleton: "route-skeletons",
+  TwoFactorRouteSkeleton: "route-skeletons",
+  SettingsRouteSkeleton: "workspace-route-skeletons",
+  BillingRouteSkeleton: "workspace-route-skeletons",
+  AdminRouteSkeleton: "workspace-route-skeletons",
+  AgentRouteSkeleton: "workspace-route-skeletons",
+};
+
 function loadingExport(name: string): string {
-  return `export { ${name} as default } from "@/features/system/route-skeletons";\n`;
+  const module = SKELETON_MODULES[name];
+  if (!module) throw new Error(`Unknown route skeleton: ${name}`);
+  return `export { ${name} as default } from "@/features/system/${module}";\n`;
 }
 
 /**
