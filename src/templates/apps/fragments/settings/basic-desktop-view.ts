@@ -15,7 +15,7 @@ export function desktopBasicSettingsViewContent(
     ? `<Button render={<Link to="/billing" />} nativeButton={false} size="sm" variant="outline">${i18n.child("billing", "Billing")}</Button>`
     : "";
   const recoveryLink = hasEmail
-    ? `<Button render={<Link to="/forgot-password" />} nativeButton={false} variant="outline">${i18n.child("native.forgotPassword", "Reset password")}</Button>`
+    ? `<Button render={<Link to="/auth/forgot-password" />} nativeButton={false} variant="outline">${i18n.child("native.forgotPassword", "Reset password")}</Button>`
     : "";
   const securityPanel = hasEmail
     ? `<Card>

@@ -59,7 +59,7 @@ function desktopAppShellContent(
     capabilities.hasAdmin ? routeLink("/admin", translated("admin", "Admin")) : "",
   ].join("");
   const anonymousNavigation = capabilities.hasAuth
-    ? `${routeLink("/sign-in", translated("signIn", "Sign in"))}${routeLink("/sign-up", translated("signUp", "Sign up"))}`
+    ? `${routeLink("/auth/sign-in", translated("signIn", "Sign in"))}${routeLink("/auth/sign-up", translated("signUp", "Sign up"))}`
     : "";
   const navigation = capabilities.hasAuth
     ? `${publicNavigation}{isAuthenticated ? <>${authenticatedNavigation}</> : <>${anonymousNavigation}</>}`
@@ -175,7 +175,7 @@ const authenticatedDesktopRoutes = new Set(${JSON.stringify(protectedPaths(capab
 async function requireAuthenticatedDesktopRoute(pathname: string): Promise<void> {
   if (!authenticatedDesktopRoutes.has(pathname)) return;
   const result = await readDesktopSession();
-  if (!result.data?.user) throw redirect({ to: "/sign-in" });
+  if (!result.data?.user) throw redirect({ to: "/auth/sign-in" });
 }`
     : ""
 }

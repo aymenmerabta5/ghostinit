@@ -19,7 +19,7 @@ export default function ResetPasswordPage(props: SearchProps) {
 function tanstackContent(): string {
   return `import { createFileRoute } from "@tanstack/react-router";
 import { ResetPasswordScreen } from "@/features/auth/reset-password-screen";
-export const Route = createFileRoute("/reset-password")({
+export const Route = createFileRoute("/auth/reset-password")({
   validateSearch: (search: Record<string, unknown>): { token?: string; error?: string } => ({
     token: typeof search.token === "string" ? search.token : undefined,
     error: typeof search.error === "string" ? search.error : undefined,
@@ -39,8 +39,8 @@ export function resetPasswordPageContent(router: RouterType = "next"): string {
 export function resetPasswordPage(router: RouterType = "next"): TemplateFile {
   return file(
     router === "tanstack"
-      ? "apps/web/src/routes/reset-password.tsx"
-      : "apps/web/src/app/reset-password/page.tsx",
+      ? "apps/web/src/routes/auth/reset-password.tsx"
+      : "apps/web/src/app/auth/reset-password/page.tsx",
     resetPasswordPageContent(router),
   );
 }

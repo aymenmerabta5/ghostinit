@@ -163,10 +163,10 @@ describe("generated passkey and native OAuth parity", () => {
   test("OAuth-only Expo and Electron expose Google and GitHub and remove password surfaces", () => {
     const files = generateProjectFiles(config({ email: false }), { dryRun: true });
     const interactivePaths = [
-      "apps/mobile/app/(auth)/sign-in.tsx",
-      "apps/mobile/app/(auth)/sign-up.tsx",
-      "apps/desktop/src/renderer/routes/sign-in.tsx",
-      "apps/desktop/src/renderer/routes/sign-up.tsx",
+      "apps/mobile/app/auth/sign-in.tsx",
+      "apps/mobile/app/auth/sign-up.tsx",
+      "apps/desktop/src/renderer/routes/auth/sign-in.tsx",
+      "apps/desktop/src/renderer/routes/auth/sign-up.tsx",
     ];
     for (const path of interactivePaths) {
       const source = read(files, path);
@@ -319,8 +319,8 @@ const authClient = {
       });
       const signInPath =
         framework === "nextjs"
-          ? "apps/web/src/app/sign-in/page.tsx"
-          : "apps/web/src/routes/sign-in.tsx";
+          ? "apps/web/src/app/auth/sign-in/page.tsx"
+          : "apps/web/src/routes/auth/sign-in.tsx";
       const settingsPath =
         framework === "nextjs"
           ? "apps/web/src/app/settings/page.tsx"

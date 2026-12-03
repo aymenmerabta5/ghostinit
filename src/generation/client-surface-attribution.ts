@@ -47,7 +47,9 @@ function webSurfacePaths(
   if (capability === "featureFlags") return clientFeature("feature-flags", ["queries.ts"]);
   if (capability === "jobs") return clientFeature("jobs", ["queries.ts", "mutations.ts"]);
   if (capability === "auth") {
-    const signIn = next ? `${root}src/app/sign-in/page.tsx` : `${root}src/routes/sign-in.tsx`;
+    const signIn = next
+      ? `${root}src/app/auth/sign-in/page.tsx`
+      : `${root}src/routes/auth/sign-in.tsx`;
     const settings = next ? `${root}src/app/settings/page.tsx` : `${root}src/routes/settings.tsx`;
     return {
       route: [signIn, ...(database === "postgres" ? [settings] : [])],
@@ -140,13 +142,13 @@ function nativeSurfacePaths(
   }
   if (capability === "auth" && target === "expo") {
     return {
-      route: [`${root}app/(auth)/sign-in.tsx`],
+      route: [`${root}app/auth/sign-in.tsx`],
       adapter: [`${root}src/lib/auth-client.ts`],
     };
   }
   if (capability === "auth") {
     return {
-      route: [`${root}src/renderer/routes/sign-in.tsx`],
+      route: [`${root}src/renderer/routes/auth/sign-in.tsx`],
       adapter: [`${root}src/renderer/lib/auth.ts`],
     };
   }

@@ -41,7 +41,7 @@ describe("GenerationPlan client surface evidence", () => {
     });
 
     const webAuth = plan.files.find(
-      ({ physicalPath }) => physicalPath === "apps/web/src/app/sign-in/page.tsx",
+      ({ physicalPath }) => physicalPath === "apps/web/src/app/auth/sign-in/page.tsx",
     );
     expect(webAuth?.provenance).toMatchObject({
       capability: "auth",

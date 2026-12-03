@@ -40,26 +40,26 @@ export function desktopRouteTreeGenContent(
     },
     {
       name: "ForgotPasswordRoute",
-      path: "forgot-password",
+      path: "auth/forgot-password",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "ResetPasswordRoute",
-      path: "reset-password",
+      path: "auth/reset-password",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "MagicLinkRoute",
-      path: "magic-link",
+      path: "auth/magic-link",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "VerifyEmailRoute",
-      path: "verify-email",
+      path: "auth/verify-email",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
-    { name: "SignInRoute", path: "sign-in", enabled: capabilities.hasAuth },
-    { name: "SignUpRoute", path: "sign-up", enabled: capabilities.hasAuth },
+    { name: "SignInRoute", path: "auth/sign-in", enabled: capabilities.hasAuth },
+    { name: "SignUpRoute", path: "auth/sign-up", enabled: capabilities.hasAuth },
   ].filter(({ enabled }) => enabled);
   const imports = routes
     .map(({ name, path }) => `import { Route as ${name} } from "./routes/${path}";`)

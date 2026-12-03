@@ -114,7 +114,7 @@ export function DashboardNavbar(): React.JSX.Element {
             <Button size="sm" variant="ghost" onClick={() => void onSignOut()}>Sign out</Button>
           </>
         ) : (
-          <Button size="sm" render={<Link href="/sign-in">Sign in</Link>} nativeButton={false} />
+          <Button size="sm" render={<Link href="/auth/sign-in">Sign in</Link>} nativeButton={false} />
         )}
       </div>
     </header>

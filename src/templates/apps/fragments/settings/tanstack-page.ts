@@ -107,7 +107,7 @@ ${requestUserServerFn(isConvex)}
 export const Route = createFileRoute("/settings")({
   beforeLoad: async () => {
     const user = await getRequestUserFn();
-    if (!user) throw redirect({ to: "/sign-in" });
+    if (!user) throw redirect({ to: "/auth/sign-in" });
     return { user };
   },
   component: SettingsPage,

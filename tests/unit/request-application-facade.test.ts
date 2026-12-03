@@ -337,9 +337,9 @@ describe("generated request application facade", () => {
           expect(messagesPage, key).toContain("conversationSummary(value: ConversationDto)");
         }
         expect(messagesPage, key).toContain(
-          'if (!current.user || !principal) redirect("/sign-in")',
+          'if (!current.user || !principal) redirect("/auth/sign-in")',
         );
-        expect(messagesPage.indexOf('redirect("/sign-in")'), key).toBeLessThan(
+        expect(messagesPage.indexOf('redirect("/auth/sign-in")'), key).toBeLessThan(
           messagesPage.indexOf("application.messaging.listConversations()"),
         );
         expect(messagesPage, key).toContain("<RequestOwnedSnapshot scope={scope}>");
@@ -388,7 +388,7 @@ describe("generated request application facade", () => {
   test("redirects anonymous settings requests before invoking protected identity services", () => {
     const settings = read(generate("monorepo", "postgres"), "apps/web/src/app/settings/page.tsx");
     const me = settings.indexOf("const me = await application.me()");
-    const redirect = settings.indexOf('if (!me.user || !principal) redirect("/sign-in")');
+    const redirect = settings.indexOf('if (!me.user || !principal) redirect("/auth/sign-in")');
     const sessions = settings.indexOf("await application.identity.sessions.list()");
     expect(me).toBeGreaterThanOrEqual(0);
     expect(redirect).toBeGreaterThan(me);

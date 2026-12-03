@@ -21,7 +21,7 @@ export function resetPasswordFormContent(router: RouterType = "next"): string {
           </form.AppForm>`;
   const nextMissingToken = `<div className="flex flex-col gap-4">
               <p className="max-w-[65ch] text-sm text-muted-foreground">{t("resetPassword.invalidLinkDescription")}</p>
-              <Button render={<Link href="/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button>
+              <Button render={<Link href="/auth/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button>
             </div>`;
   return `"use client";
 import type * as React from "react";
@@ -45,7 +45,7 @@ ${
     return (
       <Card className="w-full max-w-[440px] border-0 bg-transparent p-0 shadow-none">
         <CardHeader className="p-0 pb-6 sm:p-0 sm:pb-6"><CardTitle as="h1" className="text-3xl tracking-tight">{t("resetPassword.invalidLinkTitle")}</CardTitle><CardDescription className="max-w-[60ch]">{t("resetPassword.invalidLinkDescription")}</CardDescription></CardHeader>
-        <CardContent className="p-0 sm:p-0"><Button render={<Link to="/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button></CardContent>
+        <CardContent className="p-0 sm:p-0"><Button render={<Link to="/auth/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button></CardContent>
       </Card>
     );
   }
@@ -64,7 +64,7 @@ ${
           {error ? <Alert variant=${isTanstack ? '"destructive"' : '{token ? "destructive" : "default"}'}><AlertTitle>{${isTanstack ? 't("resetPassword.errorTitle")' : 'token ? t("resetPassword.errorTitle") : t("resetPassword.invalidLinkTitle")'}}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
           ${isTanstack ? fields : `{!token ? (${nextMissingToken}) : (${fields})}`}
         </CardContent>
-        ${isTanstack ? "" : '<CardFooter className="mt-6 border-t border-border/70 p-0 pt-5 sm:p-0 sm:pt-5"><Link href="/sign-in" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backSignIn")}</Link></CardFooter>'}
+        ${isTanstack ? "" : '<CardFooter className="mt-6 border-t border-border/70 p-0 pt-5 sm:p-0 sm:pt-5"><Link href="/auth/sign-in" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backSignIn")}</Link></CardFooter>'}
       </Card>
     </div>
   );

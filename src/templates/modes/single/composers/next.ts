@@ -214,14 +214,18 @@ export function buildNextFiles(
     file("src/components/marketing/closing.tsx", singleMarketingClosingContent(marketingOptions)),
   );
   if (hasAuth && hasEmail) {
-    files.push(file("src/app/forgot-password/page.tsx", forgotPasswordPageSingle()));
-    files.push(file("src/app/reset-password/page.tsx", resetPasswordPageSingle()));
-    files.push(file("src/app/magic-link/page.tsx", emailFlowPageContent("magic-link", "next")));
-    files.push(file("src/app/verify-email/page.tsx", emailFlowPageContent("verify-email", "next")));
+    files.push(file("src/app/auth/forgot-password/page.tsx", forgotPasswordPageSingle()));
+    files.push(file("src/app/auth/reset-password/page.tsx", resetPasswordPageSingle()));
+    files.push(
+      file("src/app/auth/magic-link/page.tsx", emailFlowPageContent("magic-link", "next")),
+    );
+    files.push(
+      file("src/app/auth/verify-email/page.tsx", emailFlowPageContent("verify-email", "next")),
+    );
   }
   if (hasAuth) {
-    files.push(file("src/app/sign-in/page.tsx", signInPageSingle(hasEmail)));
-    files.push(file("src/app/sign-up/page.tsx", signUpPageSingle()));
+    files.push(file("src/app/auth/sign-in/page.tsx", signInPageSingle(hasEmail)));
+    files.push(file("src/app/auth/sign-up/page.tsx", signUpPageSingle()));
     files.push(
       ...authFeatureFiles({
         router: "next",

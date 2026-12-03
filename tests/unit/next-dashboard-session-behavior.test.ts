@@ -118,7 +118,7 @@ describe("Next dashboard session binding", () => {
       test(`${mode}/${database} redirects anonymous requests and renders authenticated identity`, async () => {
         const files = sourceFiles(mode, database);
         const anonymous = dashboardRuntime(files.auth, files.page, null);
-        await expect(anonymous.render()).rejects.toThrow("REDIRECT:/sign-in");
+        await expect(anonymous.render()).rejects.toThrow("REDIRECT:/auth/sign-in");
         expect(anonymous.calls.map((call) => call.provider)).toEqual([database]);
 
         const user = { id: "actor", name: "Ada", email: "ada@example.test", role: "user" };

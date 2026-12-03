@@ -237,8 +237,8 @@ export function buildTanstackFiles(
   );
   if (hasAuth) {
     files.push(...identityPureClientFiles("src"));
-    files.push(file("src/routes/sign-in.tsx", singleSignInRouteTanstackContent(hasEmail)));
-    files.push(file("src/routes/sign-up.tsx", singleSignUpRouteTanstackContent()));
+    files.push(file("src/routes/auth/sign-in.tsx", singleSignInRouteTanstackContent(hasEmail)));
+    files.push(file("src/routes/auth/sign-up.tsx", singleSignUpRouteTanstackContent()));
     files.push(
       ...authFeatureFiles({
         router: "tanstack",
@@ -250,11 +250,17 @@ export function buildTanstackFiles(
     );
   }
   if (hasAuth && hasEmail) {
-    files.push(file("src/routes/forgot-password.tsx", singleForgotPasswordRouteTanstackContent()));
-    files.push(file("src/routes/reset-password.tsx", singleResetPasswordRouteTanstackContent()));
-    files.push(file("src/routes/magic-link.tsx", emailFlowPageContent("magic-link", "tanstack")));
     files.push(
-      file("src/routes/verify-email.tsx", emailFlowPageContent("verify-email", "tanstack")),
+      file("src/routes/auth/forgot-password.tsx", singleForgotPasswordRouteTanstackContent()),
+    );
+    files.push(
+      file("src/routes/auth/reset-password.tsx", singleResetPasswordRouteTanstackContent()),
+    );
+    files.push(
+      file("src/routes/auth/magic-link.tsx", emailFlowPageContent("magic-link", "tanstack")),
+    );
+    files.push(
+      file("src/routes/auth/verify-email.tsx", emailFlowPageContent("verify-email", "tanstack")),
     );
   }
   if (hasAuth) {

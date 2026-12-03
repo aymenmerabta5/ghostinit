@@ -29,10 +29,10 @@ const authenticated = (admin = false) => ({
 });
 const publicPaths = [
   "/",
-  "/sign-in",
-  "/sign-up",
-  "/forgot-password",
-  "/reset-password",
+  "/auth/sign-in",
+  "/auth/sign-up",
+  "/auth/forgot-password",
+  "/auth/reset-password",
   "/2fa",
   "/custom-page",
   "/workspace",

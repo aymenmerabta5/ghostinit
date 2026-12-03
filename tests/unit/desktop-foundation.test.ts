@@ -284,7 +284,7 @@ describe("generated desktop capability foundation", () => {
       "src/renderer/routes/settings.tsx",
       "src/renderer/routes/billing.tsx",
       "src/renderer/routes/admin.tsx",
-      "src/renderer/routes/sign-in.tsx",
+      "src/renderer/routes/auth/sign-in.tsx",
     ]) {
       expect(paths.has(`${prefix}${path}`), path).toBe(false);
     }
@@ -345,7 +345,7 @@ describe("generated desktop capability foundation", () => {
     ) as { dependencies?: Record<string, string> };
 
     expect(paths.has(`${prefix}src/renderer/lib/auth.ts`)).toBe(true);
-    expect(paths.has(`${prefix}src/renderer/routes/sign-in.tsx`)).toBe(true);
+    expect(paths.has(`${prefix}src/renderer/routes/auth/sign-in.tsx`)).toBe(true);
     expect(paths.has(`${prefix}src/renderer/routes/dashboard.tsx`)).toBe(true);
     expect(paths.has(`${prefix}src/renderer/lib/orpc.ts`)).toBe(false);
     expect(paths.has(`${prefix}src/renderer/routes/admin.tsx`)).toBe(false);
@@ -362,7 +362,7 @@ describe("generated desktop capability foundation", () => {
     )?.content;
     expect(root).toContain("requireAuthenticatedDesktopRoute");
     expect(root).toContain('new Set(["/dashboard","/settings"])');
-    expect(root).toContain('throw redirect({ to: "/sign-in" })');
+    expect(root).toContain('throw redirect({ to: "/auth/sign-in" })');
     expect(
       files.find(
         ({ path }) => path === `${prefix}src/renderer/features/app-shell/components/navigation.tsx`,
@@ -390,7 +390,7 @@ describe("generated desktop capability foundation", () => {
       expect(paths.has(`${prefix}src/renderer/lib/orpc.ts`), mode).toBe(true);
       expect(paths.has(`${prefix}src/renderer/lib/query-client.ts`), mode).toBe(true);
       expect(paths.has(`${prefix}src/renderer/lib/auth.ts`), mode).toBe(false);
-      expect(paths.has(`${prefix}src/renderer/routes/sign-in.tsx`), mode).toBe(false);
+      expect(paths.has(`${prefix}src/renderer/routes/auth/sign-in.tsx`), mode).toBe(false);
       expect(paths.has(`${prefix}src/renderer/routes/dashboard.tsx`), mode).toBe(false);
       expect(paths.has(`${prefix}src/renderer/routes/admin.tsx`), mode).toBe(false);
       expect(manifest.dependencies?.["@orpc/react-query"], mode).toBeDefined();

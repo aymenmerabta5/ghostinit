@@ -238,7 +238,7 @@ describe("dashboard identity follows its current owner", () => {
           const initial = (await page.module.DashboardContent!()) as { props: { user: User } };
           expect(initial.props.user).toEqual(accountA);
           user = null;
-          await expect(page.module.DashboardContent!()).rejects.toThrow("redirect:/sign-in");
+          await expect(page.module.DashboardContent!()).rejects.toThrow("redirect:/auth/sign-in");
         }
       });
     }

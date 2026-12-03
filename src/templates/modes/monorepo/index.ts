@@ -337,7 +337,6 @@ export function monorepoFiles(
     );
     filteredFiles = filteredFiles.filter(
       (f) =>
-        !f.path.includes("apps/web/src/app/(auth)") &&
         !f.path.includes("apps/web/src/app/auth") &&
         !f.path.includes("sign-in") &&
         !f.path.includes("sign-up") &&

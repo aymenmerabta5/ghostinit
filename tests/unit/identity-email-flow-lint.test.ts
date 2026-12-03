@@ -42,7 +42,7 @@ describe("generated identity email-flow page lint", () => {
       expect(next).toContain(importStatement);
       expect(next).toContain(`export default function Page() { return <${screenName} />; }`);
       expect(tanstack).toContain(importStatement);
-      expect(tanstack).toContain(`createFileRoute("/${kind}")({ component: ${screenName} })`);
+      expect(tanstack).toContain(`createFileRoute("/auth/${kind}")({ component: ${screenName} })`);
       expect(tanstack).not.toContain("export default");
       for (const router of ["next", "tanstack"] as const) {
         const files = authFeatureFiles({ router, hasEmail: true, hasPasskey: false });

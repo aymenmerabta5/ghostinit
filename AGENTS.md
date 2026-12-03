@@ -288,10 +288,10 @@ not run a production build.
 runtime, then runs nine representative production-build/start lifecycles through
 `test:e2e-build`. Each lifecycle audits its installed graph at high severity,
 then explicitly runs `typecheck` before fail-closed `lint:all` and the production build. Generated
-runtime checks also require `/` and `/sign-in` to render HTML successfully; a
+runtime checks also require `/` and `/auth/sign-in` to render HTML successfully; a
 healthy API endpoint alone does not prove SSR works. The custom capability-heavy
 corners combine single and monorepo Next.js, Agent, and messaging to exercise their shared
-server entrypoints. Both exercise the generated development command and render `/` and `/sign-in` before the production build. Generated
+server entrypoints. Both exercise the generated development command and render `/` and `/auth/sign-in` before the production build. Generated
 projects deliberately do not add an unpublished `ghostinit` dependency:
 prepublication gates own the local CLI path, while consumers use the released
 CLI they explicitly installed.

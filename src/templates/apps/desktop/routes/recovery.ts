@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/forgot-password")({
+export const Route = createFileRoute("/auth/forgot-password")({
   component: ForgotPasswordPage,
 });
 
@@ -34,7 +34,7 @@ ${i18n.hookLine}
       setError(null);
       const parsed = forgotSchema.safeParse(value);
       if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? ${i18n.value("forgotPassword.invalidEmail", "Invalid")}); return; }
-      const res = await authClient.requestPasswordReset({ email: parsed.data.email, redirectTo: "/reset-password" });
+      const res = await authClient.requestPasswordReset({ email: parsed.data.email, redirectTo: "/auth/reset-password" });
       if (res.error) setError(${hasI18n ? 't("forgotPassword.genericError")' : 'res.error.message ?? "Failed"'}); else setDone(true);
     },
   });
@@ -74,7 +74,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/reset-password")({
+export const Route = createFileRoute("/auth/reset-password")({
   component: ResetPasswordPage,
 });
 

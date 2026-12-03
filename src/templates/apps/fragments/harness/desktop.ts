@@ -199,7 +199,7 @@ ${i18n.hookLine}
   }
 
   if (isPending) return <main className="mx-auto flex max-w-xl flex-col gap-3 p-6" aria-label={${i18n.value("loadingAccount", "Loading account…")}}><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /></main>;
-  if (!isAuthenticated) return <Empty className="mx-auto max-w-xl"><EmptyHeader><EmptyTitle>${i18n.child("signInTitle", "Sign in to use Harness")}</EmptyTitle><EmptyDescription>${i18n.child("signInDescription", "The durable agent is available only through the authenticated application boundary.")}</EmptyDescription></EmptyHeader><EmptyContent><Button render={<Link to="/sign-in" />} nativeButton={false}>${i18n.child("signIn", "Sign in")}</Button></EmptyContent></Empty>;
+  if (!isAuthenticated) return <Empty className="mx-auto max-w-xl"><EmptyHeader><EmptyTitle>${i18n.child("signInTitle", "Sign in to use Harness")}</EmptyTitle><EmptyDescription>${i18n.child("signInDescription", "The durable agent is available only through the authenticated application boundary.")}</EmptyDescription></EmptyHeader><EmptyContent><Button render={<Link to="/auth/sign-in" />} nativeButton={false}>${i18n.child("signIn", "Sign in")}</Button></EmptyContent></Empty>;
 
   return (
     <Card className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">

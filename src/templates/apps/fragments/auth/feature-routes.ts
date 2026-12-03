@@ -1,10 +1,16 @@
 import type { RouterType } from "./imports.js";
 
+/** Authentication screens share the `/auth` URL group; two-factor setup stays at `/2fa`. */
+export function authRouteUrl(path: string): string {
+  return path === "2fa" ? "/2fa" : `/auth/${path}`;
+}
+
 export function authRouteContent(router: RouterType, path: string, screen: string): string {
   const feature = path === "2fa" ? "two-factor" : path;
+  const route = authRouteUrl(path);
   return router === "next"
     ? `import { ${screen} } from "@/features/auth/${feature}-screen";\nexport default function Page() { return <${screen} />; }\n`
-    : `import { createFileRoute } from "@tanstack/react-router";\nimport { ${screen} } from "@/features/auth/${feature}-screen";\nexport const Route = createFileRoute("/${path}")({ component: ${screen} });\n`;
+    : `import { createFileRoute } from "@tanstack/react-router";\nimport { ${screen} } from "@/features/auth/${feature}-screen";\nexport const Route = createFileRoute("${route}")({ component: ${screen} });\n`;
 }
 
 export function authScreenContent(

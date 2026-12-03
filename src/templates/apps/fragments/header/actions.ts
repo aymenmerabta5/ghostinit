@@ -13,12 +13,12 @@ export function headerActionsContent(
   const signInUp =
     router === "next"
       ? `<div className="flex items-center gap-2">
-          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link href="/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
-          <Button size="sm" render={<Link href="/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
+          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link href="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
+          <Button size="sm" render={<Link href="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
         </div>`
       : `<div className="flex items-center gap-2">
-          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link to="/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
-          <Button size="sm" render={<Link to="/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
+          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link to="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
+          <Button size="sm" render={<Link to="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
         </div>`;
   const localeImport = hasI18n ? 'import { LocaleSwitcher } from "./locale-switcher.js";' : "";
   const localeSwitcher = hasI18n ? '<LocaleSwitcher className="w-20 shrink-0 sm:w-28" />' : "";

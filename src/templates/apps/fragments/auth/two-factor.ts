@@ -22,8 +22,8 @@ import { Form } from "@/components/ui/form";
 import type { TwoFactorFormState } from "../types";
 import { useSurfaceTranslations } from "@/lib/translations";`;
   const footer = isTanstack
-    ? `<Link to="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("twoFactor.backSignIn")}</Link>`
-    : `<Link href="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("twoFactor.backSignIn")}</Link>`;
+    ? `<Link to="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("twoFactor.backSignIn")}</Link>`
+    : `<Link href="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("twoFactor.backSignIn")}</Link>`;
 
   return `${imports}
 

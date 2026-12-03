@@ -44,10 +44,10 @@ describe("portable generated guidance", () => {
         return file.content;
       };
       const withEmail = view(true);
-      expect(withEmail).toContain('<Link to="/forgot-password"');
+      expect(withEmail).toContain('<Link to="/auth/forgot-password"');
       expect(withEmail).not.toContain("http://localhost:3000/forgot-password");
       expect(withEmail).not.toContain("shellOpenExternal");
-      expect(view(false)).not.toContain('<Link to="/forgot-password"');
+      expect(view(false)).not.toContain('<Link to="/auth/forgot-password"');
     }
   });
 });

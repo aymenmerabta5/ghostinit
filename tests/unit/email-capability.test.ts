@@ -58,21 +58,21 @@ describe("generated email capability", () => {
       const forgotPath =
         corner.mode === "monorepo"
           ? corner.framework === "nextjs"
-            ? "apps/web/src/app/forgot-password/page.tsx"
-            : "apps/web/src/routes/forgot-password.tsx"
+            ? "apps/web/src/app/auth/forgot-password/page.tsx"
+            : "apps/web/src/routes/auth/forgot-password.tsx"
           : corner.framework === "nextjs"
-            ? "src/app/forgot-password/page.tsx"
-            : "src/routes/forgot-password.tsx";
+            ? "src/app/auth/forgot-password/page.tsx"
+            : "src/routes/auth/forgot-password.tsx";
       const resetPath = forgotPath.replace("forgot-password", "reset-password");
       const authFormRoot = corner.mode === "monorepo" ? "apps/web/src" : "src";
       const signInPath =
         corner.mode === "monorepo"
           ? corner.framework === "nextjs"
-            ? "apps/web/src/app/sign-in/page.tsx"
-            : "apps/web/src/routes/sign-in.tsx"
+            ? "apps/web/src/app/auth/sign-in/page.tsx"
+            : "apps/web/src/routes/auth/sign-in.tsx"
           : corner.framework === "nextjs"
-            ? "src/app/sign-in/page.tsx"
-            : "src/routes/sign-in.tsx";
+            ? "src/app/auth/sign-in/page.tsx"
+            : "src/routes/auth/sign-in.tsx";
       const signInFeature = [
         read(signInPath),
         read(
@@ -133,7 +133,7 @@ describe("generated email capability", () => {
           "",
         );
         expect(read(`${authFormRoot}/features/auth/components/two-factor-form.tsx`)).not.toBe("");
-        expect(signInFeature).toContain("/forgot-password");
+        expect(signInFeature).toContain("/auth/forgot-password");
         expect(envExample).toContain("RESEND_API_KEY=");
         expect(envLocal).toContain("RESEND_API_KEY=");
         expect(typedEnv).toContain("RESEND_API_KEY");
@@ -198,7 +198,7 @@ describe("generated email capability", () => {
         expect(read(resetPath)).toBe("");
         expect(read(`${authFormRoot}/features/auth/components/reset-password-form.tsx`)).toBe("");
         expect(read(`${authFormRoot}/features/auth/components/two-factor-form.tsx`)).toBe("");
-        expect(signInFeature).not.toContain("/forgot-password");
+        expect(signInFeature).not.toContain("/auth/forgot-password");
         expect(envExample).not.toContain("RESEND_API_KEY");
         expect(envLocal).not.toContain("RESEND_API_KEY");
         expect(typedEnv).not.toContain("RESEND_API_KEY");

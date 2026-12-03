@@ -46,7 +46,7 @@ ${i18n.hookLine}
     } catch${catchParameter} { setError(${hasI18n ? i18n.value("emailFlow.sendError", "Unable to send email") : 'cause instanceof Error ? cause.message : "Unable to send email"'}); }
     finally { setPending(false); }
   }
-  return <View className="flex-1 items-center justify-center bg-background p-5"><Card className="w-full max-w-[460px]"><CardHeader><Text className="text-xs font-semibold uppercase tracking-widest text-primary">${i18n.child("emailFlow.kicker", "Secure email flow")}</Text><CardTitle>${i18n.child(`${key}.title`, title)}</CardTitle><CardDescription>${i18n.child(`${key}.description`, description)}</CardDescription></CardHeader><CardContent className="gap-4">{error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}{message ? <Alert accessibilityRole="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}<Input accessibilityLabel={${i18n.value("emailFlow.emailLabel", "Email")}} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder={${i18n.value("emailFlow.emailPlaceholder", "you@example.com")}} /><Button disabled={pending} isLoading={pending} onPress={() => void submit()}>${i18n.child("emailFlow.sendLink", "Send link")}</Button><Link href="/(auth)/sign-in" asChild><Button variant="outline">${i18n.child("emailFlow.backSignIn", "Back to sign in")}</Button></Link></CardContent></Card></View>;
+  return <View className="flex-1 items-center justify-center bg-background p-5"><Card className="w-full max-w-[460px]"><CardHeader><Text className="text-xs font-semibold uppercase tracking-widest text-primary">${i18n.child("emailFlow.kicker", "Secure email flow")}</Text><CardTitle>${i18n.child(`${key}.title`, title)}</CardTitle><CardDescription>${i18n.child(`${key}.description`, description)}</CardDescription></CardHeader><CardContent className="gap-4">{error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}{message ? <Alert accessibilityRole="alert"><AlertDescription>{message}</AlertDescription></Alert> : null}<Input accessibilityLabel={${i18n.value("emailFlow.emailLabel", "Email")}} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" placeholder={${i18n.value("emailFlow.emailPlaceholder", "you@example.com")}} /><Button disabled={pending} isLoading={pending} onPress={() => void submit()}>${i18n.child("emailFlow.sendLink", "Send link")}</Button><Link href="/auth/sign-in" asChild><Button variant="outline">${i18n.child("emailFlow.backSignIn", "Back to sign in")}</Button></Link></CardContent></Card></View>;
 }
 `;
 }
@@ -74,7 +74,7 @@ import { Input } from "@/components/ui/input";
 import { identityClient } from "../lib/auth";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/${kind}")({ component: EmailFlowPage });
+export const Route = createFileRoute("/auth/${kind}")({ component: EmailFlowPage });
 
 function EmailFlowPage(): React.JSX.Element {
 ${i18n.hookLine}
@@ -89,7 +89,7 @@ ${i18n.hookLine}
     catch${catchParameter} { setError(${hasI18n ? i18n.value("emailFlow.sendError", "Unable to send email") : 'cause instanceof Error ? cause.message : "Unable to send email"'}); }
     finally { setPending(false); }
   }
-  return <main className="grid min-h-[calc(100vh-4rem)] place-items-center p-6"><Card className="w-full max-w-md"><CardHeader><p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">${i18n.child("emailFlow.kicker", "Secure email flow")}</p><CardTitle>${i18n.child(`${key}.title`, title)}</CardTitle><CardDescription>${i18n.child("emailFlow.deliveryDescription", "Delivery is handled by the configured server email capability.")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-4">{error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}{message ? <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert> : null}<Field><FieldLabel htmlFor="email-flow-address">${i18n.child("emailFlow.emailLabel", "Email")}</FieldLabel><Input id="email-flow-address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={${i18n.value("emailFlow.emailPlaceholder", "you@example.com")}} /></Field><Button disabled={pending} onClick={() => void submit()}>{pending ? ${i18n.value("emailFlow.sending", "Sending…")} : ${i18n.value("emailFlow.sendLink", "Send link")}}</Button><Button render={<Link to="/sign-in" />} nativeButton={false} variant="outline">${i18n.child("emailFlow.backSignIn", "Back to sign in")}</Button></CardContent></Card></main>;
+  return <main className="grid min-h-[calc(100vh-4rem)] place-items-center p-6"><Card className="w-full max-w-md"><CardHeader><p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">${i18n.child("emailFlow.kicker", "Secure email flow")}</p><CardTitle>${i18n.child(`${key}.title`, title)}</CardTitle><CardDescription>${i18n.child("emailFlow.deliveryDescription", "Delivery is handled by the configured server email capability.")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-4">{error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}{message ? <Alert role="status"><AlertDescription>{message}</AlertDescription></Alert> : null}<Field><FieldLabel htmlFor="email-flow-address">${i18n.child("emailFlow.emailLabel", "Email")}</FieldLabel><Input id="email-flow-address" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={${i18n.value("emailFlow.emailPlaceholder", "you@example.com")}} /></Field><Button disabled={pending} onClick={() => void submit()}>{pending ? ${i18n.value("emailFlow.sending", "Sending…")} : ${i18n.value("emailFlow.sendLink", "Send link")}}</Button><Button render={<Link to="/auth/sign-in" />} nativeButton={false} variant="outline">${i18n.child("emailFlow.backSignIn", "Back to sign in")}</Button></CardContent></Card></main>;
 }
 `;
 }
@@ -97,11 +97,11 @@ ${i18n.hookLine}
 export function expoEmailFlowFiles(mode: IdentityWorkspaceMode, hasI18n = false): TemplateFile[] {
   return [
     file(
-      mobilePath(mode, "app/(auth)/magic-link.tsx"),
+      mobilePath(mode, "app/auth/magic-link.tsx"),
       expoEmailFlowContent("magic-link", mode, hasI18n),
     ),
     file(
-      mobilePath(mode, "app/(auth)/verify-email.tsx"),
+      mobilePath(mode, "app/auth/verify-email.tsx"),
       expoEmailFlowContent("verify-email", mode, hasI18n),
     ),
   ];
@@ -113,11 +113,11 @@ export function desktopEmailFlowFiles(
 ): TemplateFile[] {
   return [
     file(
-      desktopPath(mode, "routes/magic-link.tsx"),
+      desktopPath(mode, "routes/auth/magic-link.tsx"),
       desktopEmailFlowContent("magic-link", mode, hasI18n),
     ),
     file(
-      desktopPath(mode, "routes/verify-email.tsx"),
+      desktopPath(mode, "routes/auth/verify-email.tsx"),
       desktopEmailFlowContent("verify-email", mode, hasI18n),
     ),
   ];

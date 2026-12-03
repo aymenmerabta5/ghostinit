@@ -299,7 +299,7 @@ function proxyContent(
       : [];
   const authDefinitions = hasAuth
     ? `export const PROTECTED_PATHS = ["/dashboard", "/onboarding", "/profile", "/admin", "/settings", "/billing"] as const;
-export const AUTH_PATHS = ["/login", "/sign-in", "/sign-up", "/reset-password", "/forgot-password"] as const;
+export const AUTH_PATHS = ["/login", "/auth/sign-in", "/auth/sign-up", "/auth/reset-password", "/auth/forgot-password"] as const;
 ${publicBillingPaths.length > 0 ? `export const PUBLIC_BILLING_PATHS: readonly string[] = ${JSON.stringify(publicBillingPaths)};` : ""}
 
 export function isProtectedPath(pathname: string): boolean {
@@ -313,7 +313,7 @@ export function isAuthPath(pathname: string): boolean {
     : "";
   const authGate = hasAuth
     ? `  if (isProtectedPath(pathname) && !getSessionCookie(request)) {
-    const response = NextResponse.redirect(new URL("/sign-in", request.url));
+    const response = NextResponse.redirect(new URL("/auth/sign-in", request.url));
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     response.headers.set("CDN-Cache-Control", "no-store");
     return response;
@@ -329,7 +329,7 @@ import {
   verifyMaintenanceCookie,
 } from "@/lib/maintenance-access";
 
-export const MAINTENANCE_EXEMPT_PATHS = [${hasAuth ? '"/login", "/sign-in", "/sign-up", "/reset-password", "/forgot-password", "/verify", ' : ""}"/maintenance"] as const;
+export const MAINTENANCE_EXEMPT_PATHS = [${hasAuth ? '"/login", "/auth/sign-in", "/auth/sign-up", "/auth/reset-password", "/auth/forgot-password", "/verify", "/auth/verify-email", ' : ""}"/maintenance"] as const;
 
 function matchesPath(path: string, base: string): boolean {
   if (path === base) return true;

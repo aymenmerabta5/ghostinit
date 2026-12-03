@@ -59,7 +59,7 @@ ${supportingHooks}
   if (isPending) return <main className="mx-auto flex max-w-5xl flex-col gap-3 p-6" aria-label={${i18n.value("desktop.checkingSession", "Checking session…")}}><Skeleton className="h-8 w-48" /><Skeleton className="h-48 w-full" /></main>;
   if (!isAuthenticated || !user) {
     return (
-      <Empty className="mx-auto max-w-2xl"><EmptyHeader><EmptyTitle>${i18n.child("desktop.signInRequired", "Sign in required")}</EmptyTitle><EmptyDescription>${i18n.child("desktop.signInDescription", "Open the sign-in route to continue.")}</EmptyDescription></EmptyHeader><EmptyContent><Button render={<Link to="/sign-in" />} nativeButton={false}>${i18n.child("signIn", "Sign in")}</Button></EmptyContent></Empty>
+      <Empty className="mx-auto max-w-2xl"><EmptyHeader><EmptyTitle>${i18n.child("desktop.signInRequired", "Sign in required")}</EmptyTitle><EmptyDescription>${i18n.child("desktop.signInDescription", "Open the sign-in route to continue.")}</EmptyDescription></EmptyHeader><EmptyContent><Button render={<Link to="/auth/sign-in" />} nativeButton={false}>${i18n.child("signIn", "Sign in")}</Button></EmptyContent></Empty>
     );
   }
 

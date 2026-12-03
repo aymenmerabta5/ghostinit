@@ -17,7 +17,7 @@ const getSessionFn = createServerFn({ method: "GET" }).handler(async () => {
 export const Route = createFileRoute("/dashboard")({
   beforeLoad: async () => {
     const session = await getSessionFn();
-    if (!session?.user) throw redirect({ to: "/sign-in" });
+    if (!session?.user) throw redirect({ to: "/auth/sign-in" });
     return { session };
   },
   component: DashboardPage,

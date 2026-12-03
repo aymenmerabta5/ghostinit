@@ -112,11 +112,11 @@ function marketingFiles(options: MarketingOptions): TemplateFile[] {
 }
 
 function signInRoute(hasEmail = true): TemplateFile {
-  return file("apps/web/src/routes/sign-in.tsx", signInPageContent("tanstack", hasEmail));
+  return file("apps/web/src/routes/auth/sign-in.tsx", signInPageContent("tanstack", hasEmail));
 }
 
 function signUpRoute(): TemplateFile {
-  return file("apps/web/src/routes/sign-up.tsx", signUpPageContent("tanstack"));
+  return file("apps/web/src/routes/auth/sign-up.tsx", signUpPageContent("tanstack"));
 }
 
 function authFormComponents(hasEmail = true, hasPasskey = true): TemplateFile[] {

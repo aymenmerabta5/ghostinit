@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { identityClient, type IdentityOAuthProvider } from "../lib/auth";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/sign-in")({ component: SignInPage });
+export const Route = createFileRoute("/auth/sign-in")({ component: SignInPage });
 
 function SignInPage(): React.JSX.Element {
 ${i18n.hookLine}
@@ -44,7 +44,7 @@ ${i18n.hookLine}
 `;
   }
   const emailLinks = hasEmail
-    ? `<Button render={<Link to="/forgot-password" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.forgotPassword", "Forgot password")}</Button><Button render={<Link to="/magic-link" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.magicLink", "Magic link")}</Button><Button render={<Link to="/verify-email" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.verifyEmail", "Verify email")}</Button>`
+    ? `<Button render={<Link to="/auth/forgot-password" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.forgotPassword", "Forgot password")}</Button><Button render={<Link to="/auth/magic-link" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.magicLink", "Magic link")}</Button><Button render={<Link to="/auth/verify-email" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.verifyEmail", "Verify email")}</Button>`
     : "";
   return `import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as React from "react";
@@ -61,7 +61,7 @@ function requiresTwoFactor(data: unknown): boolean {
   return typeof data === "object" && data !== null && Reflect.get(data, "twoFactorRedirect") === true;
 }
 
-export const Route = createFileRoute("/sign-in")({
+export const Route = createFileRoute("/auth/sign-in")({
   component: SignInPage,
 });
 
@@ -107,7 +107,7 @@ ${i18n.hookLine}
         <form.Field name="password" validators={{ onChange: ({ value }) => (value.length>0 && value.length<8 ? ${i18n.value("validation.passwordTooShort", "At least 8")} : value.length > 64 ? ${i18n.value("validation.passwordTooLong", "Password must be 64 characters or fewer")} : undefined) }}>{(field) => { const passwordError = field.state.meta.errors[0] ? String(field.state.meta.errors[0]) : undefined; return (<Field data-invalid={Boolean(passwordError)}><FieldLabel htmlFor="sign-in-password">${i18n.child("signIn.passwordLabel", "Password")}</FieldLabel><Input id="sign-in-password" name={field.name} type="password" required maxLength={64} autoComplete="current-password" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} onBlur={field.handleBlur} aria-describedby="sign-in-password-description" aria-errormessage={passwordError ? "sign-in-password-error" : undefined} aria-invalid={Boolean(passwordError)} /><FieldDescription id="sign-in-password-description">${i18n.child("signIn.passwordDescription", "Enter your current account password.")}</FieldDescription><FieldError id="sign-in-password-error">{passwordError}</FieldError></Field>); }}</form.Field>
         <Button type="submit" loading={credentialPending} disabled={credentialPending || oauthPending !== null}>${i18n.child("signIn.submit", "Sign in")}</Button>
       </form>
-      <div className="flex flex-wrap items-center gap-3 text-sm">${emailLinks}<span>${i18n.child("signIn.createAccountPrompt", "Don't have an account?")}</span><Button render={<Link to="/sign-up" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.createAccountLink", "Sign up")}</Button></div>
+      <div className="flex flex-wrap items-center gap-3 text-sm">${emailLinks}<span>${i18n.child("signIn.createAccountPrompt", "Don't have an account?")}</span><Button render={<Link to="/auth/sign-up" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signIn.createAccountLink", "Sign up")}</Button></div>
     </main>
   );
 }
@@ -128,7 +128,7 @@ import { Button } from "@/components/ui/button";
 import { identityClient, type IdentityOAuthProvider } from "../lib/auth";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/sign-up")({ component: SignUpPage });
+export const Route = createFileRoute("/auth/sign-up")({ component: SignUpPage });
 
 function SignUpPage(): React.JSX.Element {
 ${i18n.hookLine}
@@ -150,7 +150,7 @@ ${i18n.hookLine}
       <p className="text-sm text-muted-foreground">${i18n.child("signUp.emailDisabled", "Password signup is unavailable. Continue with a configured OAuth provider.")}</p>
       {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
       <div className="grid gap-3"><Button variant="outline" disabled={pending !== null} onClick={() => void signUpWithOAuth("google")}>{pending === "google" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGoogle", "Continue with Google")}}</Button><Button variant="outline" disabled={pending !== null} onClick={() => void signUpWithOAuth("github")}>{pending === "github" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGitHub", "Continue with GitHub")}}</Button></div>
-      <Button render={<Link to="/sign-in" />} nativeButton={false} variant="outline">${i18n.child("signUp.signInLink", "Sign in")}</Button>
+      <Button render={<Link to="/auth/sign-in" />} nativeButton={false} variant="outline">${i18n.child("signUp.signInLink", "Sign in")}</Button>
     </main>
   );
 }
@@ -167,7 +167,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 ${i18n.importLine}
 
-export const Route = createFileRoute("/sign-up")({
+export const Route = createFileRoute("/auth/sign-up")({
   component: SignUpPage,
 });
 
@@ -213,7 +213,7 @@ ${i18n.hookLine}
         <form.Field name="password" validators={{ onChange: ({ value }) => (value.length>0 && value.length<8 ? ${i18n.value("validation.passwordTooShort", "At least 8")} : value.length > 64 ? ${i18n.value("validation.passwordTooLong", "Password must be 64 characters or fewer")} : undefined) }}>{(field) => { const passwordError = field.state.meta.errors[0] ? String(field.state.meta.errors[0]) : undefined; return (<Field data-invalid={Boolean(passwordError)}><FieldLabel htmlFor="sign-up-password">${i18n.child("signUp.passwordLabel", "Password")}</FieldLabel><Input id="sign-up-password" name={field.name} type="password" required minLength={8} maxLength={64} autoComplete="new-password" value={field.state.value} onChange={(e) => field.handleChange(e.target.value)} onBlur={field.handleBlur} aria-describedby="sign-up-password-description" aria-errormessage={passwordError ? "sign-up-password-error" : undefined} aria-invalid={Boolean(passwordError)} /><FieldDescription id="sign-up-password-description">${i18n.child("signUp.passwordDescription", "Use between eight and sixty-four characters.")}</FieldDescription><FieldError id="sign-up-password-error">{passwordError}</FieldError></Field>); }}</form.Field>
         <Button type="submit" loading={credentialPending} disabled={credentialPending || oauthPending !== null}>${i18n.child("signUp.submit", "Create account")}</Button>
       </form>
-      <div className="flex flex-wrap items-center gap-2 text-sm"><span>${i18n.child("signUp.signInPrompt", "Already have an account?")}</span><Button render={<Link to="/sign-in" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signUp.signInLink", "Sign in")}</Button></div>
+      <div className="flex flex-wrap items-center gap-2 text-sm"><span>${i18n.child("signUp.signInPrompt", "Already have an account?")}</span><Button render={<Link to="/auth/sign-in" />} nativeButton={false} size="sm" variant="outline">${i18n.child("signUp.signInLink", "Sign in")}</Button></div>
     </main>
   );
 }

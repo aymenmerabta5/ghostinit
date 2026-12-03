@@ -85,7 +85,7 @@ export async function verifyNextDevelopmentConfig(
   try {
     await waitForHealthyHttp(server, origin + "/api/health", 180_000);
     if (generatedCustomServer) {
-      for (const path of ["/", "/sign-in"]) {
+      for (const path of ["/", "/auth/sign-in"]) {
         const page = await fetch(origin + path, { signal: AbortSignal.timeout(90_000) });
         expect(page.status, "Generated dev command renders " + path).toBe(200);
         expect(page.headers.get("content-type")).toContain("text/html");

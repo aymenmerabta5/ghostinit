@@ -254,7 +254,7 @@ describe("generated i18n runtime matrix", () => {
             expect(layout.includes("getLocale")).toBe(enabled);
             expect(layout.includes("getMessages")).toBe(enabled);
             const proxy = read(files, `${root}/proxy.ts`);
-            expect(proxy).toContain('new URL("/sign-in", request.url)');
+            expect(proxy).toContain('new URL("/auth/sign-in", request.url)');
             expect(proxy).not.toContain("next-intl/middleware");
             expect(proxy).not.toContain("[locale]");
             const maintainedSource = files

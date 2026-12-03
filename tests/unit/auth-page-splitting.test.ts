@@ -35,10 +35,11 @@ describe("focused authentication route composition", () => {
             ["2fa", "two-factor-form", "TwoFactorForm"],
             ["reset-password", "reset-password-form", "ResetPasswordForm"],
           ]) {
+            const routeDir = route === "2fa" ? route : `auth/${route}`;
             const routePath =
               framework === "nextjs"
-                ? `${root}/app/${route}/page.tsx`
-                : `${root}/routes/${route}.tsx`;
+                ? `${root}/app/${routeDir}/page.tsx`
+                : `${root}/routes/${routeDir}.tsx`;
             const formPath = `${root}/features/auth/components/${formName}.tsx`;
             const screenPath = `${root}/features/auth/${route === "2fa" ? "two-factor" : route}-screen.tsx`;
             const filePaths = [routePath, formPath, screenPath];
@@ -116,7 +117,7 @@ describe("extracted authentication form behavior", () => {
         elements(render())
           .filter((node) => node.type === "Link")
           .map((node) => node.props.href ?? node.props.to),
-      ).toEqual(["/sign-in"]);
+      ).toEqual(["/auth/sign-in"]);
       const form = ui.forms[0]!;
       expect(form.values.trustDevice).toBe(false);
       Object.assign(form.values, { code: " 123456 ", trustDevice: true });
@@ -186,7 +187,9 @@ describe("extracted authentication form behavior", () => {
         { newPassword: "correct-horse", token: "token" },
         { newPassword: "correct-horse", token: "token" },
       ]);
-      expect(navigations).toEqual([router === "next" ? "/sign-in?reset=success" : "/sign-in"]);
+      expect(navigations).toEqual([
+        router === "next" ? "/auth/sign-in?reset=success" : "/auth/sign-in",
+      ]);
     });
   }
 });
@@ -203,7 +206,7 @@ test("Expo two-factor challenge offers the sign-in return without a protected re
     expect(route).toContain("useLocalSearchParams");
     expect(route).not.toContain("identityClient");
     expect(route).not.toContain("useForm");
-    expect(view).toContain('<Link href="/sign-in"');
+    expect(view).toContain('<Link href="/auth/sign-in"');
     expect(view).not.toContain('<Link href="/settings"');
     expect(view).not.toContain("twoFactor.recoveryCodes");
     expect(view).toContain("editable={false}");

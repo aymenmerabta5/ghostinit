@@ -269,7 +269,7 @@ process.stdout.write(csp);
         expect(translations).toContain('import { connection } from "next/server"');
         expect(translations).toContain("await connection()");
 
-        const resetPassword = read(files, `${appRoot}/reset-password/page.tsx`);
+        const resetPassword = read(files, `${appRoot}/auth/reset-password/page.tsx`);
         expect(resetPassword).toContain("async function ResetPasswordContent");
         expect(resetPassword).toContain("const query = await searchParams;");
         expect(resetPassword).toContain(
@@ -282,7 +282,7 @@ process.stdout.write(csp);
         );
         expect(resetPasswordScreen).toContain('"use client"');
         expect(resetPasswordScreen).toContain("useResetPasswordForm(token, queryError)");
-        expect(read(files, `${appRoot}/forgot-password/page.tsx`)).toContain(
+        expect(read(files, `${appRoot}/auth/forgot-password/page.tsx`)).toContain(
           "<RequestLocalizedMetadataBoundary />",
         );
         expect(read(files, `${sourceRoot}/lib/request-localized-metadata.tsx`)).toContain(

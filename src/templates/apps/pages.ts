@@ -162,10 +162,10 @@ function marketingFiles(options: MarketingOptions): TemplateFile[] {
   ];
 }
 function signInPage(hasEmail = true): TemplateFile {
-  return file("apps/web/src/app/sign-in/page.tsx", signInPageContent("next", hasEmail));
+  return file("apps/web/src/app/auth/sign-in/page.tsx", signInPageContent("next", hasEmail));
 }
 function signUpPage(): TemplateFile {
-  return file("apps/web/src/app/sign-up/page.tsx", signUpPageContent("next"));
+  return file("apps/web/src/app/auth/sign-up/page.tsx", signUpPageContent("next"));
 }
 function authFormComponents(hasEmail = true, hasPasskey = true): TemplateFile[] {
   return authFeatureFiles({ router: "next", hasEmail, hasPasskey });

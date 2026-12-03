@@ -34,9 +34,9 @@ describe("native shell and admin ownership preserves behavior", () => {
     );
     const guard = harness.module.requireAuthenticatedDesktopRoute!;
     await guard("/");
-    await guard("/sign-in");
+    await guard("/auth/sign-in");
     expect(reads).toBe(0);
-    await expect(guard("/admin/users")).rejects.toThrow("redirect:/sign-in");
+    await expect(guard("/admin/users")).rejects.toThrow("redirect:/auth/sign-in");
     expect(reads).toBe(1);
     user = { id: "current" };
     await guard("/dashboard");

@@ -241,7 +241,7 @@ describeE2E("e2e: installed production builds (E2E_BUILD=1 opt-in)", () => {
         Date.parse(stableHealth.payload.time),
         `${label}: health route returned a stale or cached stability payload`,
       ).toBeGreaterThan(Date.parse(firstHealth.payload.time));
-      for (const path of ["/", "/sign-in"]) {
+      for (const path of ["/", "/auth/sign-in"]) {
         const page = await fetch(`${production.origin}${path}`, {
           signal: AbortSignal.timeout(30_000),
         });

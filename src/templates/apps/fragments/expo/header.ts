@@ -50,8 +50,8 @@ ${i18nHook}  const router = useRouter();
             <Button size="icon" variant="secondary" accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Open account settings"'}} onPress={() => router.push("/settings")}><Text className="text-[11px] font-bold">{initials}</Text></Button>
           ) : (
             <View className="flex-row gap-2">
-              <Link href="/sign-in" asChild><Button variant="outline" size="sm"><Text>${label("signIn", "Sign in")}</Text></Button></Link>
-              <Link href="/sign-up" asChild><Button size="sm"><Text>${label("signUp", "Sign up")}</Text></Button></Link>
+              <Link href="/auth/sign-in" asChild><Button variant="outline" size="sm"><Text>${label("signIn", "Sign in")}</Text></Button></Link>
+              <Link href="/auth/sign-up" asChild><Button size="sm"><Text>${label("signUp", "Sign up")}</Text></Button></Link>
             </View>
           )}
         </View>

@@ -48,16 +48,16 @@ export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Ele
   const forgotLink = !hasEmail
     ? ""
     : isTanstack
-      ? `<Link to="/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.forgotPassword")}</Link>`
-      : `<Link href="/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.forgotPassword")}</Link>`;
+      ? `<Link to="/auth/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.forgotPassword")}</Link>`
+      : `<Link href="/auth/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.forgotPassword")}</Link>`;
   const createAccountLink = isTanstack
-    ? `<Link to="/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.createAccountLink")}</Link>`
-    : `<Link href="/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.createAccountLink")}</Link>`;
+    ? `<Link to="/auth/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.createAccountLink")}</Link>`
+    : `<Link href="/auth/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.createAccountLink")}</Link>`;
   const emailFlowLinks = !hasEmail
     ? ""
     : isTanstack
-      ? '<div className="flex w-full flex-wrap justify-center gap-x-5 gap-y-2 text-xs"><Link to="/magic-link" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.magicLink")}</Link><Link to="/verify-email" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.verifyEmail")}</Link></div>'
-      : '<div className="flex w-full flex-wrap justify-center gap-x-5 gap-y-2 text-xs"><Link href="/magic-link" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.magicLink")}</Link><Link href="/verify-email" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.verifyEmail")}</Link></div>';
+      ? '<div className="flex w-full flex-wrap justify-center gap-x-5 gap-y-2 text-xs"><Link to="/auth/magic-link" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.magicLink")}</Link><Link to="/auth/verify-email" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.verifyEmail")}</Link></div>'
+      : '<div className="flex w-full flex-wrap justify-center gap-x-5 gap-y-2 text-xs"><Link href="/auth/magic-link" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.magicLink")}</Link><Link href="/auth/verify-email" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signIn.verifyEmail")}</Link></div>';
   return `"use client";
 
 import type * as React from "react";

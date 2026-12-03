@@ -90,8 +90,8 @@ describe("marketing follows the resolved project", () => {
           expect(content).not.toMatch(/bun install(?:\s|&|<)/);
 
           const links = [...content.matchAll(/(?:href|to)="([^"]+)"/g)].map((match) => match[1]!);
-          expect(links.includes("/sign-in")).toBe(profile.auth);
-          expect(links.includes("/sign-up")).toBe(profile.auth);
+          expect(links.includes("/auth/sign-in")).toBe(profile.auth);
+          expect(links.includes("/auth/sign-up")).toBe(profile.auth);
           expect(links.includes("/billing")).toBe(profile.billing);
           for (const link of links) {
             if (link.startsWith("https:")) {

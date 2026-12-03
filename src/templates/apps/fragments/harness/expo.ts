@@ -130,7 +130,7 @@ ${i18n.hookLine}
   if (!isAuthenticated) {
     return (
       <View className="flex-1 justify-center bg-background p-6">
-        <Card><CardHeader><CardTitle>${i18n.child("signInTitle", "Sign in to use Harness")}</CardTitle><CardDescription>${i18n.child("signInDescription", "The durable agent is available only through the authenticated application boundary.")}</CardDescription></CardHeader><CardContent><Link href="/(auth)/sign-in" asChild><Button><Text>${i18n.child("signIn", "Sign in")}</Text></Button></Link></CardContent></Card>
+        <Card><CardHeader><CardTitle>${i18n.child("signInTitle", "Sign in to use Harness")}</CardTitle><CardDescription>${i18n.child("signInDescription", "The durable agent is available only through the authenticated application boundary.")}</CardDescription></CardHeader><CardContent><Link href="/auth/sign-in" asChild><Button><Text>${i18n.child("signIn", "Sign in")}</Text></Button></Link></CardContent></Card>
       </View>
     );
   }

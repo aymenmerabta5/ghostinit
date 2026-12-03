@@ -341,17 +341,17 @@ describe("generated Expo foundation", () => {
       expect(paths.has(generatedPath(mode, "src/lib/auth-client.ts")), mode).toBe(false);
       expect(paths.has(generatedPath(mode, "src/lib/orpc.ts")), mode).toBe(false);
       expect(paths.has(generatedPath(mode, "app/billing.tsx")), mode).toBe(false);
-      expect(paths.has(generatedPath(mode, "app/(auth)/sign-in.tsx")), mode).toBe(false);
+      expect(paths.has(generatedPath(mode, "app/auth/sign-in.tsx")), mode).toBe(false);
       expect(paths.has(generatedPath(mode, "app/dashboard.tsx")), mode).toBe(false);
 
       const layout = content(files, generatedPath(mode, "src/components/providers.tsx"));
       expect(content(files, generatedPath(mode, "app/_layout.tsx"))).toContain(
         'from "@/components/providers"',
       );
-      expect(layout).not.toContain('name="(auth)"');
+      expect(layout).not.toContain('name="auth"');
       expect(layout).not.toContain('name="billing"');
       const marketing = content(files, generatedPath(mode, "src/features/marketing/screen.tsx"));
-      expect(marketing).not.toContain('href="/(auth)');
+      expect(marketing).not.toContain('href="/auth');
       expect(marketing).not.toContain('href="/billing"');
     }
   });
@@ -405,7 +405,7 @@ describe("generated Expo foundation", () => {
       expect(paths.has(`${prefix}src/lib/orpc.ts`), mode).toBe(true);
       expect(paths.has(`${prefix}src/lib/query-client.ts`), mode).toBe(true);
       expect(paths.has(`${prefix}src/lib/auth-client.ts`), mode).toBe(false);
-      expect(paths.has(`${prefix}app/(auth)/sign-in.tsx`), mode).toBe(false);
+      expect(paths.has(`${prefix}app/auth/sign-in.tsx`), mode).toBe(false);
       expect(paths.has(`${prefix}app/dashboard.tsx`), mode).toBe(false);
       expect(manifest.dependencies["@orpc/react-query"], mode).toBeDefined();
       expect(manifest.dependencies["better-auth"], mode).toBeUndefined();

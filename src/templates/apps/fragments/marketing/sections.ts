@@ -15,12 +15,14 @@ export function marketingHeroFragment(
 ): string {
   const description = router === "next" ? "hero.descriptionNext" : "hero.descriptionTanstack";
   const linkProp = router === "next" ? "href" : "to";
-  const primary = options.hasAuth ? `<Link ${linkProp}="/sign-up" />` : '<a href="#quick-start" />';
+  const primary = options.hasAuth
+    ? `<Link ${linkProp}="/auth/sign-up" />`
+    : '<a href="#quick-start" />';
   const secondary =
     layout === "monorepo"
       ? `<Button size="lg" variant="outline" render={<a href="https://github.com/aymenmerabta5/ghostinit" target="_blank" rel="noreferrer" />} nativeButton={false}>{t("hero.secondaryCta")}<ArrowUpRight data-icon="inline-end" aria-hidden /></Button>`
       : options.hasAuth
-        ? `<Button size="lg" variant="outline" render={<Link ${linkProp}="/sign-in" />} nativeButton={false}>{t("single.signIn")}</Button>`
+        ? `<Button size="lg" variant="outline" render={<Link ${linkProp}="/auth/sign-in" />} nativeButton={false}>{t("single.signIn")}</Button>`
         : "";
   return `<section className="grid items-center gap-10 pt-6 sm:pt-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-16">
         <div className="flex min-w-0 flex-col items-start gap-7">
@@ -111,7 +113,7 @@ export function marketingFooterFragment(
   const linkStyle =
     "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
   const signIn = options.hasAuth
-    ? `<Link ${linkProp}="/sign-in" className="${linkStyle}">{t("footer.signIn")}</Link>`
+    ? `<Link ${linkProp}="/auth/sign-in" className="${linkStyle}">{t("footer.signIn")}</Link>`
     : "";
   const billing = hasBilling
     ? `<Link ${linkProp}="/billing" className="${linkStyle}">{t("footer.billing")}</Link>`

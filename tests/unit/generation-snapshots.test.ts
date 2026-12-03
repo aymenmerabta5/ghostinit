@@ -173,7 +173,7 @@ describe("generation snapshots", () => {
     const i18nProxy = i18nFiles.find((file) => file.path === "apps/web/src/proxy.ts");
     expect(i18nProxy?.content).not.toContain("next-intl/middleware");
     expect(i18nProxy?.content).not.toContain("[locale]");
-    expect(i18nProxy?.content).toContain('new URL("/sign-in", request.url)');
+    expect(i18nProxy?.content).toContain('new URL("/auth/sign-in", request.url)');
     const i18nReadme = i18nFiles.find((file) => file.path === "apps/web/src/i18n/README.md");
     expect(i18nReadme?.content).toContain("normal, non-prefixed application paths");
     expect(i18nReadme?.content).toContain("Locale routing middleware is not required");
@@ -186,7 +186,7 @@ describe("generation snapshots", () => {
     const singleI18nProxy = singleI18nFiles.find((file) => file.path === "src/proxy.ts");
     expect(singleI18nProxy?.content).not.toContain("next-intl/middleware");
     expect(singleI18nProxy?.content).not.toContain("[locale]");
-    expect(singleI18nProxy?.content).toContain('new URL("/sign-in", request.url)');
+    expect(singleI18nProxy?.content).toContain('new URL("/auth/sign-in", request.url)');
   });
 
   it("generated turbo.json passes runtime binding controls to the start task", () => {
