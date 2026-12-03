@@ -126,7 +126,8 @@ jobs:
             exit 1
           fi
       - name: Run host, security, and generated-browser tests
-        run: bun run test
+        # Two workers keep file isolation while bounding child-process contention.
+        run: bun run test -- --parallel=2
       - name: Run compatibility fixtures
         run: bun run test:fixtures
       - name: Build CLI
