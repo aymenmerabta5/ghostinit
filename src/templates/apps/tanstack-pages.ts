@@ -24,6 +24,7 @@ import {
 } from "./fragments/dashboard-tanstack.js";
 import { recoveryFiles } from "./fragments/recovery/index.js";
 import { settingsFiles } from "./fragments/settings/index.js";
+import { profileFeatureFiles, tanstackProfilePageContent } from "./fragments/profile/index.js";
 import { webIdentityWorkspaceFiles } from "./fragments/identity-workspace/index.js";
 import { billingFiles } from "./fragments/billing/index.js";
 import { tanstackAdminFiles } from "./fragments/admin/index.js";
@@ -61,6 +62,8 @@ export function tanstackPageFiles(
           ...recoveryFiles("tanstack", hasEmail),
           dashboardRoute(isConvex),
           ...tanstackDashboardFeatureFiles(hasBilling, hasAdminUi),
+          ...profileFeatureFiles("monorepo", "tanstack"),
+          file("apps/web/src/routes/profile.tsx", tanstackProfilePageContent(isConvex)),
           ...settingsFiles(
             "tanstack",
             isConvex,

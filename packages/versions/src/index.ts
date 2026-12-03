@@ -214,6 +214,9 @@ export const eve = {
   ai: "7.0.181",
   // eve 0.44 peers just-bash ^3.1.0, so the 3.6 line stays inside its range.
   "just-bash": "3.6.1",
+  // Agent transcript Markdown: streaming-safe GFM with Shiki code blocks.
+  streamdown: "2.8.1",
+  "@streamdown/code": "2.0.1",
 } as const;
 
 export const billing = {

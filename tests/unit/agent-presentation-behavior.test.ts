@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   agentComponentFiles,
+  agentMarkdownContent,
   agentTranscriptContent,
 } from "../../src/templates/apps/fragments/agent/components.js";
 import {
@@ -186,6 +187,7 @@ describe("focused agent presentation", () => {
       "EmptyHeader",
       "EmptyTitle",
       "EmptyDescription",
+      "AgentMarkdown",
     ];
     const ui = generatedFormHarness(
       agentTranscriptContent(),
@@ -213,9 +215,16 @@ describe("focused agent presentation", () => {
       ],
       streaming: true,
     });
-    expect(textContent(tree)).toContain("Visible user message");
-    expect(textContent(tree)).toContain("Visible assistant response");
-    expect(textContent(tree)).not.toContain("Private tool payload");
+    const renderedText = elements(tree)
+      .filter((node) => node.type === "AgentMarkdown")
+      .map((node) => node.props.text);
+    expect(renderedText).toEqual(["Visible user message", "Visible assistant response"]);
+    expect(renderedText.join("\n")).not.toContain("Private tool payload");
+    expect(
+      elements(tree)
+        .filter((node) => node.type === "AgentMarkdown")
+        .map((node) => node.props.streaming),
+    ).toEqual([false, true]);
     expect(textContent(tree)).toContain("streaming");
     expect(
       elements(tree)
@@ -225,5 +234,19 @@ describe("focused agent presentation", () => {
     expect(
       elements(tree).find((node) => node.type === "MessageScrollerContent")!.props,
     ).toMatchObject({ role: "log", "aria-live": "polite", "aria-label": "conversationLabel" });
+
+    const markdown = generatedFormHarness(agentMarkdownContent(), ["AgentMarkdown"], {
+      Streamdown: "Streamdown",
+      cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
+      code: {},
+    }).render("AgentMarkdown", { text: "Answer", streaming: true });
+    const stream = elements(markdown).find((node) => node.type === "Streamdown")!;
+    expect(stream.props).toMatchObject({
+      dir: "auto",
+      mode: "streaming",
+      isAnimating: true,
+      parseIncompleteMarkdown: true,
+    });
+    expect(stream.children).toEqual(["Answer"]);
   });
 });

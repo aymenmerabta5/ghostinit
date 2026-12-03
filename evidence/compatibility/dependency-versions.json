@@ -12,9 +12,9 @@
                                                  ]
                     },
     "summary":  {
-                    "auditedScopes":  173,
-                    "uniquePackages":  142,
-                    "latestScopes":  118,
+                    "auditedScopes":  175,
+                    "uniquePackages":  144,
+                    "latestScopes":  120,
                     "compatibilityHeldScopes":  55,
                     "uniqueCompatibilityHolds":  49,
                     "auditedLockfiles":  4,
@@ -7759,6 +7759,21 @@
                      "eligibleLatestPublishedAt":  "2026-11-18T19:48:04.706Z"
                  },
                  {
+                     "scope":  "eve.@streamdown/code",
+                     "group":  "eve",
+                     "key":  "@streamdown/code",
+                     "package":  "@streamdown/code",
+                     "source":  "catalog",
+                     "exists":  true,
+                     "currentDeprecated":  null,
+                     "status":  "latest",
+                     "pinned":  "2.0.1",
+                     "pinnedPublishedAt":  "2026-11-17T13:12:59.027Z",
+                     "registryLatest":  "2.0.1",
+                     "registryLatestPublishedAt":  "2026-11-17T13:12:59.027Z",
+                     "eligibleLatest":  "2.0.1",
+                     "eligibleLatestPublishedAt":  "2026-11-17T13:12:59.027Z"
+                 },                 {
                      "scope":  "eve.ai",
                      "group":  "eve",
                      "key":  "ai",
@@ -7807,6 +7822,21 @@
                      "eligibleLatestPublishedAt":  "2026-11-16T07:13:16.462Z"
                  },
                  {
+                     "scope":  "eve.streamdown",
+                     "group":  "eve",
+                     "key":  "streamdown",
+                     "package":  "streamdown",
+                     "source":  "catalog",
+                     "exists":  true,
+                     "currentDeprecated":  null,
+                     "status":  "latest",
+                     "pinned":  "2.8.1",
+                     "pinnedPublishedAt":  "2026-11-24T16:14:57.379Z",
+                     "registryLatest":  "2.8.1",
+                     "registryLatestPublishedAt":  "2026-11-24T16:14:57.379Z",
+                     "eligibleLatest":  "2.8.1",
+                     "eligibleLatestPublishedAt":  "2026-11-24T16:14:57.379Z"
+                 },                 {
                      "scope":  "expo.@expo/metro-runtime",
                      "group":  "expo",
                      "key":  "@expo/metro-runtime",

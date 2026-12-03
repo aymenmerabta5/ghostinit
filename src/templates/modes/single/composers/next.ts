@@ -18,6 +18,11 @@ import { i18nFiles } from "../../../i18n.js";
 import { surfaceTranslationFiles } from "../../../i18n/surface.js";
 import { emailFlowPageContent } from "../../../apps/fragments/recovery/index.js";
 import { globalErrorFileContent, systemFeatureFiles } from "../../../apps/fragments/layout.js";
+import {
+  profileFeatureFiles,
+  nextProfilePageContent,
+} from "../../../apps/fragments/profile/index.js";
+import { nextRouteLoadingFiles } from "../../../apps/fragments/system/route-loading.js";
 
 import { singlePackageJson } from "../package.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
@@ -194,7 +199,9 @@ export function buildNextFiles(
   );
   files.push(file("tsconfig.json", singleTsConfigContent()));
   files.push(file("postcss.config.mjs", singlePostCss()));
-  files.push(file("src/app/globals.css", singleGlobalsCss()));
+  files.push(
+    file("src/app/globals.css", singleGlobalsCss(hasHarness ? "../../node_modules" : undefined)),
+  );
   files.push(file("src/app/layout.tsx", singleLayout(hasI18n)));
   files.push(file("src/app/page.tsx", singleMarketingPage()));
   const marketingOptions = {
@@ -237,6 +244,17 @@ export function buildNextFiles(
     );
     files.push(file("src/app/dashboard/page.tsx", dashboardPageSingle(isConvex)));
     files.push(...singleDashboardFeatureFilesNext(hasBilling, hasApi && !isNone));
+    files.push(...profileFeatureFiles("single", "next"));
+    files.push(file("src/app/profile/page.tsx", nextProfilePageContent(isConvex, "single")));
+    files.push(
+      ...nextRouteLoadingFiles("src", {
+        auth: true,
+        email: hasEmail,
+        billing: hasBilling,
+        admin: hasAdminApi,
+        agent: hasHarness,
+      }),
+    );
   }
   files.push(file("src/app/not-found.tsx", singleNotFoundPage()));
   files.push(file("src/app/error.tsx", singleErrorPage()));

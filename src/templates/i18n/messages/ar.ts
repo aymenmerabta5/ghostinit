@@ -56,6 +56,7 @@ export const AR_MESSAGES = {
     accountUnavailable: "تعذّر تحميل الحساب",
     accountLoading: "جارٍ تحميل الحساب…",
     openNavigation: "فتح قائمة التنقل",
+    profile: "الملف الشخصي",
     productName: "GhostInit",
     productBadge: "نظام أحادي معياري",
     marketingBadge: "لوحة تحكم",

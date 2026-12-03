@@ -10,6 +10,7 @@ function navigationEntries(
 ) {
   return [
     { path: "/dashboard", label: "dashboard", icon: "LayoutDashboard", enabled: true },
+    { path: "/profile", label: "profile", icon: "UserRound", enabled: true },
     { path: "/agent", label: "agent", icon: "Bot", enabled: router === "next" && navigation.agent },
     { path: "/messages", label: "messages", icon: "MessageSquare", enabled: hasMessaging },
     {

@@ -54,6 +54,7 @@ export const EN_MESSAGES = {
     accountUnavailable: "Account unavailable",
     accountLoading: "Loading account…",
     openNavigation: "Open navigation",
+    profile: "Profile",
     productName: "GhostInit",
     productBadge: "modular monolith",
     marketingBadge: "control plane",

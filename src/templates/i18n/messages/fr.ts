@@ -56,6 +56,7 @@ export const FR_MESSAGES = {
     accountUnavailable: "Compte indisponible",
     accountLoading: "Chargement du compte…",
     openNavigation: "Ouvrir la navigation",
+    profile: "Profil",
     productName: "GhostInit",
     productBadge: "monolithe modulaire",
     marketingBadge: "plan de contrôle",

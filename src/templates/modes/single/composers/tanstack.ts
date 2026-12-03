@@ -22,6 +22,10 @@ import { i18nFiles } from "../../../i18n.js";
 import { surfaceTranslationFiles } from "../../../i18n/surface.js";
 import { tanstackServerFoundationFiles } from "../../../apps/fragments/tanstack-server.js";
 import { emailFlowPageContent } from "../../../apps/fragments/recovery/index.js";
+import {
+  profileFeatureFiles,
+  tanstackProfilePageContent,
+} from "../../../apps/fragments/profile/index.js";
 import { systemFeatureFiles } from "../../../apps/fragments/layout.js";
 
 import { singlePackageJsonTanstack } from "../package.js";
@@ -208,7 +212,7 @@ export function buildTanstackFiles(
   }
   files.push(file("tsconfig.json", singleTsConfigTanstackContent()));
   files.push(file("postcss.config.mjs", singlePostCssTanstackContent()));
-  files.push(file("src/styles/app.css", singleGlobalsCssTanstackContent()));
+  files.push(file("src/styles/app.css", singleGlobalsCssTanstackContent(hasHarness)));
   files.push(file("src/router.tsx", singleRouterTanstackContent()));
   files.push(file("src/routes/__root.tsx", singleRootRouteTanstackContent(hasI18n)));
   files.push(...systemFeatureFiles("tanstack", "src", hasAuth, true));
@@ -271,6 +275,8 @@ export function buildTanstackFiles(
     files.push(
       ...singleDashboardFeatureFilesTanstack(hasBilling, hasApi && (isConvex || hasPostgres)),
     );
+    files.push(...profileFeatureFiles("single", "tanstack"));
+    files.push(file("src/routes/profile.tsx", tanstackProfilePageContent(isConvex, "single")));
     files.push(
       file(
         "src/routes/settings.tsx",

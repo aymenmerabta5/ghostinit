@@ -20,12 +20,45 @@ export function AgentHeader(): React.JSX.Element {
 `;
 }
 
+export function agentMarkdownContent(): string {
+  return `"use client";
+import type * as React from "react";
+import { code } from "@streamdown/code";
+import { Streamdown } from "streamdown";
+import { cn } from "@/lib/utils";
+
+const plugins = { code };
+
+/**
+ * Assistant answers arrive as Markdown while the model is still streaming.
+ * Streamdown closes unterminated fences/tables on the fly, renders GFM, and
+ * highlights fenced code with Shiki. Raw HTML is sanitised by the package.
+ */
+export function AgentMarkdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }): React.JSX.Element {
+  return <Streamdown
+    className={cn("agent-markdown whitespace-normal text-[0.95rem] leading-7 text-foreground/90", className)}
+    plugins={plugins}
+    dir="auto"
+    mode={streaming ? "streaming" : "static"}
+    isAnimating={streaming}
+    parseIncompleteMarkdown
+    lineNumbers={false}
+    codeBlockMaxHeight={0}
+    tableMaxHeight={0}
+  >
+    {text}
+  </Streamdown>;
+}
+`;
+}
+
 export function agentTranscriptContent(): string {
   return `"use client";
 import type * as React from "react";
 import { Bubble, BubbleContent, Marker, MarkerContent, Message, MessageContent, MessageHeader, MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/chat";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useSurfaceTranslations } from "@/lib/translations";
+import { AgentMarkdown } from "./agent-markdown";
 
 interface AgentMessage {
   id: string;
@@ -37,7 +70,7 @@ export function AgentTranscript({ messages, streaming }: { messages: readonly Ag
   const t = useSurfaceTranslations("agent");
   return <MessageScrollerProvider autoScroll><MessageScroller className="min-h-64 max-h-[52svh]"><MessageScrollerViewport><MessageScrollerContent role="log" aria-live="polite" aria-label={t("conversationLabel")}>
     {messages.length === 0 ? <Empty><EmptyHeader><EmptyTitle>{t("empty")}</EmptyTitle><EmptyDescription>{t("conversationDescription")}</EmptyDescription></EmptyHeader></Empty> : messages.map((message) => (
-      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === "user"}><Message align={message.role === "user" ? "end" : "start"}><MessageContent><MessageHeader>{message.role}</MessageHeader><Bubble align={message.role === "user" ? "end" : "start"} variant={message.role === "user" ? "default" : "muted"}><BubbleContent>{message.parts.map((part, index) => part.type === "text" ? <p dir="auto" key={message.id + "-text-" + String(index)}>{part.text}</p> : null)}</BubbleContent></Bubble></MessageContent></Message></MessageScrollerItem>
+      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === "user"}><Message align={message.role === "user" ? "end" : "start"}><MessageContent><MessageHeader>{message.role}</MessageHeader><Bubble align={message.role === "user" ? "end" : "start"} variant={message.role === "user" ? "default" : "muted"}><BubbleContent>{message.parts.map((part, index) => part.type === "text" ? <AgentMarkdown key={message.id + "-text-" + String(index)} text={part.text ?? ""} streaming={streaming && message.role !== "user"} /> : null)}</BubbleContent></Bubble></MessageContent></Message></MessageScrollerItem>
     ))}
     {streaming ? <MessageScrollerItem messageId="streaming"><Marker><MarkerContent className="shimmer">{t("streaming")}</MarkerContent></Marker></MessageScrollerItem> : null}
   </MessageScrollerContent></MessageScrollerViewport><MessageScrollerButton /></MessageScroller></MessageScrollerProvider>;
@@ -70,6 +103,7 @@ export function agentComponentFiles(mode: "single" | "monorepo"): TemplateFile[]
     file(`${root}/features/agent/page.tsx`, agentScreenContent()),
     file(`${root}/features/agent/components/agent-workspace.tsx`, agentWorkspaceContent()),
     file(`${root}/features/agent/components/agent-header.tsx`, agentHeaderContent()),
+    file(`${root}/features/agent/components/agent-markdown.tsx`, agentMarkdownContent()),
     file(`${root}/features/agent/components/agent-transcript.tsx`, agentTranscriptContent()),
     file(`${root}/features/agent/components/agent-prompt.tsx`, agentPromptContent()),
     file(

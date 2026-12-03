@@ -84,7 +84,7 @@ export function coreFiles(
         : [],
     }),
     postcssConfig(),
-    globalCss(runtime),
+    globalCss(runtime, hasHarness),
     ...webUiFiles(),
     ...webLibFiles("apps/web/src", "nextjs"),
   ];
@@ -201,7 +201,13 @@ function webPackage(
               pdfkit: `^${v.pdf.pdfkit}`,
             }
           : {}),
-        ...(hasHarness ? { eve: `^${v.eve.eve}` } : {}),
+        ...(hasHarness
+          ? {
+              eve: `^${v.eve.eve}`,
+              streamdown: `^${v.eve.streamdown}`,
+              "@streamdown/code": `^${v.eve["@streamdown/code"]}`,
+            }
+          : {}),
         ...(hasI18n ? { "next-intl": `^${v.i18n["next-intl"]}` } : {}),
         ...(addonMap && hasAddon(addonMap, "convex")
           ? {
@@ -419,6 +425,9 @@ function postcssConfig(): TemplateFile {
   return file("apps/web/postcss.config.mjs", postcssConfigContent());
 }
 
-function globalCss(_runtime: "node" | "bun"): TemplateFile {
-  return file("apps/web/src/app/globals.css", globalCssContent());
+function globalCss(_runtime: "node" | "bun", hasHarness = false): TemplateFile {
+  return file(
+    "apps/web/src/app/globals.css",
+    globalCssContent(hasHarness ? "../../../../node_modules" : undefined),
+  );
 }

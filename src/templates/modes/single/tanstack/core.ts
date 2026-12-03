@@ -185,8 +185,8 @@ export function singleRouterTanstackContent(): string {
   ].join("\n");
 }
 
-export function singleGlobalsCssTanstackContent(): string {
-  return singleGlobalsCss();
+export function singleGlobalsCssTanstackContent(hasHarness = false): string {
+  return singleGlobalsCss(hasHarness ? "../../node_modules" : undefined);
 }
 
 export function singlePostCssTanstackContent(): string {

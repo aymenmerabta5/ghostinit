@@ -91,7 +91,7 @@ export function tanstackCoreFiles(
           ),
         ]),
     routerFile(),
-    globalCss(),
+    globalCss(hasHarness),
     postcssConfig(),
 
     // NOTE: apps/web/tsconfig.json is deliberately NOT emitted here.
@@ -202,7 +202,13 @@ function webPackageTanstack(
               pdfkit: `^${v.pdf.pdfkit}`,
             }
           : {}),
-        ...(hasHarness ? { eve: `^${v.eve.eve}` } : {}),
+        ...(hasHarness
+          ? {
+              eve: `^${v.eve.eve}`,
+              streamdown: `^${v.eve.streamdown}`,
+              "@streamdown/code": `^${v.eve["@streamdown/code"]}`,
+            }
+          : {}),
         ...(addonMap && hasAddon(addonMap as AddonInstallerMap, "convex")
           ? {
               convex: `^${v.convex.convex}`,
@@ -389,8 +395,11 @@ declare module '@tanstack/react-router' {
   );
 }
 
-function globalCss(): TemplateFile {
-  return file("apps/web/src/styles/app.css", globalCssContent());
+function globalCss(hasHarness = false): TemplateFile {
+  return file(
+    "apps/web/src/styles/app.css",
+    globalCssContent(hasHarness ? "../../../../node_modules" : undefined),
+  );
 }
 
 function postcssConfig(): TemplateFile {

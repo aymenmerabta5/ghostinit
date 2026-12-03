@@ -11,6 +11,7 @@ import {
   globalErrorViewContent,
   loadingViewContent,
 } from "./system/recovery-pages.js";
+import { routeSkeletonsContent } from "./system/route-skeletons.js";
 
 function routeContent(router: RouterType, name: string, route: string): string {
   if (router === "next")
@@ -96,6 +97,7 @@ export function useReportError(error: unknown): void {
           ),
           file(`${root}/global-error.tsx`, asScreen(globalErrorViewContent(), "GlobalErrorScreen")),
           file(`${root}/loading.tsx`, asScreen(loadingViewContent(), "LoadingScreen")),
+          ...(hasAuth ? [file(`${root}/route-skeletons.tsx`, routeSkeletonsContent())] : []),
         ]
       : [file(`${root}/route-fallbacks.tsx`, routeFallbacksContent(single))]),
   ];

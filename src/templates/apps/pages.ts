@@ -25,6 +25,8 @@ import { webIdentityWorkspaceFiles } from "./fragments/identity-workspace/index.
 import { adminFiles } from "./fragments/admin/index.js";
 import { recoveryFiles } from "./fragments/recovery/index.js";
 import { agentFiles } from "./fragments/agent/index.js";
+import { profileFeatureFiles, nextProfilePageContent } from "./fragments/profile/index.js";
+import { nextRouteLoadingFiles } from "./fragments/system/route-loading.js";
 import { resolveHasHarness, type FeatureInput } from "./fragments/features.js";
 import { hasAddon, type AddonInstallerMap } from "../../lib/addons.js";
 import {
@@ -100,6 +102,15 @@ export function pageFiles(addonsOrHasHarness: FeatureInput = false): TemplateFil
           ...(hasEmail ? [twoFactorPage()] : []),
           dashboardPage(isConvex),
           ...nextDashboardFeatureFiles(hasBilling, hasAdminUi),
+          ...profileFeatureFiles("monorepo", "next"),
+          file("apps/web/src/app/profile/page.tsx", nextProfilePageContent(isConvex)),
+          ...nextRouteLoadingFiles("apps/web/src", {
+            auth: true,
+            email: hasEmail,
+            billing: hasBilling,
+            admin: hasAdminUi,
+            agent: hasHarness,
+          }),
           ...settingsFiles(
             "next",
             isConvex,

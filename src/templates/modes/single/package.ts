@@ -164,6 +164,8 @@ function buildDeps(
     deps.eve = `^${v.eve.eve}`;
     deps["just-bash"] = v.eve["just-bash"];
     deps.ai = `^${v.eve.ai}`;
+    deps.streamdown = `^${v.eve.streamdown}`;
+    deps["@streamdown/code"] = `^${v.eve["@streamdown/code"]}`;
   }
   if (hasI18n && !isTanstack) {
     deps["next-intl"] = `^${v.i18n["next-intl"]}`;

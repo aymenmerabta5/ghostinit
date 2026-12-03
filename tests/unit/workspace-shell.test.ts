@@ -9,6 +9,7 @@ import { elements, generatedFormHarness, textContent } from "../helpers/generate
 const icons = Object.fromEntries(
   [
     "LayoutDashboard",
+    "UserRound",
     "Bot",
     "MessageSquare",
     "Bell",
@@ -112,6 +113,7 @@ describe("workspace shell identity and navigation", () => {
           .map((element) => element.props.href ?? element.props.to);
       expect(destinations(authenticated())).toEqual([
         "/dashboard",
+        "/profile",
         ...(router === "next" ? ["/agent"] : []),
         "/messages",
         "/notifications",
@@ -154,6 +156,7 @@ describe("workspace shell identity and navigation", () => {
       ).filter((element) => element.type === "Link");
       expect(links.map((element) => element.props.href ?? element.props.to)).toEqual([
         "/dashboard",
+        "/profile",
         "/settings",
       ]);
     });

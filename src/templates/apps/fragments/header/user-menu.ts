@@ -25,6 +25,7 @@ export function headerUserMenuContent(
     ? `          {user?.role === "admin" ? <DropdownMenuItem onClick={() => onNavigate("/admin/users")}>{t("users")}</DropdownMenuItem> : null}`
     : "";
   const dropdownNav = `          <DropdownMenuItem onClick={() => onNavigate("/dashboard")}>{t("dashboard")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onNavigate("/profile")}>{t("profile")}</DropdownMenuItem>
 ${extraDestinations}
 ${messagingDestination}
 ${billingDestination}
