@@ -57,7 +57,7 @@ describe("notification, storage, remote flags, and jobs app parity", () => {
           framework === "nextjs"
             ? (feature: string) => `apps/web/src/app/${feature}/page.tsx`
             : (feature: string) => `apps/web/src/routes/${feature}.tsx`;
-        for (const feature of ["notifications", "storage", "feature-flags", "jobs"]) {
+        for (const feature of ["notifications", "feature-flags", "jobs"]) {
           expect(
             files.some(({ path }) => path === webRoute(feature)),
             feature,
@@ -71,6 +71,12 @@ describe("notification, storage, remote flags, and jobs app parity", () => {
             feature,
           ).toBe(true);
         }
+        // Storage keeps its client adapters but exposes no page surface.
+        expect(files.some(({ path }) => path === webRoute("storage"))).toBe(false);
+        expect(files.some(({ path }) => path === "apps/mobile/app/storage.tsx")).toBe(false);
+        expect(
+          files.some(({ path }) => path === "apps/desktop/src/renderer/routes/storage.tsx"),
+        ).toBe(false);
         for (const root of [
           "apps/web/src/features",
           "apps/mobile/src/features",

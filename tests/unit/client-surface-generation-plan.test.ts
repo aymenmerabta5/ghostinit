@@ -279,7 +279,7 @@ describe("GenerationPlan client surface evidence", () => {
       const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
         desiredConfig: resolution.desiredConfig,
       });
-      for (const capability of ["notifications", "storage", "featureFlags", "jobs"] as const) {
+      for (const capability of ["notifications", "featureFlags", "jobs"] as const) {
         for (const app of resolution.resolvedConfig.apps) {
           const files = plan.files.filter(
             ({ provenance }) => provenance.capability === capability && provenance.appId === app.id,
@@ -289,6 +289,13 @@ describe("GenerationPlan client surface evidence", () => {
             new Set(["acceptance", "adapter", "route"]),
           );
         }
+      }
+      for (const app of resolution.resolvedConfig.apps) {
+        const files = plan.files.filter(
+          ({ provenance }) => provenance.capability === "storage" && provenance.appId === app.id,
+        );
+        const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+        expect(artifacts, `${database}/storage/${app.id}`).toEqual(new Set());
       }
     });
   }
@@ -315,16 +322,29 @@ describe("GenerationPlan client surface evidence", () => {
     const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
       desiredConfig: resolution.desiredConfig,
     });
-    for (const capability of ["pdf", "agent"] as const) {
-      for (const app of resolution.resolvedConfig.apps) {
-        const files = plan.files.filter(
-          ({ provenance }) => provenance.capability === capability && provenance.appId === app.id,
-        );
-        const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
-        expect(artifacts, `${capability}/${app.id}`).toEqual(
-          new Set(["acceptance", "adapter", "route"]),
-        );
-      }
+    for (const app of resolution.resolvedConfig.apps) {
+      const files = plan.files.filter(
+        ({ provenance }) => provenance.capability === "agent" && provenance.appId === app.id,
+      );
+      const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+      expect(artifacts, `agent/${app.id}`).toEqual(new Set(["acceptance", "adapter", "route"]));
+    }
+    for (const app of resolution.resolvedConfig.apps) {
+      const files = plan.files.filter(
+        ({ provenance }) => provenance.capability === "pdf" && provenance.appId === app.id,
+      );
+      const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+      expect(artifacts, `pdf/${app.id}`).toEqual(new Set());
+      expect(
+        files.some(
+          ({ physicalPath }) =>
+            physicalPath.endsWith("/app/pdf/page.tsx") ||
+            physicalPath === "apps/web/src/routes/pdf.tsx" ||
+            physicalPath === "apps/mobile/app/pdf.tsx" ||
+            physicalPath === "apps/desktop/src/renderer/routes/pdf.tsx",
+        ),
+        `pdf page/${app.id}`,
+      ).toBe(false);
     }
   });
 });

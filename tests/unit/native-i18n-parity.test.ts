@@ -52,7 +52,6 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       "app/workspace.tsx",
       "app/2fa.tsx",
       "app/agent.tsx",
-      "app/pdf.tsx",
       "app/(app)/messages.tsx",
       "app/(auth)/sign-in.tsx",
       "app/(auth)/sign-up.tsx",
@@ -72,7 +71,6 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       "src/renderer/routes/admin.users.create.tsx",
       "src/renderer/routes/2fa.tsx",
       "src/renderer/routes/agent.tsx",
-      "src/renderer/routes/pdf.tsx",
       "src/renderer/routes/messages.tsx",
       "src/renderer/routes/sign-in.tsx",
       "src/renderer/routes/sign-up.tsx",
@@ -86,7 +84,6 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
   const monorepoFamilyCPaths: Readonly<Record<NativeTarget, readonly string[]>> = {
     mobile: [
       "app/notifications.tsx",
-      "app/storage.tsx",
       "app/feature-flags.tsx",
       "app/jobs.tsx",
       "src/features/notifications/page.tsx",
@@ -96,7 +93,6 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
     ],
     desktop: [
       "src/renderer/routes/notifications.tsx",
-      "src/renderer/routes/storage.tsx",
       "src/renderer/routes/feature-flags.tsx",
       "src/renderer/routes/jobs.tsx",
       "src/renderer/features/notifications/page.tsx",

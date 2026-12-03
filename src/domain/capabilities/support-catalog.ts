@@ -438,13 +438,10 @@ const capabilities = [
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
     acceptanceOperationIds: ["storage.authorized-read.v1", "storage.authorized-write.v1"],
-    clientSurfaceRequired: true,
-    clientBindings: clientBindings(
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-    ),
+    // Object storage is a backend contract here. Generated apps keep the client
+    // helpers (including messaging attachments) but expose no storage route.
+    clientSurfaceRequired: false,
+    clientBindings: noClientBindings(),
   },
   {
     id: "cache",
@@ -493,13 +490,10 @@ const capabilities = [
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
     acceptanceOperationIds: ["pdf.render.v1"],
-    clientSurfaceRequired: true,
-    clientBindings: clientBindings(
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-    ),
+    // PDF rendering stays available through the package and the authenticated
+    // API route. Generated apps expose no /pdf page.
+    clientSurfaceRequired: false,
+    clientBindings: noClientBindings(),
   },
   {
     id: "agent",

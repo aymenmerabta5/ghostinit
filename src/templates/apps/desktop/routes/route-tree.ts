@@ -19,7 +19,6 @@ export function desktopRouteTreeGenContent(
       path: "notifications",
       enabled: capabilities.hasNotifications,
     },
-    { name: "StorageRoute", path: "storage", enabled: capabilities.hasStorage },
     {
       name: "FeatureFlagsRoute",
       path: "feature-flags",
@@ -27,7 +26,6 @@ export function desktopRouteTreeGenContent(
     },
     { name: "JobsRoute", path: "jobs", enabled: capabilities.hasJobs },
     { name: "BillingRoute", path: "billing", enabled: capabilities.hasBilling },
-    { name: "PdfRoute", path: "pdf", enabled: capabilities.hasPdf },
     { name: "AdminRoute", path: "admin", enabled: capabilities.hasAdmin },
     { name: "AdminUsersRoute", path: "admin.users", enabled: capabilities.hasAdmin },
     {

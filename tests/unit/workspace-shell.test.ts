@@ -115,11 +115,9 @@ describe("workspace shell identity and navigation", () => {
         ...(router === "next" ? ["/agent"] : []),
         "/messages",
         "/notifications",
-        "/storage",
         "/feature-flags",
         "/jobs",
         "/billing",
-        "/pdf",
         "/settings",
       ]);
       expect(destinations(authenticated(true))).toContain(

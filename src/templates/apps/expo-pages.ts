@@ -66,17 +66,11 @@ function expoDashboardScreenContent(capabilities: ExpoCapabilities): string {
     capabilities.hasNotifications
       ? `                <Link href="/notifications" asChild><Button variant="outline"><Text>${navigationLabel("notifications", "Notifications")}</Text></Button></Link>`
       : "",
-    capabilities.hasStorage
-      ? `                <Link href="/storage" asChild><Button variant="outline"><Text>${navigationLabel("storage", "Storage")}</Text></Button></Link>`
-      : "",
     capabilities.hasFeatureFlags
       ? `                <Link href="/feature-flags" asChild><Button variant="outline"><Text>${navigationLabel("featureFlags", "Feature flags")}</Text></Button></Link>`
       : "",
     capabilities.hasJobs
       ? `                <Link href="/jobs" asChild><Button variant="outline"><Text>${navigationLabel("jobs", "Jobs")}</Text></Button></Link>`
-      : "",
-    capabilities.hasPdf
-      ? `                <Link href="/pdf" asChild><Button variant="outline"><Text>${navigationLabel("pdf", "PDF")}</Text></Button></Link>`
       : "",
     capabilities.hasHarness
       ? `                <Link href="/agent" asChild><Button variant="outline"><Text>${navigationLabel("agent", "Agent")}</Text></Button></Link>`

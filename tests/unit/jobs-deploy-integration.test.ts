@@ -468,19 +468,8 @@ describe("jobs and messaging deployment integration", () => {
         const storageAdapter = dockerPlan.files.find(
           ({ physicalPath }) => physicalPath === `${storageRoot}src/features/storage/mutations.ts`,
         );
-        expect(storageRoute?.provenance).toMatchObject({
-          capability: "storage",
-          appId: "web",
-          target: "tanstack-start",
-        });
-        expect(storageRoute?.provenance.artifacts).toContain("route");
-        expect(storageRoute?.provenance.acceptance).toContain("storage.authorized-read.v1");
-        expect(storageAdapter?.provenance).toMatchObject({
-          capability: "storage",
-          appId: "web",
-          target: "tanstack-start",
-        });
-        expect(storageAdapter?.provenance.artifacts).toContain("adapter");
+        expect(storageRoute).toBeUndefined();
+        expect(storageAdapter).toBeDefined();
         const nitroPath = mode === "monorepo" ? "apps/web/nitro.config.ts" : "nitro.config.ts";
         const dockerNitro = plannedContent(dockerPlan.files, nitroPath);
         expect(dockerNitro).toContain(`preset: '${runtime === "bun" ? "bun" : "node-server"}'`);

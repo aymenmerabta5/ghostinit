@@ -54,10 +54,8 @@ function desktopAppShellContent(
     capabilities.hasNotifications
       ? routeLink("/notifications", translated("notifications", "Notifications"))
       : "",
-    capabilities.hasStorage ? routeLink("/storage", translated("storage", "Storage")) : "",
     capabilities.hasJobs ? routeLink("/jobs", translated("jobs", "Jobs")) : "",
     capabilities.hasBilling ? routeLink("/billing", translated("billing", "Billing")) : "",
-    capabilities.hasPdf ? routeLink("/pdf", translated("pdf", "PDF")) : "",
     capabilities.hasAdmin ? routeLink("/admin", translated("admin", "Admin")) : "",
   ].join("");
   const anonymousNavigation = capabilities.hasAuth
@@ -153,10 +151,8 @@ function protectedPaths(capabilities: DesktopCapabilities): string[] {
       [
         [capabilities.hasMessaging, "/messages"],
         [capabilities.hasNotifications, "/notifications"],
-        [capabilities.hasStorage, "/storage"],
         [capabilities.hasJobs, "/jobs"],
         [capabilities.hasBilling, "/billing"],
-        [capabilities.hasPdf, "/pdf"],
         [capabilities.hasHarness, "/agent"],
       ] as const
     )

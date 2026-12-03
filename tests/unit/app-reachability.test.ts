@@ -93,14 +93,7 @@ describe("generated application reachability", () => {
           read(disabled, `${root}src/components/header-user-menu.tsx`),
         ].join("\n");
 
-        for (const route of [
-          "notifications",
-          "storage",
-          "feature-flags",
-          "jobs",
-          "messages",
-          "pdf",
-        ]) {
+        for (const route of ["notifications", "feature-flags", "jobs", "messages"]) {
           expect(
             enabled.some(({ path }) => path === routePath(root, framework, route)),
             route,
@@ -110,6 +103,16 @@ describe("generated application reachability", () => {
             disabled.some(({ path }) => path === routePath(root, framework, route)),
             route,
           ).toBe(false);
+          expect(disabledNavigation, route).not.toContain(`/${route}`);
+        }
+
+        // Storage and PDF remain backend capabilities without generated pages.
+        for (const route of ["storage", "pdf"]) {
+          expect(
+            enabled.some(({ path }) => path === routePath(root, framework, route)),
+            route,
+          ).toBe(false);
+          expect(enabledNavigation, route).not.toContain(`/${route}`);
           expect(disabledNavigation, route).not.toContain(`/${route}`);
         }
 
@@ -132,7 +135,7 @@ describe("generated application reachability", () => {
     );
     const desktopTree = read(files, "apps/desktop/src/renderer/routeTree.gen.ts");
 
-    for (const route of ["notifications", "storage", "feature-flags", "jobs", "pdf"]) {
+    for (const route of ["notifications", "feature-flags", "jobs"]) {
       expect(
         files.some(({ path }) => path === `apps/mobile/app/${route}.tsx`),
         route,
@@ -156,7 +159,7 @@ describe("generated application reachability", () => {
       "apps/desktop/src/renderer/features/app-shell/components/navigation.tsx",
     );
     const offDesktopTree = read(off, "apps/desktop/src/renderer/routeTree.gen.ts");
-    for (const route of ["notifications", "storage", "feature-flags", "jobs", "pdf"]) {
+    for (const route of ["notifications", "feature-flags", "jobs"]) {
       expect(
         off.some(({ path }) => path === `apps/mobile/app/${route}.tsx`),
         route,
@@ -168,6 +171,21 @@ describe("generated application reachability", () => {
       expect(offDashboard, route).not.toContain(`href="/${route}"`);
       expect(offDesktopRoot, route).not.toContain(`to="/${route}"`);
       expect(offDesktopTree, route).not.toContain(`path: "${route}"`);
+    }
+
+    // Storage and PDF have no generated page surfaces on any app target.
+    for (const route of ["storage", "pdf"]) {
+      expect(
+        files.some(({ path }) => path === `apps/mobile/app/${route}.tsx`),
+        route,
+      ).toBe(false);
+      expect(
+        files.some(({ path }) => path === `apps/desktop/src/renderer/routes/${route}.tsx`),
+        route,
+      ).toBe(false);
+      expect(dashboard, route).not.toContain(`href="/${route}"`);
+      expect(desktopRoot, route).not.toContain(`to="/${route}"`);
+      expect(desktopTree, route).not.toContain(`path: "${route}"`);
     }
   });
 

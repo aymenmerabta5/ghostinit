@@ -4,7 +4,7 @@ function navigationEntries(
   router: RouterType,
   hasBilling: boolean,
   hasAdminNavigation: boolean,
-  hasPdf: boolean,
+  _hasPdf: boolean,
   hasMessaging: boolean,
   navigation: HeaderNavigationCapabilities,
 ) {
@@ -18,7 +18,6 @@ function navigationEntries(
       icon: "Bell",
       enabled: navigation.notifications,
     },
-    { path: "/storage", label: "storage", icon: "FolderOpen", enabled: navigation.storage },
     {
       path: "/feature-flags",
       label: "featureFlags",
@@ -27,7 +26,6 @@ function navigationEntries(
     },
     { path: "/jobs", label: "jobs", icon: "Workflow", enabled: navigation.jobs },
     { path: "/billing", label: "billing", icon: "CreditCard", enabled: hasBilling },
-    { path: "/pdf", label: "pdf", icon: "FileText", enabled: hasPdf },
     { path: "/settings", label: "settings", icon: "Settings2", enabled: true },
     {
       path: router === "next" ? "/admin/users" : "/admin",

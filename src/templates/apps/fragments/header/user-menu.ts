@@ -6,7 +6,7 @@ export function headerUserMenuContent(
   hasBilling = true,
   hasAdminNavigation = true,
   hasMessaging = false,
-  hasPdf = false,
+  _hasPdf = false,
   navigation: HeaderNavigationCapabilities = {},
 ): string {
   const destination = (enabled: boolean | undefined, path: string, label: string): string =>
@@ -18,10 +18,8 @@ export function headerUserMenuContent(
   const extraDestinations = [
     destination(router === "next" && navigation.agent, "/agent", "agent"),
     destination(navigation.notifications, "/notifications", "notifications"),
-    destination(navigation.storage, "/storage", "storage"),
     destination(navigation.featureFlags, "/feature-flags", "featureFlags"),
     destination(navigation.jobs, "/jobs", "jobs"),
-    destination(hasPdf, "/pdf", "pdf"),
   ].join("");
   const adminNavigation = hasAdminNavigation
     ? `          {user?.role === "admin" ? <DropdownMenuItem onClick={() => onNavigate("/admin/users")}>{t("users")}</DropdownMenuItem> : null}`

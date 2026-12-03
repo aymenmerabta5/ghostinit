@@ -194,13 +194,14 @@ describe("V2 desired-state sync", () => {
       "packages/api/src/adapters/storage/postgres.ts",
       "packages/database/src/schema/storage.ts",
       "packages/storage/src/index.ts",
-      "apps/web/src/features/storage/mutations.ts",
-      "apps/web/src/app/storage/page.tsx",
     ];
     for (const path of storagePaths) {
       expect(existsSync(join(root, ...path.split("/"))), path).toBe(true);
       expect(state?.files[path]?.provenance.capability, path).toBe("storage");
     }
+    // The client adapter remains available, but no storage page is generated.
+    expect(existsSync(join(root, "apps/web/src/features/storage/mutations.ts"))).toBe(true);
+    expect(existsSync(join(root, "apps/web/src/app/storage/page.tsx"))).toBe(false);
   });
 
   test("direct V2 sync rejects messaging with explicitly disabled storage without leakage", async () => {

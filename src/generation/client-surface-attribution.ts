@@ -44,7 +44,6 @@ function webSurfacePaths(
   if (capability === "notifications") {
     return clientFeature("notifications", ["queries.ts", "mutations.ts"]);
   }
-  if (capability === "storage") return clientFeature("storage", ["mutations.ts"]);
   if (capability === "featureFlags") return clientFeature("feature-flags", ["queries.ts"]);
   if (capability === "jobs") return clientFeature("jobs", ["queries.ts", "mutations.ts"]);
   if (capability === "auth") {
@@ -88,13 +87,6 @@ function webSurfacePaths(
       adapter: [`${root}src/lib/translations.ts`],
     };
   }
-  if (capability === "pdf") {
-    const route = next ? `${root}src/app/pdf/page.tsx` : `${root}src/routes/pdf.tsx`;
-    return {
-      route: [route],
-      adapter: root ? [route] : [`${root}src/hooks/usePdf.ts`],
-    };
-  }
   if (capability === "agent") {
     const page = next ? `${root}src/app/agent/page.tsx` : `${root}src/routes/agent.tsx`;
     return { route: [page], adapter: [page] };
@@ -121,7 +113,6 @@ function nativeSurfacePaths(
   if (capability === "notifications") {
     return nativeFeature("notifications", ["queries.ts", "mutations.ts"]);
   }
-  if (capability === "storage") return nativeFeature("storage", ["mutations.ts"]);
   if (capability === "featureFlags") return nativeFeature("feature-flags", ["queries.ts"]);
   if (capability === "jobs") return nativeFeature("jobs", ["queries.ts", "mutations.ts"]);
   if (capability === "messaging" && database !== "none") {

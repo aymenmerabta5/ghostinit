@@ -202,10 +202,6 @@ describe("optional web surface localization", () => {
       expect(read(files, "apps/web/src/features/pdf/pdf-workspace.tsx")).toContain(
         "usePdfWorkspace()",
       );
-      expect(read(files, "apps/mobile/app/pdf.tsx")).toContain('from "@/features/pdf/page"');
-      expect(read(files, "apps/desktop/src/renderer/routes/pdf.tsx")).toContain(
-        'from "../features/pdf/page"',
-      );
       for (const sourceRoot of ["apps/mobile/src", "apps/desktop/src/renderer"]) {
         expect(read(files, `${sourceRoot}/features/pdf/page.tsx`)).toContain("usePdfWorkspace()");
       }
