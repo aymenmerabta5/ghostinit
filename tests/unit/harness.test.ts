@@ -140,6 +140,9 @@ describe("harness durable agent app template", () => {
     expect(agent).toContain("defineAgent");
     expect(agent).toContain("eve");
     expect(agent).toContain("anthropic/claude-sonnet-5");
+    // Compilation must not fetch the AI Gateway catalog just to learn the
+    // context window; dev/e2e startup works offline with the pinned value.
+    expect(agent).toContain("modelContextWindowTokens: 1_000_000");
   });
 
   it("generates agent/instructions.md with project name", () => {
