@@ -14,8 +14,8 @@ const SKELETON_MODULES: Readonly<Record<string, string>> = {
   TwoFactorRouteSkeleton: "route-skeletons",
   SettingsRouteSkeleton: "workspace-route-skeletons",
   BillingRouteSkeleton: "workspace-route-skeletons",
-  AdminRouteSkeleton: "workspace-route-skeletons",
-  AgentRouteSkeleton: "workspace-route-skeletons",
+  AdminRouteSkeleton: "admin-route-skeletons",
+  AgentRouteSkeleton: "admin-route-skeletons",
 };
 
 function loadingExport(name: string): string {

@@ -95,6 +95,14 @@ export function BillingRouteSkeleton(): React.JSX.Element {
   </RouteSkeletonFrame>;
 }
 
+`;
+}
+
+export function adminRouteSkeletonsContent(): string {
+  return `import type * as React from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { RouteSkeletonFrame } from "@/features/system/route-skeleton-frame";
+
 /** Admin tables and filters while their request reads settle. */
 export function AdminRouteSkeleton(): React.JSX.Element {
   return <RouteSkeletonFrame className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">

@@ -12,6 +12,7 @@ import {
   loadingViewContent,
 } from "./system/recovery-pages.js";
 import {
+  adminRouteSkeletonsContent,
   routeSkeletonFrameContent,
   routeSkeletonsContent,
   workspaceRouteSkeletonsContent,
@@ -106,6 +107,7 @@ export function useReportError(error: unknown): void {
                 file(`${root}/route-skeleton-frame.tsx`, routeSkeletonFrameContent()),
                 file(`${root}/route-skeletons.tsx`, routeSkeletonsContent()),
                 file(`${root}/workspace-route-skeletons.tsx`, workspaceRouteSkeletonsContent()),
+                file(`${root}/admin-route-skeletons.tsx`, adminRouteSkeletonsContent()),
               ]
             : []),
         ]
