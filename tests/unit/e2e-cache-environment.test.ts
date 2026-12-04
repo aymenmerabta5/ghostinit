@@ -24,7 +24,7 @@ function loadUpstashSchemas(hasCache: boolean): {
     hasEmail: false,
     hasCache,
     hasNotifications: false,
-    hasEve: false,
+    hasHarness: false,
   })
     .replace(/^import .*;\r?\n/gm, "")
     .replace(/^export /gm, "");
@@ -52,7 +52,7 @@ describe("cache-enabled production E2E configuration", () => {
         api: true,
         email: false,
         analytics: false,
-        eve: false,
+        agent: false,
         i18n: false,
         pdf: false,
         billing: [],
@@ -126,7 +126,7 @@ describe("cache-enabled production E2E configuration", () => {
           api: false,
           email: false,
           analytics: false,
-          eve: false,
+          agent: false,
           i18n: false,
           pdf: false,
           billing: [],
@@ -233,7 +233,7 @@ describe("cache-enabled production E2E configuration", () => {
     expect(harness.slice(providerLoop.body.start, providerLoop.body.end)).toContain(billing);
     expect(billing).toContain('"--billing"');
     expect(billing).toContain("`${provider},chargily,manual`");
-    expect(billing).toContain('"--with-eve"');
+    expect(billing).toContain('"--with-agent"');
     for (const name of ["smoke", "billing-${provider}", "multi-app"]) {
       const body = scenario(name);
       expect(body).toContain("stockNextLoopback: true");

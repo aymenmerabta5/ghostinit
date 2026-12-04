@@ -19,7 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 async function DashboardContent(): Promise<React.JSX.Element> {
   const user = await getRequestUser(${isConvex ? "" : "await headers()"});
-  if (!user) redirect("/sign-in");
+  if (!user) redirect("/auth/sign-in");
   return <DashboardOverview user={{ name: user.name, email: user.email, role: user.role }} />;
 }
 

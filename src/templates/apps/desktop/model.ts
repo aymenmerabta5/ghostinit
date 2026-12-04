@@ -10,7 +10,7 @@ export interface DesktopCapabilities {
   hasEmail: boolean;
   hasAdmin: boolean;
   hasAnalytics: boolean;
-  hasEve: boolean;
+  hasHarness: boolean;
   hasI18n: boolean;
   hasNotifications: boolean;
   hasMessaging: boolean;
@@ -28,7 +28,7 @@ export const fullDesktopCapabilities: DesktopCapabilities = {
   hasEmail: true,
   hasAdmin: true,
   hasAnalytics: false,
-  hasEve: false,
+  hasHarness: false,
   hasI18n: false,
   hasNotifications: false,
   hasMessaging: false,
@@ -58,17 +58,17 @@ export function resolveDesktopBillingProviders(
 export function resolveDesktopCapabilities(
   addons?: AddonInstallerMap,
   selectedBilling: readonly BillingProviderName[] = [],
-  allowTanstackEve = false,
+  allowTanstackHarness = false,
 ): DesktopCapabilities {
   const hasBilling = resolveDesktopBillingProviders(addons, selectedBilling).length > 0;
   const hasApi = hasDesktopFeature(addons, "api") || hasBilling;
   const hasAuth = hasDesktopFeature(addons, "auth") || hasBilling;
   const isConvex = hasDesktopFeature(addons, "convex");
-  const hasEve =
-    hasDesktopFeature(addons, "eve") &&
+  const hasHarness =
+    hasDesktopFeature(addons, "agent") &&
     hasApi &&
     hasAuth &&
-    (allowTanstackEve || !hasDesktopFeature(addons, "tanstack-start")) &&
+    (allowTanstackHarness || !hasDesktopFeature(addons, "tanstack-start")) &&
     !hasDesktopFeature(addons, "database:none");
 
   return {
@@ -80,7 +80,7 @@ export function resolveDesktopCapabilities(
     // Auth without transport must never expose a parallel Better Auth surface.
     hasAdmin: hasAuth && hasApi,
     hasAnalytics: hasDesktopFeature(addons, "analytics"),
-    hasEve,
+    hasHarness,
     hasI18n: hasDesktopFeature(addons, "i18n"),
     hasNotifications: hasDesktopFeature(addons, "notifications"),
     hasMessaging: hasDesktopFeature(addons, "messaging"),

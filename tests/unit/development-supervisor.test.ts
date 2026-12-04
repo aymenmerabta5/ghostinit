@@ -18,25 +18,25 @@ afterEach(async () => {
   }
 });
 
-test("development supervisor preserves app runtime, owns Node Eve, and stops both trees", async () => {
+test("development supervisor preserves app runtime, owns Node Agent, and stops both trees", async () => {
   const root = createTemporaryWorkspace("gi-development-supervisor-");
   roots.push(root);
   const webPort = await reservePort();
-  let evePort = await reservePort();
-  while (evePort === webPort) evePort = await reservePort();
+  let harnessPort = await reservePort();
+  while (harnessPort === webPort) harnessPort = await reservePort();
   const tx = new FsTransaction(root);
   await tx.write(
     "package.json",
     JSON.stringify({
       private: true,
       type: "module",
-      scripts: { "eve:dev": "node eve.mjs", "dev:web": "bun web.mjs" },
+      scripts: { "harness:dev": "node eve.mjs", "dev:web": "bun web.mjs" },
     }),
   );
   await tx.write(
     "supervisor.mjs",
-    developmentProcessSupervisorContent(["eve:dev", "dev:web"], {
-      hostedEve: { eveScript: "eve:dev", webScript: "dev:web" },
+    developmentProcessSupervisorContent(["harness:dev", "dev:web"], {
+      hostedHarness: { harnessScript: "harness:dev", webScript: "dev:web" },
     }),
   );
   await tx.write(
@@ -64,7 +64,7 @@ setTimeout(() => { server.stop(true); process.exit(7); }, 1500);
     env: {
       ...process.env,
       PORT: String(webPort),
-      EVE_NEXT_PRODUCTION_PORT: String(evePort),
+      EVE_NEXT_PRODUCTION_PORT: String(harnessPort),
       EVE_NEXT_PRODUCTION_ORIGIN: "",
       EVE_BASE_URL: "",
       NODE_ENV: "production",
@@ -77,13 +77,13 @@ setTimeout(() => { server.stop(true); process.exit(7); }, 1500);
   expect(run.error, run.stderr).toBeUndefined();
   expect(run.status, run.stderr).toBe(7);
   expect(run.stdout).toContain("development processes ready");
-  const origin = `http://127.0.0.1:${evePort}`;
+  const origin = `http://127.0.0.1:${harnessPort}`;
   expect(JSON.parse(await readFile(join(root, "eve.json"), "utf8"))).toEqual({
     node: true,
     environment: "development",
     origin,
     privateOrigin: origin,
-    port: String(evePort),
+    port: String(harnessPort),
   });
   expect(JSON.parse(await readFile(join(root, "web.json"), "utf8"))).toEqual({
     bun: true,

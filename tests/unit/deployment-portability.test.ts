@@ -147,7 +147,7 @@ describe("production deployment portability", () => {
       messaging: false,
       jobs: false,
       storage: false,
-      eve: false,
+      agent: false,
     };
 
     for (const target of ["docker", "fly", "vercel"] as const) {
@@ -241,7 +241,7 @@ describe("production deployment portability", () => {
           messaging: false,
           jobs: true,
           storage: false,
-          eve: false,
+          agent: false,
         },
         filters: ["--filter='@repo/jobs-runtime...'"],
       },
@@ -256,12 +256,12 @@ describe("production deployment portability", () => {
           messaging: false,
           jobs: false,
           storage: true,
-          eve: false,
+          agent: false,
         },
         filters: ["--filter='@repo/api...'"],
       },
       {
-        name: "eve-runtime",
+        name: "harness-runtime",
         profile: {
           mode: "monorepo" as const,
           database: "postgres" as const,
@@ -271,9 +271,9 @@ describe("production deployment portability", () => {
           messaging: false,
           jobs: false,
           storage: false,
-          eve: true,
+          agent: true,
         },
-        filters: ["--filter='eve-runtime-eve...'"],
+        filters: ["--filter='harness-runtime-harness...'"],
       },
     ];
 
@@ -380,8 +380,8 @@ describe("production deployment portability", () => {
     expect(content(files, "docs/DOCKER_DEPLOYMENT.md")).toContain("docker stop --time 30");
   });
 
-  test("uses a reusable named Eve volume instead of an anonymous image volume", () => {
-    const files = deployFiles("eve-app", "docker", "bun", {
+  test("uses a reusable named Harness volume instead of an anonymous image volume", () => {
+    const files = deployFiles("harness-app", "docker", "bun", {
       mode: "single",
       database: "postgres",
       framework: "nextjs",
@@ -390,21 +390,23 @@ describe("production deployment portability", () => {
       messaging: false,
       jobs: false,
       storage: false,
-      eve: true,
+      agent: true,
     });
     const compose = Bun.YAML.parse(content(files, "compose.production.yml")) as {
       services: { app: { volumes: string[] } };
-      volumes: { eve_workflow_data: { name: string } };
+      volumes: { harness_workflow_data: { name: string } };
     };
 
     expect(content(files, "Dockerfile")).not.toContain("VOLUME [");
-    expect(compose.services.app.volumes).toEqual(["eve_workflow_data:/app/.eve/.workflow-data"]);
-    expect(compose.volumes.eve_workflow_data.name).toBe(
-      "${COMPOSE_PROJECT_NAME:-eve-app}_eve_workflow_data",
+    expect(compose.services.app.volumes).toEqual([
+      "harness_workflow_data:/app/.eve/.workflow-data",
+    ]);
+    expect(compose.volumes.harness_workflow_data.name).toBe(
+      "${COMPOSE_PROJECT_NAME:-harness-app}_harness_workflow_data",
     );
     const guide = content(files, "docs/DOCKER_DEPLOYMENT.md");
     expect(guide).toContain(
-      "--mount type=volume,src=eve-app_eve_workflow_data,dst=/app/.eve/.workflow-data",
+      "--mount type=volume,src=harness-app_harness_workflow_data,dst=/app/.eve/.workflow-data",
     );
     expect(guide).toContain("never use `down -v`");
   });

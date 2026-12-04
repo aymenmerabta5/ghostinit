@@ -111,7 +111,7 @@ export async function prepareCodegenFixture(root: string): Promise<CodegenFixtur
       api: true,
       email: false,
       analytics: false,
-      eve: false,
+      agent: false,
       i18n: false,
       pdf: false,
       messaging: false,

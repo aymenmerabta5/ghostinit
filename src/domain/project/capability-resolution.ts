@@ -21,7 +21,7 @@ export interface MutableCapabilityState {
   analytics: boolean;
   i18n: boolean;
   pdf: boolean;
-  eve: boolean;
+  agent: boolean;
   notifications: boolean;
   featureFlags: boolean;
   jobs: boolean;
@@ -63,7 +63,7 @@ export function createCapabilityState(capabilities: DesiredCapabilities): {
       analytics: setBoolean("analytics", capabilities.analytics),
       i18n: setBoolean("i18n", capabilities.i18n),
       pdf: setBoolean("pdf", capabilities.pdf),
-      eve: setBoolean("eve", capabilities.eve),
+      agent: setBoolean("agent", capabilities.agent),
       notifications: setBoolean("notifications", capabilities.notifications),
       featureFlags: featureFlagsEnabled,
       jobs: jobsEnabled,
@@ -263,7 +263,7 @@ export function resolveCapabilities(
     analytics: state.analytics,
     i18n: state.i18n,
     pdf: state.pdf,
-    eve: state.eve,
+    agent: state.agent,
     notifications: state.notifications,
     featureFlags: {
       enabled: state.featureFlags,

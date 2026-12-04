@@ -103,7 +103,7 @@ describe("root template files", () => {
         messaging: false,
         jobs: false,
         storage: false,
-        eve: false,
+        agent: false,
       });
       const pkg = JSON.parse(files.find((file) => file.path === "package.json")?.content ?? "{}");
 
@@ -121,7 +121,7 @@ describe("root template files", () => {
       messaging: false,
       jobs: false,
       storage: false,
-      eve: false,
+      agent: false,
     });
     const pkg = JSON.parse(files.find((file) => file.path === "package.json")?.content ?? "{}");
 

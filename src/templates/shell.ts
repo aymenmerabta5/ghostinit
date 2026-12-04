@@ -76,6 +76,7 @@ export function DashboardSidebar(): React.JSX.Element {
               size="sm"
               className={cn("justify-start", active && "bg-accent font-medium")}
               render={<Link href={item.href}>{item.label}</Link>}
+              nativeButton={false}
             />
           );
         })}
@@ -113,7 +114,7 @@ export function DashboardNavbar(): React.JSX.Element {
             <Button size="sm" variant="ghost" onClick={() => void onSignOut()}>Sign out</Button>
           </>
         ) : (
-          <Button size="sm" render={<Link href="/sign-in">Sign in</Link>} />
+          <Button size="sm" render={<Link href="/auth/sign-in">Sign in</Link>} nativeButton={false} />
         )}
       </div>
     </header>

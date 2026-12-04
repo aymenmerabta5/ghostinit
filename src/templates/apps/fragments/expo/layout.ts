@@ -11,13 +11,11 @@ export interface ExpoRootLayoutOptions {
   hasBilling?: boolean;
   hasAnalytics?: boolean;
   hasEmail?: boolean;
-  hasEve?: boolean;
+  hasHarness?: boolean;
   hasFeatureFlags?: boolean;
   hasI18n?: boolean;
   hasJobs?: boolean;
   hasNotifications?: boolean;
-  hasPdf?: boolean;
-  hasStorage?: boolean;
   isConvex?: boolean;
 }
 
@@ -29,18 +27,16 @@ function expoProvidersContent(options: ExpoRootLayoutOptions = {}): string {
   const hasBilling = options.hasBilling ?? true;
   const hasAnalytics = options.hasAnalytics ?? false;
   const hasEmail = options.hasEmail ?? true;
-  const hasEve = options.hasEve ?? false;
+  const hasHarness = options.hasHarness ?? false;
   const hasFeatureFlags = options.hasFeatureFlags ?? false;
   const hasI18n = options.hasI18n ?? false;
   const hasJobs = options.hasJobs ?? false;
   const hasNotifications = options.hasNotifications ?? false;
-  const hasPdf = options.hasPdf ?? false;
-  const hasStorage = options.hasStorage ?? false;
   const isConvex = options.isConvex ?? false;
   const i18n = nativeI18nTemplate(hasI18n, "navigation");
   const authScreens = hasAuth
     ? `        <Stack.Protected guard={!isAuthenticated}>
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
         </Stack.Protected>\n`
     : "";
   const accountScreens = hasAuth
@@ -52,17 +48,11 @@ ${hasMessaging ? `        <Stack.Screen name="(app)/messages" options={{ title: 
   const billingScreen = hasBilling
     ? `        <Stack.Screen name="billing" options={{ title: ${i18n.value("billing", "Billing")} }} />\n`
     : "";
-  const eveScreen = hasEve
-    ? `        <Stack.Screen name="agent" options={{ title: ${i18n.value("agent", "Eve agent")} }} />\n`
-    : "";
-  const pdfScreen = hasPdf
-    ? `        <Stack.Screen name="pdf" options={{ title: ${i18n.value("pdf", "PDF")} }} />\n`
+  const harnessScreen = hasHarness
+    ? `        <Stack.Screen name="agent" options={{ title: ${i18n.value("agent", "Harness agent")} }} />\n`
     : "";
   const notificationScreen = hasNotifications
     ? `        <Stack.Screen name="notifications" options={{ title: ${i18n.value("notifications", "Notifications")} }} />\n`
-    : "";
-  const storageScreen = hasStorage
-    ? `        <Stack.Screen name="storage" options={{ title: ${i18n.value("storage", "Storage")} }} />\n`
     : "";
   const jobsScreen = hasJobs
     ? `        <Stack.Screen name="jobs" options={{ title: ${i18n.value("jobs", "Jobs")} }} />\n`
@@ -74,7 +64,7 @@ ${hasMessaging ? `        <Stack.Screen name="(app)/messages" options={{ title: 
     hasAuth && hasEmail
       ? `        <Stack.Screen name="2fa" options={{ title: ${i18n.value("twoFactor", "Two-factor authentication")} }} />\n`
       : "";
-  const authenticatedScreens = `${accountScreens}${billingScreen}${eveScreen}${pdfScreen}${notificationScreen}${storageScreen}${jobsScreen}`;
+  const authenticatedScreens = `${accountScreens}${billingScreen}${harnessScreen}${notificationScreen}${jobsScreen}`;
   const protectedScreens =
     hasAuth && authenticatedScreens
       ? `        <Stack.Protected guard={isAuthenticated}>\n${authenticatedScreens}        </Stack.Protected>\n`

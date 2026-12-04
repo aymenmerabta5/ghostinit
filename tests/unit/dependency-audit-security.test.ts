@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
-import { runtime, supplyChain } from "../../packages/versions/src/index.js";
+import { dependencyOverrides, runtime, supplyChain } from "../../packages/versions/src/index.js";
 import type { DependencySecurityRunOptions } from "../../src/lib/dependency-security/runtime-types.js";
 import {
   createReviewedImageSizeAuditFixture,
@@ -32,6 +32,7 @@ import { generateProjectFiles } from "../../src/templates/default.js";
 import {
   dependencyAuditScriptContent,
   integrateDependencyAuditManifest,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_GITATTRIBUTES,
   IMAGE_SIZE_PATCH_CONTENT,
   IMAGE_SIZE_PATCH_KEY,
@@ -42,16 +43,6 @@ import {
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
   BRACES_PATCH_SHA256,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_SHA256,
-  NODE_FORGE_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
-  NODE_FORGE_PATCH_SHA256,
 } from "../../src/templates/tooling/dependency-audit.js";
 import { generatedGitattributesContent } from "../../src/templates/gitignore.js";
 import {
@@ -69,8 +60,6 @@ const reviewedInstalledDigests = [
 ] as const;
 const reviewedAdvisories = [
   "GHSA-5p2g-fcmc-qvqq",
-  "GHSA-86w9-cpqp-85rv",
-  "GHSA-ch52-4w7c-c8xp",
   "GHSA-vfj7-8cjw-p6xm",
   "GHSA-w3rx-r6r6-pgpr",
 ] as const;
@@ -184,81 +173,40 @@ describe("reviewed image-size advisory containment", () => {
     }
   });
 
-  test("pins the reviewed braces and node-forge patch bytes and installed-file digests", () => {
+  test("pins the reviewed braces patch bytes and installed-file digests", () => {
     const auditFixtureRoot = resolve(root, "tests/fixtures/dependency-audit");
-    for (const [key, path, content, sha, files] of [
-      [
-        BRACES_PATCH_KEY,
-        BRACES_PATCH_PATH,
-        BRACES_PATCH_CONTENT,
-        BRACES_PATCH_SHA256,
-        [
-          ["lib/compile.js", "a71354e4a311c711e88b814ccf9f67055999a1740fe3280a16e3ae4e7944160d"],
-          ["lib/expand.js", "e7e8585cac782c5ec279597c590d104384822f6a7efe35c7099f533401095953"],
-          ["lib/stringify.js", "0092609fb84653bbbef555721b57b6c067db87393fa1b1721584252301506dbf"],
-        ],
-      ],
-      [
-        NODE_FORGE_PATCH_KEY,
-        NODE_FORGE_PATCH_PATH,
-        NODE_FORGE_PATCH_CONTENT,
-        NODE_FORGE_PATCH_SHA256,
-        [["lib/rsa.js", "8010ab4231d66004e1c190af1ddeb28d4185f6e45d08df4a45436c7676aa07da"]],
-      ],
-    ] as const) {
-      const fixturePatch = readFileSync(resolve(fixtureRoot, path), "utf8");
-      expect(createHash("sha256").update(content).digest("hex")).toBe(sha);
-      expect(fixturePatch).toBe(content);
-      expect(fixturePatch).not.toContain("\r");
-      const audit = dependencyAuditScriptContent(true, false, true);
-      for (const [, digest] of files) expect(audit).toContain(digest);
-      // Installed-file bytes are asserted from install-independent fixtures so
-      // this test passes before any fixture node_modules tree exists.
-      const packageName = key.slice(0, key.indexOf("@"));
-      const packageVersion = key.slice(key.indexOf("@") + 1);
-      const provenance = JSON.parse(
-        readFileSync(
-          resolve(auditFixtureRoot, `${packageName}-${packageVersion}`, "provenance.json"),
-          "utf8",
-        ),
-      ) as { files: Array<{ path: string; patchedSha256: string }> };
-      for (const [file, digest] of files) {
-        const fixtureName = `${file.slice(file.lastIndexOf("/") + 1)}.fixture`;
-        const bytes = readFileSync(
-          resolve(auditFixtureRoot, `${packageName}-${packageVersion}`, fixtureName),
-        );
-        expect(createHash("sha256").update(bytes).digest("hex")).toBe(digest);
-        expect(
-          provenance.files.find((entry) => entry.path === file)?.patchedSha256,
-          `${packageName}-${packageVersion}:${file}`,
-        ).toBe(digest);
-      }
+    const fixturePatch = readFileSync(resolve(fixtureRoot, BRACES_PATCH_PATH), "utf8");
+    expect(createHash("sha256").update(BRACES_PATCH_CONTENT).digest("hex")).toBe(
+      BRACES_PATCH_SHA256,
+    );
+    expect(fixturePatch).toBe(BRACES_PATCH_CONTENT);
+    expect(fixturePatch).not.toContain("\r");
+    const audit = dependencyAuditScriptContent(true, false, true);
+    const files = [
+      ["lib/compile.js", "a71354e4a311c711e88b814ccf9f67055999a1740fe3280a16e3ae4e7944160d"],
+      ["lib/expand.js", "e7e8585cac782c5ec279597c590d104384822f6a7efe35c7099f533401095953"],
+      ["lib/stringify.js", "0092609fb84653bbbef555721b57b6c067db87393fa1b1721584252301506dbf"],
+    ] as const;
+    for (const [, digest] of files) expect(audit).toContain(digest);
+    // Installed-file bytes are asserted from install-independent fixtures so
+    // this test passes before any fixture node_modules tree exists.
+    const provenance = JSON.parse(
+      readFileSync(resolve(auditFixtureRoot, "braces-3.0.3", "provenance.json"), "utf8"),
+    ) as { files: Array<{ path: string; patchedSha256: string }> };
+    for (const [file, digest] of files) {
+      const fixtureName = `${file.slice(file.lastIndexOf("/") + 1)}.fixture`;
+      const bytes = readFileSync(resolve(auditFixtureRoot, "braces-3.0.3", fixtureName));
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(digest);
+      expect(
+        provenance.files.find((entry) => entry.path === file)?.patchedSha256,
+        `braces-3.0.3:${file}`,
+      ).toBe(digest);
     }
     expect([...BRACES_PATCH_ADVISORIES]).toEqual(["GHSA-vfj7-8cjw-p6xm"]);
-    expect([...NODE_FORGE_PATCH_ADVISORIES]).toEqual(["GHSA-86w9-cpqp-85rv"]);
-  });
-
-  test("pins the reviewed http-cache-semantics patch bytes", () => {
-    expect(createHash("sha256").update(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).digest("hex")).toBe(
-      HTTP_CACHE_SEMANTICS_PATCH_SHA256,
-    );
-    expect(HTTP_CACHE_SEMANTICS_PATCH_SHA256).toBe(
-      "da0f0c3f67d4f57af1368ae196c2755a97daf6c743dd983b789d9e78844af24c",
-    );
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).not.toContain("\r");
-    // The backport carries upstream's Vary hardening and status propagation.
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).toContain("if (name === '*') {");
-    expect(HTTP_CACHE_SEMANTICS_PATCH_CONTENT).toContain("status: this._status,");
-    expect([...HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES]).toEqual(["GHSA-ch52-4w7c-c8xp"]);
-    const audit = dependencyAuditScriptContent(false, false, false, true);
-    expect(audit).toContain("ede1cc404a492fa348eb9d97a3007a0d72aa717bd22cd86a56bd0824c19729ca");
-    expect(audit).toContain(
-      "if (HAS_ELECTRON_TOOLCHAIN_PATCHES) verifyHttpCacheSemanticsPatchInstalled(root, manifest);",
-    );
   });
 
   for (const mode of ["monorepo", "single"] as const) {
-    test(`${mode} desktop emits the http-cache-semantics patch without mobile patches`, () => {
+    test(`${mode} desktop floors http-cache-semantics without mobile patches`, () => {
       const files = generateProjectFiles(
         projectConfigSchema.parse({
           name: `${mode}-desktop`,
@@ -278,23 +226,51 @@ describe("reviewed image-size advisory containment", () => {
         patchedDependencies?: Record<string, string>;
         overrides?: Record<string, string>;
       };
-      expect(manifest.patchedDependencies?.[HTTP_CACHE_SEMANTICS_PATCH_KEY]).toBe(
-        HTTP_CACHE_SEMANTICS_PATCH_PATH,
-      );
-      expect(byPath.get(HTTP_CACHE_SEMANTICS_PATCH_PATH)).toBe(HTTP_CACHE_SEMANTICS_PATCH_CONTENT);
-      expect(manifest.overrides?.["http-cache-semantics"]).toBe("4.2.0");
+      expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();
+      expect(byPath.has("patches/http-cache-semantics@4.3.0.patch")).toBe(false);
+      expect(manifest.overrides?.["http-cache-semantics"]).toBe("4.3.0");
       expect(manifest.overrides?.["undici"]).toBeUndefined();
       expect(manifest.patchedDependencies?.[IMAGE_SIZE_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(IMAGE_SIZE_PATCH_PATH)).toBe(false);
       expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(BRACES_PATCH_PATH)).toBe(false);
-      expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBeUndefined();
-      expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
       expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
-        dependencyAuditScriptContent(false, false, false, true),
+        dependencyAuditScriptContent(
+          false,
+          false,
+          false,
+          selectedReleaseAgeExceptions({ expo: false, electron: true }),
+        ),
       );
     });
   }
+
+  test("monorepo mobile floors decode-uri-component with the reviewed Expo patches", () => {
+    const files = generateProjectFiles(
+      projectConfigSchema.parse({
+        name: "mobile-decode-uri",
+        runtime: "bun",
+        version: "0.1.0",
+        mode: "monorepo",
+        billing: [],
+        features: [],
+        database: "convex",
+        framework: "nextjs",
+        apps: ["web", "mobile"],
+      }),
+      { dryRun: true },
+    );
+    const byPath = new Map(files.map((file) => [file.path, file.content]));
+    const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
+      overrides?: Record<string, string>;
+      patchedDependencies?: Record<string, string>;
+    };
+    expect(manifest.overrides?.["decode-uri-component"]).toBe(
+      dependencyOverrides["decode-uri-component"],
+    );
+    expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBe(BRACES_PATCH_PATH);
+    expect(byPath.has(BRACES_PATCH_PATH)).toBe(true);
+  });
 
   test("accepts both Bun 1.4 text-lock versions and rejects unreviewed versions", () => {
     const fixtureV1 = Bun.JSONC.parse(readFileSync(resolve(fixtureRoot, "bun.lock"), "utf8")) as {
@@ -332,7 +308,12 @@ describe("reviewed image-size advisory containment", () => {
           "bun scripts/security-dependencies.cjs install --bootstrap",
         );
         expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
-          dependencyAuditScriptContent(mobile, false, mobile),
+          dependencyAuditScriptContent(
+            mobile,
+            false,
+            mobile,
+            selectedReleaseAgeExceptions({ expo: mobile, electron: false }),
+          ),
         );
         expect(byPath.get("bunfig.toml")).toContain('registry = "https://registry.npmjs.org/"');
         const workflow = byPath.get(".github/workflows/ci.yml") ?? "";
@@ -347,20 +328,16 @@ describe("reviewed image-size advisory containment", () => {
           expect(byPath.get(IMAGE_SIZE_PATCH_PATH)).toBe(IMAGE_SIZE_PATCH_CONTENT);
           expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBe(BRACES_PATCH_PATH);
           expect(byPath.get(BRACES_PATCH_PATH)).toBe(BRACES_PATCH_CONTENT);
-          expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBe(NODE_FORGE_PATCH_PATH);
-          expect(byPath.get(NODE_FORGE_PATCH_PATH)).toBe(NODE_FORGE_PATCH_CONTENT);
           expect(byPath.get(".gitattributes")).toBe(IMAGE_SIZE_PATCH_GITATTRIBUTES);
         } else {
           expect(manifest.patchedDependencies?.[IMAGE_SIZE_PATCH_KEY]).toBeUndefined();
           expect(byPath.has(IMAGE_SIZE_PATCH_PATH)).toBe(false);
           expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBeUndefined();
           expect(byPath.has(BRACES_PATCH_PATH)).toBe(false);
-          expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBeUndefined();
-          expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
           expect(byPath.get(".gitattributes")).toBe(generatedGitattributesContent(false));
         }
-        expect(manifest.patchedDependencies?.[HTTP_CACHE_SEMANTICS_PATCH_KEY]).toBeUndefined();
-        expect(byPath.has(HTTP_CACHE_SEMANTICS_PATCH_PATH)).toBe(false);
+        expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();
+        expect(byPath.has("patches/http-cache-semantics@4.3.0.patch")).toBe(false);
       });
     }
   }
@@ -416,7 +393,7 @@ describe("reviewed image-size advisory containment", () => {
     const accepted = runFixtureAuditWithMockedBunAudit(mockedAdvisoryResult(reviewedReport));
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
     expect(`${accepted.stdout}\n${accepted.stderr}`).toContain(
-      "Dependency audit passed with 5 exactly patched advisories",
+      `Dependency audit passed with ${reviewedAdvisories.length} exactly patched advisories`,
     );
 
     const unreviewed = runFixtureAuditWithMockedBunAudit(
@@ -898,7 +875,16 @@ const fetch = async () => {
       normalizeCheckoutLineEndings(
         readFileSync(resolve(fixtureRoot, "scripts/audit-dependencies.ts"), "utf8"),
       ),
-    ).toBe(normalizeCheckoutLineEndings(dependencyAuditScriptContent(true, false, true)));
+    ).toBe(
+      normalizeCheckoutLineEndings(
+        dependencyAuditScriptContent(
+          true,
+          false,
+          true,
+          selectedReleaseAgeExceptions({ expo: true, electron: false }),
+        ),
+      ),
+    );
     const harness = readFileSync(resolve(fixtureRoot, "check-image-size-patch.mjs"), "utf8");
     for (const scenario of [
       "Missing patch",

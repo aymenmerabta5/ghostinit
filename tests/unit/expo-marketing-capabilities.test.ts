@@ -134,7 +134,7 @@ function verifyLanding(
   expect(content.includes(billingClaim)).toBe(capabilities.billing.enabled);
   expect(content.includes("from 'expo-router'")).toBe(capabilities.auth);
   const links = [...content.matchAll(/<Link href="([^"]+)"/g)].map((match) => match[1]!);
-  expect(links).toEqual(capabilities.auth ? ["/(auth)/sign-up", "/(auth)/sign-in"] : []);
+  expect(links).toEqual(capabilities.auth ? ["/auth/sign-up", "/auth/sign-in"] : []);
   for (const link of links) expect(files.has(`${root}${link}.tsx`)).toBe(true);
 }
 

@@ -6,7 +6,7 @@ export function desktopRouteTreeGenContent(
   const routes = [
     { name: "IndexRoute", path: "index", enabled: true },
     { name: "DashboardRoute", path: "dashboard", enabled: capabilities.hasAuth },
-    { name: "AgentRoute", path: "agent", enabled: capabilities.hasEve },
+    { name: "AgentRoute", path: "agent", enabled: capabilities.hasHarness },
     { name: "SettingsRoute", path: "settings", enabled: capabilities.hasAuth },
     {
       name: "WorkspaceRoute",
@@ -19,7 +19,6 @@ export function desktopRouteTreeGenContent(
       path: "notifications",
       enabled: capabilities.hasNotifications,
     },
-    { name: "StorageRoute", path: "storage", enabled: capabilities.hasStorage },
     {
       name: "FeatureFlagsRoute",
       path: "feature-flags",
@@ -27,7 +26,6 @@ export function desktopRouteTreeGenContent(
     },
     { name: "JobsRoute", path: "jobs", enabled: capabilities.hasJobs },
     { name: "BillingRoute", path: "billing", enabled: capabilities.hasBilling },
-    { name: "PdfRoute", path: "pdf", enabled: capabilities.hasPdf },
     { name: "AdminRoute", path: "admin", enabled: capabilities.hasAdmin },
     { name: "AdminUsersRoute", path: "admin.users", enabled: capabilities.hasAdmin },
     {
@@ -42,26 +40,26 @@ export function desktopRouteTreeGenContent(
     },
     {
       name: "ForgotPasswordRoute",
-      path: "forgot-password",
+      path: "auth/forgot-password",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "ResetPasswordRoute",
-      path: "reset-password",
+      path: "auth/reset-password",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "MagicLinkRoute",
-      path: "magic-link",
+      path: "auth/magic-link",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
     {
       name: "VerifyEmailRoute",
-      path: "verify-email",
+      path: "auth/verify-email",
       enabled: capabilities.hasAuth && capabilities.hasEmail,
     },
-    { name: "SignInRoute", path: "sign-in", enabled: capabilities.hasAuth },
-    { name: "SignUpRoute", path: "sign-up", enabled: capabilities.hasAuth },
+    { name: "SignInRoute", path: "auth/sign-in", enabled: capabilities.hasAuth },
+    { name: "SignUpRoute", path: "auth/sign-up", enabled: capabilities.hasAuth },
   ].filter(({ enabled }) => enabled);
   const imports = routes
     .map(({ name, path }) => `import { Route as ${name} } from "./routes/${path}";`)

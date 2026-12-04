@@ -275,7 +275,7 @@ export async function requireProtectedRoute(queryClient: QueryClient): Promise<{
 }> {
   const result = await resolveRouteAuth(queryClient);
   if (!result.protectedSession.user || result.protectedSession.user.banned || !result.queryScope) {
-    throw redirect({ to: "/sign-in" });
+    throw redirect({ to: "/auth/sign-in" });
   }
   return { protectedSession: result.protectedSession, queryScope: result.queryScope };
 }

@@ -51,7 +51,7 @@ export async function verifyNextDevelopmentConfig(
   if (!snapshot) return;
   const port = await reservePort();
   const origin = "http://127.0.0.1:" + port;
-  const evePort = generatedCustomServer ? await reservePort() : undefined;
+  const harnessPort = generatedCustomServer ? await reservePort() : undefined;
   const require = createRequire(join(snapshot.appRoot, "package.json"));
   const server = spawnTracked(
     generatedCustomServer ? process.execPath : "node",
@@ -75,9 +75,9 @@ export async function verifyNextDevelopmentConfig(
             HOSTNAME: "127.0.0.1",
             BETTER_AUTH_URL: origin,
             NEXT_PUBLIC_APP_URL: origin,
-            EVE_NEXT_PRODUCTION_PORT: String(evePort),
-            EVE_NEXT_PRODUCTION_ORIGIN: "http://127.0.0.1:" + evePort,
-            EVE_BASE_URL: "http://127.0.0.1:" + evePort,
+            EVE_NEXT_PRODUCTION_PORT: String(harnessPort),
+            EVE_NEXT_PRODUCTION_ORIGIN: "http://127.0.0.1:" + harnessPort,
+            EVE_BASE_URL: "http://127.0.0.1:" + harnessPort,
           }
         : {}),
     },
@@ -85,7 +85,7 @@ export async function verifyNextDevelopmentConfig(
   try {
     await waitForHealthyHttp(server, origin + "/api/health", 180_000);
     if (generatedCustomServer) {
-      for (const path of ["/", "/sign-in"]) {
+      for (const path of ["/", "/auth/sign-in"]) {
         const page = await fetch(origin + path, { signal: AbortSignal.timeout(90_000) });
         expect(page.status, "Generated dev command renders " + path).toBe(200);
         expect(page.headers.get("content-type")).toContain("text/html");
@@ -96,6 +96,6 @@ export async function verifyNextDevelopmentConfig(
     await terminateProcessTree(server.child);
   }
   await assertLoopbackPortUnowned(port);
-  if (evePort !== undefined) await assertLoopbackPortUnowned(evePort);
+  if (harnessPort !== undefined) await assertLoopbackPortUnowned(harnessPort);
   expectNextCompilerConfigUnchanged(snapshot, "Next development");
 }

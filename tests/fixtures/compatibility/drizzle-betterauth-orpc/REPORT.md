@@ -19,16 +19,16 @@ TypeScript checking, targeted Bun tests, and explicit runtime probes.
 | ---------------- | ------- |
 | Bun              | `runtime.bun` |
 | `bun-types`      | `runtime.bun` |
-| `drizzle-orm`    | 0.45.3  |
+| `drizzle-orm`    | 0.45.4  |
 | `drizzle-kit`    | 0.31.11 |
 | `pg`             | 8.23.1  |
-| `better-auth`    | 1.6.33  |
-| `@orpc/server`   | 1.15.4  |
-| `@orpc/contract` | 1.15.4  |
-| `@orpc/client`   | 1.15.4  |
-| `@orpc/openapi`  | 1.15.4  |
-| `@orpc/zod`      | 1.15.4  |
-| `zod`            | 4.6.5   |
+| `better-auth`    | 1.7.28  |
+| `@orpc/server`   | 1.16.5  |
+| `@orpc/contract` | 1.16.5  |
+| `@orpc/client`   | 1.16.5  |
+| `@orpc/openapi`  | 1.16.5  |
+| `@orpc/zod`      | 1.16.5  |
+| `zod`            | 4.6.7   |
 | `@types/pg`      | 8.23.1  |
 | TypeScript       | 7.0.2   |
 
@@ -102,8 +102,9 @@ runtime probes, so the old output does not verify the current tree.
 
 ## Dependency and Runtime Notes
 
-- Better Auth 1.6.33 exposes the built-in
-  `better-auth/adapters/drizzle` entry point used here.
+- Better Auth 1.7.28 exposes the built-in
+  `better-auth/adapters/drizzle` entry point used here, and prefixes magic-link
+  verification identifiers with `magic-link:`.
 - `@orpc/zod` is pinned explicitly for `ZodToJsonSchemaConverter`.
 - No peer-dependency override or legacy install mode is part of the fixture.
 - Tests construct a no-op PostgreSQL pool; they do not contact a real database.

@@ -16,7 +16,7 @@ export const CAPABILITY_IDS = [
   "analytics",
   "i18n",
   "pdf",
-  "eve",
+  "agent",
   "notifications",
   "featureFlags",
   "jobs",
@@ -112,7 +112,7 @@ export interface DesiredCapabilities {
   readonly analytics?: boolean;
   readonly i18n?: boolean;
   readonly pdf?: boolean;
-  readonly eve?: boolean;
+  readonly agent?: boolean;
   readonly notifications?: boolean;
   readonly featureFlags?: false | DesiredFeatureFlagsCapability;
   readonly jobs?: false | DesiredJobsCapability;
@@ -149,7 +149,7 @@ export interface ResolvedCapabilities {
   readonly analytics: boolean;
   readonly i18n: boolean;
   readonly pdf: boolean;
-  readonly eve: boolean;
+  readonly agent: boolean;
   readonly notifications: boolean;
   readonly featureFlags: ResolvedFeatureFlagsCapability;
   readonly jobs: ResolvedJobsCapability;

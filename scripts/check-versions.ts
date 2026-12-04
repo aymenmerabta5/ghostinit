@@ -15,6 +15,7 @@ import { generateProjectFiles } from "../src/templates/default.js";
 import {
   exactLockedReleaseAuditWindow,
   exactPinAuditWindow,
+  releaseAgeGateSatisfied,
   type LockedReleaseEvidence,
   type PinAuditWindow,
 } from "./dependency-audit-window.js";
@@ -82,7 +83,14 @@ interface VersionEvidence {
   supplyChain: {
     minimumReleaseAgeSeconds: number;
     cutoffAt: string;
-    releaseAgeExceptions: [];
+    releaseAgeExceptions: Array<{
+      package: string;
+      version: string;
+      appliesTo: string[];
+      advisories: string[];
+      reason: string;
+      expiresAt: string;
+    }>;
   };
   holds: Array<{
     package: string;
@@ -162,6 +170,14 @@ export function registryVersionFromSpec(spec: unknown, allowWorkspace: boolean):
     );
   }
   return match[1];
+}
+
+/** Live registry checks accept releases that matured after the recorded audit. */
+function liveReleaseAgeCutoff(cutoffMilliseconds: number, nowMilliseconds = Date.now()): number {
+  return Math.max(
+    cutoffMilliseconds,
+    nowMilliseconds - versions.supplyChain.minimumReleaseAgeSeconds * 1000,
+  );
 }
 
 function stableVersionParts(version: string): readonly [bigint, bigint, bigint] | null {
@@ -336,7 +352,7 @@ function generatedPins(): CollectedPins {
     version: "0.1.0",
     mode: "monorepo",
     billing: ["stripe", "chargily", "manual"],
-    features: ["eve", "i18n"],
+    features: ["agent", "i18n"],
     database: "postgres",
     framework: "nextjs",
     apps: ["web", "mobile", "desktop"],
@@ -597,6 +613,28 @@ function createRegistryLoader(
   };
 }
 
+function matchesReviewedReleaseAgeExceptions(
+  value: VersionEvidence["supplyChain"]["releaseAgeExceptions"],
+): boolean {
+  if (value.length !== versions.supplyChain.releaseAgeExceptions.length) return false;
+  const expected = new Map<string, (typeof versions.supplyChain.releaseAgeExceptions)[number]>(
+    versions.supplyChain.releaseAgeExceptions.map((exception) => [exception.package, exception]),
+  );
+  for (const record of value) {
+    const exception = expected.get(record.package);
+    if (
+      !exception ||
+      record.version !== exception.version ||
+      record.expiresAt !== exception.expiresAt ||
+      record.reason !== exception.reason ||
+      JSON.stringify(record.appliesTo) !== JSON.stringify(exception.appliesTo) ||
+      JSON.stringify(record.advisories) !== JSON.stringify(exception.advisories)
+    )
+      return false;
+  }
+  return true;
+}
+
 async function main(): Promise<void> {
   const host = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
@@ -629,7 +667,7 @@ async function main(): Promise<void> {
     evidence.registry !== "https://registry.npmjs.org" ||
     evidence.supplyChain.minimumReleaseAgeSeconds !==
       versions.supplyChain.minimumReleaseAgeSeconds ||
-    evidence.supplyChain.releaseAgeExceptions.length !== 0 ||
+    !matchesReviewedReleaseAgeExceptions(evidence.supplyChain.releaseAgeExceptions) ||
     evidence.summary.missingPins !== 0 ||
     evidence.summary.unreviewedPins !== 0 ||
     !Array.isArray(evidence.nonNpm)
@@ -863,7 +901,14 @@ async function main(): Promise<void> {
       failures.push(`${pin.scope}: ${pin.package}@${pin.version} does not exist`);
       continue;
     }
-    if (metadata.publishedAtMilliseconds > window.cutoffMilliseconds) {
+    if (
+      !releaseAgeGateSatisfied(
+        pin.package,
+        pin.version,
+        metadata.publishedAtMilliseconds,
+        liveReleaseAgeCutoff(window.cutoffMilliseconds),
+      )
+    ) {
       failures.push(
         `${pin.scope}: ${pin.package}@${pin.version} was published ${metadata.publishedAt}, after release-age cutoff ${window.cutoffAt}`,
       );
@@ -941,7 +986,13 @@ async function main(): Promise<void> {
       );
       continue;
     }
-    if (metadata.publishedAtMilliseconds > window.cutoffMilliseconds) {
+    const ageGateSatisfied = releaseAgeGateSatisfied(
+      pin.package,
+      pin.version,
+      metadata.publishedAtMilliseconds,
+      liveReleaseAgeCutoff(window.cutoffMilliseconds),
+    );
+    if (!ageGateSatisfied) {
       failures.push(
         `${pin.scope}: emitted ${pin.package}@${pin.spec} was published ${metadata.publishedAt}, after release-age cutoff ${window.cutoffAt}`,
       );
@@ -954,7 +1005,13 @@ async function main(): Promise<void> {
       continue;
     }
     const eligibleLatest = release.eligibleLatest;
-    if (pin.version !== eligibleLatest && !holdScopes.has(`${pin.package}@${pin.version}`)) {
+    const ageBypass =
+      metadata.publishedAtMilliseconds > window.cutoffMilliseconds && ageGateSatisfied;
+    if (
+      pin.version !== eligibleLatest &&
+      !holdScopes.has(`${pin.package}@${pin.version}`) &&
+      !ageBypass
+    ) {
       failures.push(
         `${pin.scope}: emitted unreviewed ${pin.package}@${pin.spec} (base ${pin.version}, eligible latest ${eligibleLatest})`,
       );

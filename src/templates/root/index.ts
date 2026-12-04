@@ -21,6 +21,7 @@ import {
   dependencyAuditFiles,
   integrateDependencyAuditManifest,
 } from "../tooling/dependency-audit.js";
+import { selectedReleaseAgeExceptions } from "../tooling/dependency-audit-policy.js";
 import type { AddonInstallerMap } from "../../lib/addons.js";
 import type { DeployTarget } from "../../lib/addons.js";
 export type { RootSecrets } from "./secrets.js";
@@ -41,25 +42,31 @@ export function rootFiles(
         hasWeb: profile.apps?.includes("web") ?? true,
         hasMobile: profile.apps?.includes("mobile") ?? false,
         hasDesktop: profile.apps?.includes("desktop") ?? false,
-        hasEve: profile.eve === true,
+        hasHarness: profile.agent === true,
       }
     : undefined;
   const hasImageSizePatch = profile?.apps?.includes("mobile") ?? false;
   const hasOpenNextPatch = deploy === "cloudflare" && profile?.framework === "nextjs";
   const hasExpoToolchainPatches = profile?.apps?.includes("mobile") ?? false;
-  const hasEveUndiciOverride = profile?.eve === true;
+  const hasHarnessUndiciOverride = profile?.agent === true;
   const hasElectronToolchainPatches = profile?.apps?.includes("desktop") ?? false;
+  const hasConvexDatabase = profile?.database === "convex";
+  const releaseAgeExceptions = selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  });
   const packageFile = integrateDependencyAuditManifest(
     rootPackageJson(projectName, runtime, addonMap, profile),
     hasImageSizePatch,
     hasOpenNextPatch,
     hasExpoToolchainPatches,
-    hasEveUndiciOverride,
+    hasHarnessUndiciOverride,
     hasElectronToolchainPatches,
+    hasConvexDatabase,
   );
   return [
     packageFile,
-    bunfig(),
+    bunfig(releaseAgeExceptions),
     turbo(runtime, envAudience),
     rootTsConfig(),
     oxlintConfig(),

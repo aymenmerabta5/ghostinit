@@ -45,7 +45,7 @@ function desktopAppShellContent(
   ].join("");
   const authenticatedNavigation = [
     capabilities.hasAuth ? routeLink("/dashboard", translated("dashboard", "Dashboard")) : "",
-    capabilities.hasEve ? routeLink("/agent", translated("agent", "Agent")) : "",
+    capabilities.hasHarness ? routeLink("/agent", translated("agent", "Agent")) : "",
     capabilities.hasAuth ? routeLink("/settings", translated("settings", "Settings")) : "",
     capabilities.hasAuth && capabilities.hasApi
       ? routeLink("/workspace", translated("workspace", "Workspace"))
@@ -54,14 +54,12 @@ function desktopAppShellContent(
     capabilities.hasNotifications
       ? routeLink("/notifications", translated("notifications", "Notifications"))
       : "",
-    capabilities.hasStorage ? routeLink("/storage", translated("storage", "Storage")) : "",
     capabilities.hasJobs ? routeLink("/jobs", translated("jobs", "Jobs")) : "",
     capabilities.hasBilling ? routeLink("/billing", translated("billing", "Billing")) : "",
-    capabilities.hasPdf ? routeLink("/pdf", translated("pdf", "PDF")) : "",
     capabilities.hasAdmin ? routeLink("/admin", translated("admin", "Admin")) : "",
   ].join("");
   const anonymousNavigation = capabilities.hasAuth
-    ? `${routeLink("/sign-in", translated("signIn", "Sign in"))}${routeLink("/sign-up", translated("signUp", "Sign up"))}`
+    ? `${routeLink("/auth/sign-in", translated("signIn", "Sign in"))}${routeLink("/auth/sign-up", translated("signUp", "Sign up"))}`
     : "";
   const navigation = capabilities.hasAuth
     ? `${publicNavigation}{isAuthenticated ? <>${authenticatedNavigation}</> : <>${anonymousNavigation}</>}`
@@ -70,7 +68,7 @@ function desktopAppShellContent(
     capabilities.hasApi ? "oRPC + TanStack Query" : translated("localRenderer", "Local renderer"),
     capabilities.hasAuth ? "Better Auth" : translated("noIdentityRuntime", "No identity runtime"),
     ...(capabilities.hasAuth ? ["safeStorage"] : []),
-    ...(capabilities.hasEve ? [translated("eveApi", "Eve via /api/agent")] : []),
+    ...(capabilities.hasHarness ? [translated("harnessApi", "Harness via /api/agent")] : []),
     "electron-updater",
   ].join(" • ");
   const apiLocation = capabilities.hasApi
@@ -153,11 +151,9 @@ function protectedPaths(capabilities: DesktopCapabilities): string[] {
       [
         [capabilities.hasMessaging, "/messages"],
         [capabilities.hasNotifications, "/notifications"],
-        [capabilities.hasStorage, "/storage"],
         [capabilities.hasJobs, "/jobs"],
         [capabilities.hasBilling, "/billing"],
-        [capabilities.hasPdf, "/pdf"],
-        [capabilities.hasEve, "/agent"],
+        [capabilities.hasHarness, "/agent"],
       ] as const
     )
       .filter(([enabled]) => enabled)
@@ -179,7 +175,7 @@ const authenticatedDesktopRoutes = new Set(${JSON.stringify(protectedPaths(capab
 async function requireAuthenticatedDesktopRoute(pathname: string): Promise<void> {
   if (!authenticatedDesktopRoutes.has(pathname)) return;
   const result = await readDesktopSession();
-  if (!result.data?.user) throw redirect({ to: "/sign-in" });
+  if (!result.data?.user) throw redirect({ to: "/auth/sign-in" });
 }`
     : ""
 }

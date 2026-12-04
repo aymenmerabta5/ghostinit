@@ -11,7 +11,7 @@ ${
     ? `export function signInWithEmail(input: { email: string; password: string }) { return identityClient.signInWithEmail({ ...input, callbackURL: "/dashboard" }); }
 export function signUpWithEmail(input: { name: string; email: string; password: string }) { return identityClient.signUpWithEmail({ ...input, callbackURL: "/dashboard" }); }
 export function verifyAuthChallenge(method: "authenticator" | "backup", input: { code: string; trustDevice: boolean }) { return method === "backup" ? identityClient.verifyBackupCode(input) : identityClient.verifyTwoFactor(input); }
-export function requestPasswordReset(email: string) { return identityClient.requestPasswordReset({ email, redirectTo: "/reset-password" }); }
+export function requestPasswordReset(email: string) { return identityClient.requestPasswordReset({ email, redirectTo: "/auth/reset-password" }); }
 export function resetPassword(input: { newPassword: string; token: string }) { return identityClient.resetPassword(input); }
 export function requestMagicLink(email: string) { return identityClient.requestMagicLink({ email, callbackURL: "/dashboard" }); }
 export function requestEmailVerification(email: string) { return identityClient.requestEmailVerification({ email, callbackURL: "/dashboard" }); }`
@@ -32,8 +32,8 @@ export function useAuthNavigation() {
 ${
   hasEmail
     ? `    afterSignIn: (twoFactor: boolean) => ${next ? 'router.push(twoFactor ? "/2fa" : "/dashboard")' : 'navigate({ to: twoFactor ? "/2fa" : "/dashboard" })'},
-    afterSignUp: (hasSession: boolean) => ${next ? 'router.push(hasSession ? "/dashboard" : "/verify-email")' : 'navigate({ to: hasSession ? "/dashboard" : "/verify-email" })'},
-    afterPasswordReset: () => ${next ? 'router.push("/sign-in?reset=success")' : 'navigate({ to: "/sign-in" })'},`
+    afterSignUp: (hasSession: boolean) => ${next ? 'router.push(hasSession ? "/dashboard" : "/auth/verify-email")' : 'navigate({ to: hasSession ? "/dashboard" : "/auth/verify-email" })'},
+    afterPasswordReset: () => ${next ? 'router.push("/auth/sign-in?reset=success")' : 'navigate({ to: "/auth/sign-in" })'},`
     : ""
 }
   };

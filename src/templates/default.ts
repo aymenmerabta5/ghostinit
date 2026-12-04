@@ -100,13 +100,13 @@ export function generateProjectFiles(
         authSecret: "REPLACE_WITH_A_STRONG_SECRET_AT_LEAST_32_CHARS",
         postgresPassword: "REPLACE_WITH_A_STRONG_POSTGRES_PASSWORD",
         notificationTokenEncryptionKey: "REPLACE_WITH_32_BYTE_BASE64URL_KEY",
-        eveInternalAuthSecret: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
+        harnessInternalAuthSecret: "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS",
       }
     : {
         authSecret: secret(),
         postgresPassword: secret(),
         notificationTokenEncryptionKey: secret(32),
-        eveInternalAuthSecret: secret(32),
+        harnessInternalAuthSecret: secret(32),
       };
   let files: TemplateFile[];
   if (mode === "monorepo") {
@@ -126,7 +126,7 @@ export function generateProjectFiles(
       api: config.api,
       email: config.email,
       analytics: config.analytics,
-      eve: config.eve,
+      agent: config.agent,
       i18n: config.i18n,
       pdf: config.pdf,
       messaging: config.messaging,

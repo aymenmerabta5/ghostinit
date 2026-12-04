@@ -3,8 +3,8 @@ import * as v from "../versions.js";
 import { posixProcessGroupHelpersContent } from "../shared/posix-process-groups.js";
 
 export interface ProcessSupervisorOptions {
-  readonly hostedEve?: {
-    readonly eveScript: string;
+  readonly hostedHarness?: {
+    readonly harnessScript: string;
     readonly webScript: string;
   };
 }
@@ -30,8 +30,8 @@ function processSupervisorContent(
   mode: "production" | "development",
 ): string {
   const processScripts = `[${scripts.map((script) => JSON.stringify(script)).join(", ")}]`;
-  const eveScript = options.hostedEve?.eveScript ?? null;
-  const webScript = options.hostedEve?.webScript ?? null;
+  const harnessScript = options.hostedHarness?.harnessScript ?? null;
+  const webScript = options.hostedHarness?.webScript ?? null;
   const label = mode === "development" ? "Development" : "Production";
   const originVariable = mode === "development" ? "EVE_BASE_URL" : "EVE_NEXT_PRODUCTION_ORIGIN";
   return `import { randomUUID } from "node:crypto";
@@ -42,10 +42,10 @@ import { fileURLToPath } from "node:url";
 
 const EXPECTED_BUN_VERSION = ${JSON.stringify(v.runtime.bun)};
 const CONFIGURED_PROCESS_SCRIPTS = ${processScripts};
-const EVE_PROCESS_SCRIPT = ${JSON.stringify(eveScript)};
+const HARNESS_PROCESS_SCRIPT = ${JSON.stringify(harnessScript)};
 const WEB_PROCESS_SCRIPT = ${JSON.stringify(webScript)};
-const EVE_PORT_ENV = "EVE_NEXT_PRODUCTION_PORT";
-const DEFAULT_EVE_PORT = 4274;
+const HARNESS_PORT_ENV = "EVE_NEXT_PRODUCTION_PORT";
+const DEFAULT_HARNESS_PORT = 4274;
 const DEFAULT_WEB_PORT = 3000;
 const LOOPBACK_HOST = "127.0.0.1";
 // Nested jobs supervision owns a 10s graceful + 5s forced shutdown budget.
@@ -84,14 +84,14 @@ function configuredPort(name, fallback) {
   return port;
 }
 
-function configuredEveTopology() {
-  if (EVE_PROCESS_SCRIPT === null) {
+function configuredHarnessTopology() {
+  if (HARNESS_PROCESS_SCRIPT === null) {
     return { local: false, origin: null, port: null };
   }
   // Vercel's withEve build-output service owns the runtime. A package start
   // command must never create a second local process there.
   ${mode === "production" ? "if (process.env.VERCEL) return { local: false, origin: null, port: null };" : ""}
-  const port = configuredPort(EVE_PORT_ENV, DEFAULT_EVE_PORT);
+  const port = configuredPort(HARNESS_PORT_ENV, DEFAULT_HARNESS_PORT);
   const configured = process.env.${originVariable}?.trim();
   if (!configured) {
     return { local: true, origin: "http://" + LOOPBACK_HOST + ":" + String(port), port };
@@ -117,34 +117,34 @@ function configuredEveTopology() {
   if (!loopback) return { local: false, origin: url.origin, port: null };
   const originPort = url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
   if (originPort !== port) {
-    throw new Error("${originVariable} port must match " + EVE_PORT_ENV);
+    throw new Error("${originVariable} port must match " + HARNESS_PORT_ENV);
   }
   return { local: true, origin: url.origin, port };
 }
 
-const EVE_TOPOLOGY = configuredEveTopology();
-if (EVE_TOPOLOGY.origin !== null) {
-  process.env.EVE_NEXT_PRODUCTION_ORIGIN = EVE_TOPOLOGY.origin;
-  ${mode === "development" ? "process.env.EVE_BASE_URL = EVE_TOPOLOGY.origin;" : ""}
+const HARNESS_TOPOLOGY = configuredHarnessTopology();
+if (HARNESS_TOPOLOGY.origin !== null) {
+  process.env.EVE_NEXT_PRODUCTION_ORIGIN = HARNESS_TOPOLOGY.origin;
+  ${mode === "development" ? "process.env.EVE_BASE_URL = HARNESS_TOPOLOGY.origin;" : ""}
 }
 const WEB_PORT = configuredPort("PORT", DEFAULT_WEB_PORT);
-if (EVE_TOPOLOGY.local && EVE_TOPOLOGY.port === WEB_PORT) {
-  throw new Error("PORT and " + EVE_PORT_ENV + " must use different ports");
+if (HARNESS_TOPOLOGY.local && HARNESS_TOPOLOGY.port === WEB_PORT) {
+  throw new Error("PORT and " + HARNESS_PORT_ENV + " must use different ports");
 }
 const PROCESS_SCRIPTS = CONFIGURED_PROCESS_SCRIPTS.filter(
-  (script) => script !== EVE_PROCESS_SCRIPT || EVE_TOPOLOGY.local,
+  (script) => script !== HARNESS_PROCESS_SCRIPT || HARNESS_TOPOLOGY.local,
 );
 
 function environmentForScript(script, additions = {}) {
   return {
     ...process.env,
     ...additions,
-    ...(script === EVE_PROCESS_SCRIPT && EVE_TOPOLOGY.port !== null
+    ...(script === HARNESS_PROCESS_SCRIPT && HARNESS_TOPOLOGY.port !== null
       ? {
           HOST: LOOPBACK_HOST,
           NITRO_HOST: LOOPBACK_HOST,
-          NITRO_PORT: String(EVE_TOPOLOGY.port),
-          PORT: String(EVE_TOPOLOGY.port),
+          NITRO_PORT: String(HARNESS_TOPOLOGY.port),
+          PORT: String(HARNESS_TOPOLOGY.port),
         }
       : {}),
   };
@@ -636,8 +636,8 @@ if (WEB_PROCESS_SCRIPT !== null${mode === "production" ? " && !process.env.VERCE
     ...(PROCESS_SCRIPTS.includes(WEB_PROCESS_SCRIPT)
       ? [waitForTcpPort(WEB_PORT, "Web process")]
       : []),
-    ...(EVE_TOPOLOGY.local && EVE_TOPOLOGY.port !== null
-      ? [waitForTcpPort(EVE_TOPOLOGY.port, "Eve process")]
+    ...(HARNESS_TOPOLOGY.local && HARNESS_TOPOLOGY.port !== null
+      ? [waitForTcpPort(HARNESS_TOPOLOGY.port, "Agent process")]
       : []),
   ]).then(
     () => ({ kind: "ready" }),

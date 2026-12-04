@@ -92,9 +92,10 @@ describe("generated TanStack billing loader admission", () => {
             readFailure = new Error("Owned protected read cancelled");
           const result = h.route.loader({ context: h.context });
           expect(result).toBe(h.session.promise);
-          const rejected = expect(result).rejects.toBe(readFailure);
+          // Bun 1.4.5's rejects matcher drains microtasks eagerly, so settle the
+          // deferred first and only then attach the assertion.
           h.session.reject(readFailure);
-          await rejected;
+          await expect(result).rejects.toBe(readFailure);
           expect(h.calls).toEqual([{ kind: "session", input: h.context }]);
           const sync = billingRouteHarness(source);
           sync.failReadSynchronously(readFailure);
@@ -119,9 +120,8 @@ describe("generated TanStack billing loader admission", () => {
               { kind: "session", input: h.context },
               { kind: "snapshot", input: h.context },
             ]);
-            const rejected = expect(result).rejects.toBe(failure);
             h[failing].reject(failure);
-            await rejected;
+            await expect(result).rejects.toBe(failure);
             h[failing === "session" ? "snapshot" : "session"].resolve({ retained: true });
             await flush();
             expect(h.calls).toHaveLength(2);

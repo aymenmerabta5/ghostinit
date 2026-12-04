@@ -35,8 +35,8 @@ function resolveHasFeature(input: FeatureInput = false, feature: string): boolea
   return Boolean(record[feature]?.inUse);
 }
 
-function resolveHasEve(input: FeatureInput = false): boolean {
-  return resolveHasFeature(input, "eve");
+function resolveHasHarness(input: FeatureInput = false): boolean {
+  return resolveHasFeature(input, "agent");
 }
 
 function resolveHasI18n(input: FeatureInput = false): boolean {
@@ -48,32 +48,33 @@ function nextCustomServerDevCommand(runtime: "node" | "bun"): string {
 }
 
 function resolveAddonMap(
-  hasEveInput: FeatureInput = false,
+  hasHarnessInput: FeatureInput = false,
   explicit?: AddonInstallerMap | Record<string, { inUse?: boolean }>,
 ): AddonInstallerMap | undefined {
   if (isAddonInstallerMap(explicit)) return explicit;
-  if (isAddonInstallerMap(hasEveInput)) return hasEveInput;
+  if (isAddonInstallerMap(hasHarnessInput)) return hasHarnessInput;
   return undefined;
 }
 
 export function coreFiles(
   runtime: "node" | "bun" = "bun",
-  hasEveInput: FeatureInput = false,
+  hasHarnessInput: FeatureInput = false,
   hasI18nInput: FeatureInput = false,
   addonMapExplicit?: AddonInstallerMap | Record<string, { inUse?: boolean }>,
 ): TemplateFile[] {
-  const hasEve = resolveHasEve(hasEveInput);
-  const hasI18n = resolveHasI18n(hasI18nInput ?? hasEveInput);
-  const effectiveHasI18n = typeof hasEveInput !== "boolean" ? resolveHasI18n(hasEveInput) : hasI18n;
-  const addonMap = resolveAddonMap(hasEveInput, addonMapExplicit);
+  const hasHarness = resolveHasHarness(hasHarnessInput);
+  const hasI18n = resolveHasI18n(hasI18nInput ?? hasHarnessInput);
+  const effectiveHasI18n =
+    typeof hasHarnessInput !== "boolean" ? resolveHasI18n(hasHarnessInput) : hasI18n;
+  const addonMap = resolveAddonMap(hasHarnessInput, addonMapExplicit);
   const hasEmail = addonMap ? hasAddon(addonMap, "email") : true;
   const hasPdf = addonMap ? hasAddon(addonMap, "pdf") : false;
   const hasCloudflare = addonMap ? hasAddon(addonMap, "cloudflare") : false;
   const hasConvex = addonMap ? hasAddon(addonMap, "convex") : false;
   return [
-    webPackage(runtime, hasEve, effectiveHasI18n, addonMap, hasEmail),
+    webPackage(runtime, hasHarness, effectiveHasI18n, addonMap, hasEmail),
     nextConfig({
-      hasEve,
+      hasHarness,
       hasI18n: effectiveHasI18n,
       hasPdf,
       hasCloudflare,
@@ -83,7 +84,7 @@ export function coreFiles(
         : [],
     }),
     postcssConfig(),
-    globalCss(runtime),
+    globalCss(runtime, hasHarness),
     ...webUiFiles(),
     ...webLibFiles("apps/web/src", "nextjs"),
   ];
@@ -91,7 +92,7 @@ export function coreFiles(
 
 function webPackage(
   runtime: "node" | "bun",
-  hasEve = false,
+  hasHarness = false,
   hasI18n = false,
   addonMap?: AddonInstallerMap,
   hasEmail = true,
@@ -110,20 +111,20 @@ function webPackage(
     packageJson({
       name: "web",
       packageManager: `bun@${v.runtime.bun}`,
-      ...(hasEve ? { engines: { node: v.runtime.node } } : {}),
+      ...(hasHarness ? { engines: { node: v.runtime.node } } : {}),
       scripts: {
         // The stock Next dev server cannot accept the generated oRPC websocket
         // upgrade. Keep the ordinary `bun run dev` path on the same custom
         // server used in production whenever Postgres messaging is selected.
         dev: hasCloudflare
           ? "bun --env-file=.dev.vars scripts/cloudflare.mjs dev"
-          : hasEve
+          : hasHarness
             ? "bun scripts/start-development.mjs"
             : directDevelopmentCommand,
-        ...(hasEve
+        ...(hasHarness
           ? {
               "dev:web": directDevelopmentCommand,
-              "eve:dev": "node ../../scripts/eve-dev.mjs",
+              "harness:dev": "node ../../scripts/harness-dev.mjs",
             }
           : {}),
         // A Worker build must always pass through the generated environment
@@ -200,7 +201,13 @@ function webPackage(
               pdfkit: `^${v.pdf.pdfkit}`,
             }
           : {}),
-        ...(hasEve ? { eve: `^${v.eve.eve}` } : {}),
+        ...(hasHarness
+          ? {
+              eve: `^${v.eve.eve}`,
+              streamdown: `^${v.eve.streamdown}`,
+              "@streamdown/code": `^${v.eve["@streamdown/code"]}`,
+            }
+          : {}),
         ...(hasI18n ? { "next-intl": `^${v.i18n["next-intl"]}` } : {}),
         ...(addonMap && hasAddon(addonMap, "convex")
           ? {
@@ -261,7 +268,7 @@ function webPackage(
 }
 
 function nextConfig({
-  hasEve = false,
+  hasHarness = false,
   hasI18n = false,
   hasPdf = false,
   hasCloudflare = false,
@@ -286,7 +293,7 @@ function nextConfig({
     ],
   },`
     : "";
-  if (hasEve && hasI18n) {
+  if (hasHarness && hasI18n) {
     return file(
       "apps/web/next.config.ts",
       `${hasCloudflare ? 'import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";\n' : ""}import type { NextConfig } from "next";
@@ -310,10 +317,10 @@ ${transpile}
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const withEveConfig = withEve(withNextIntl(config), {
-  eveRoot: "../eve",
+  eveRoot: "../harness",
 });
 
-// Eve returns a Next config function, so resolve it before normalizing fields.
+// Agent returns a Next config function, so resolve it before normalizing fields.
 const nextConfig: EveNextConfigFunction<NextConfig> = async (phase, context) => {
   const resolved = await withEveConfig(phase, context);
   const experimental = resolved.experimental;
@@ -327,7 +334,7 @@ export default nextConfig;
 `,
     );
   }
-  if (hasEve) {
+  if (hasHarness) {
     return file(
       "apps/web/next.config.ts",
       `${hasCloudflare ? 'import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";\n' : ""}import type { NextConfig } from "next";
@@ -348,10 +355,10 @@ ${transpile}
 };
 
 const withEveConfig = withEve(config, {
-  eveRoot: "../eve",
+  eveRoot: "../harness",
 });
 
-// Eve returns a Next config function, so resolve it before normalizing fields.
+// Agent returns a Next config function, so resolve it before normalizing fields.
 const nextConfig: EveNextConfigFunction<NextConfig> = async (phase, context) => {
   const resolved = await withEveConfig(phase, context);
   const experimental = resolved.experimental;
@@ -418,6 +425,9 @@ function postcssConfig(): TemplateFile {
   return file("apps/web/postcss.config.mjs", postcssConfigContent());
 }
 
-function globalCss(_runtime: "node" | "bun"): TemplateFile {
-  return file("apps/web/src/app/globals.css", globalCssContent());
+function globalCss(_runtime: "node" | "bun", hasHarness = false): TemplateFile {
+  return file(
+    "apps/web/src/app/globals.css",
+    globalCssContent(hasHarness ? "../../../../node_modules" : undefined),
+  );
 }

@@ -21,7 +21,7 @@ The resolver rejects:
 
 - PostgreSQL, until the generated database package has a request-scoped
   Hyperdrive adapter;
-- Eve, until a Workers-native agent runtime replaces its persistent Node.js
+- Agent (the eve runtime), until a Workers-native agent runtime replaces its persistent Node.js
   sidecar;
 - server-side PDF, until admission/concurrency control is shared rather than
   process-local.
@@ -41,7 +41,7 @@ ghostinit create my-frontend --preset frontend --framework tanstack-start \
   --database none --deploy cloudflare --yes --no-install
 
 cd my-worker
-bun run install:bootstrap # Bun 1.4.0; resolves, attests, then installs the fresh lock
+bun run install:bootstrap # Bun 1.4.5; resolves, attests, then installs the fresh lock
 ```
 
 Generated monorepos expose the commands at the root and delegate to `apps/web`.

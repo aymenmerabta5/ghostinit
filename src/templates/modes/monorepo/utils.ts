@@ -27,7 +27,7 @@ export function buildSecrets(): RootSecrets {
     authSecret: secret(),
     postgresPassword: secret(),
     notificationTokenEncryptionKey: secret(32),
-    eveInternalAuthSecret: secret(32),
+    harnessInternalAuthSecret: secret(32),
   };
 }
 

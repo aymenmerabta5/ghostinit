@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-10-10T17:18:57.937Z",
-  "lockSha256": "70445df9aa13ea01696f334f7a8425f663734e4efd5b0e184c8e4b547bd5eaf4",
+  "auditedAt": "2026-12-04T12:56:53.799Z",
+  "lockSha256": "bf71655c0d17f4a780c2a1d2783d77e9877ac77a917a751ee33048ebe779b518",
   "releases": [
     {
       "package": "@babel/code-frame",
@@ -469,9 +469,9 @@
     },
     {
       "package": "@expo/cli",
-      "version": "57.0.18",
-      "publishedAt": "2026-08-24T07:56:42.625Z",
-      "integrity": "sha512-ZLHe7/a76nno3ZvC8czmUhbv/tmdzKa27fqW2J/Ybhx78u71C7qpeRk8UgWGYWeIhonT8XILVMxECjlYsj6hfQ=="
+      "version": "57.0.35",
+      "publishedAt": "2026-11-23T13:10:54.970Z",
+      "integrity": "sha512-Vn2HjwHPMq0JSqaRm/67GbPpYzecfTZ/dz/O3ghpmPodpgqmCed7ubq8LWmtKEzVObKqeqOm5e+RbVpBste36w=="
     },
     {
       "package": "@expo/code-signing-certificates",
@@ -481,9 +481,21 @@
     },
     {
       "package": "@expo/config",
+      "version": "57.0.12",
+      "publishedAt": "2026-11-23T13:09:29.860Z",
+      "integrity": "sha512-sijQd/XbfVTAp4T0ZhmOtsbOlIx202vAJ7kbmLIE/LUOWodXVkBjcyzAM0hwbVB2cEEALLkWIjFjgNDmAYabXQ=="
+    },
+    {
+      "package": "@expo/config",
       "version": "57.0.9",
       "publishedAt": "2026-08-24T07:59:15.700Z",
       "integrity": "sha512-dmzlKraIFxa7wLwV6K7WzI8jp6QZpW6Mc5mGjLimJUFjzh4uQdYaT3m3plEutM5yxBoBEwqzks7l+I/ljCbxAQ=="
+    },
+    {
+      "package": "@expo/config-plugins",
+      "version": "57.0.13",
+      "publishedAt": "2026-11-12T13:23:49.660Z",
+      "integrity": "sha512-L/xRrE9kr5bzHGiRmaYliRvfc5OjUt5AdCYmeyRISpn7OGdE6S3W9Dv4wmacR3jX93LaaL7Yg+5pvuDRxEIKVw=="
     },
     {
       "package": "@expo/config-plugins",
@@ -522,6 +534,12 @@
       "integrity": "sha512-28pqaEqwnmLduZ00Pq9HkSzE5wbj1MTwp5/n8nm8rD8MCjR9eUnVOwmNksPI3Be2ReAPO/DbPn1puy0mvoocsQ=="
     },
     {
+      "package": "@expo/env",
+      "version": "2.4.4",
+      "publishedAt": "2026-11-05T09:34:20.255Z",
+      "integrity": "sha512-4hUpMaBzPaCNgxCBl3QBRlftcW+CPJ335kY7pTaBC5t3NLifWt1+lqd9fudCw7rtaATZ6s5/+OKNYuIZLzzNpg=="
+    },
+    {
       "package": "@expo/expo-modules-macros-plugin",
       "version": "0.6.1",
       "publishedAt": "2026-06-25T07:33:53.451Z",
@@ -540,10 +558,16 @@
       "integrity": "sha512-KPQBTpmpAfy/Vu9y4wPW808/qtZxjYmyJg8cm2QCPAupp+qEWA3b5zmk0ulOwQ9OgeHxuCPgUqWgkwHFo7UsrQ=="
     },
     {
+      "package": "@expo/image-utils",
+      "version": "0.11.7",
+      "publishedAt": "2026-11-05T09:33:46.301Z",
+      "integrity": "sha512-3tkOvjo9N6XXcvpTmw7GnesLZrfnEuaVS4vMU+7AOf7vtxBwSiuknFvLyuyHIZ/Hzw0WojbMIMFc0qW3e11ciQ=="
+    },
+    {
       "package": "@expo/inline-modules",
-      "version": "0.1.6",
-      "publishedAt": "2026-08-17T10:48:42.184Z",
-      "integrity": "sha512-5f6EiOIKsFj9zlrCBet4ZIQRPEa9dBUdQgTzpjYwdZ8Z/M8W5lqMVL9dEs4HYKvEmDnqv0dQuDkFLyRSwu/DAQ=="
+      "version": "0.1.10",
+      "publishedAt": "2026-11-23T13:09:24.921Z",
+      "integrity": "sha512-+dPK+7urA9q+xQMmJ5jco5dXA8TT6v3ek0Suzj3YKLHBOuN2f8iNt09+yinfLvNW2Trm+3cFcPDJzqpc04Alaw=="
     },
     {
       "package": "@expo/json-file",
@@ -564,6 +588,12 @@
       "integrity": "sha512-qv/cMliNax6es07Un/4IGJIcs4PUuhTKKTrJZX/0X2YRcOT5cqm/QicibZwTIbiZWi1i8P4YBRQTfFT2B17giw=="
     },
     {
+      "package": "@expo/log-box",
+      "version": "57.0.5",
+      "publishedAt": "2026-11-05T09:33:18.302Z",
+      "integrity": "sha512-tXg/remL9gGMr7ZWVbvXBjNfif3rb2l2mNpU4j5XmDPKa9HRbontRGGOy32aErSKq2KLrDyKZkc2iKVVSWo0ow=="
+    },
+    {
       "package": "@expo/metro",
       "version": "56.0.2",
       "publishedAt": "2026-08-21T13:24:45.109Z",
@@ -576,10 +606,16 @@
       "integrity": "sha512-YHcocILXfcBrwPlX5CtMKy0MitssjyHQg7ndFq+P26GzMnk8uXMpw9PFo/aNaAwh7d27/cOhbZON/TJdoHfVdQ=="
     },
     {
+      "package": "@expo/metro-config",
+      "version": "57.0.14",
+      "publishedAt": "2026-11-05T09:33:12.950Z",
+      "integrity": "sha512-kKC1A1W0Xwmdp7VwWxTvKchyPQM5+IZoYjy9iFa0ftq920MYSsPnCONGolOlrIKImfgJH2UIMXvAFmC6HnT+aw=="
+    },
+    {
       "package": "@expo/metro-file-map",
-      "version": "57.0.2",
-      "publishedAt": "2026-08-24T07:54:33.008Z",
-      "integrity": "sha512-tb50nSIWwKpRufSkGuivOK0FbUxv1Uwqptb0SzFTk0bkmYmcy3gIwnCbOHTfmrQDVndRhPEiu2SYgh9Z0PCvGg=="
+      "version": "57.0.5",
+      "publishedAt": "2026-11-12T13:23:22.513Z",
+      "integrity": "sha512-sGsRG52M+B2e15piSth6YDmnJMnR6r9Z9CRFTCyuyRPFfY8InxD7ILWzi+r0erWDwzgqWj2lWnadfHENnGh25Q=="
     },
     {
       "package": "@expo/metro-runtime",
@@ -606,10 +642,16 @@
       "integrity": "sha512-3gTReGIUm0oRaMClsAJYxBnVPCl6fVpsl8HS+DTVxDhW4GyVyxg9E/Znm3BvcHtUJ51RJJI14pC1wvrNilCRHw=="
     },
     {
+      "package": "@expo/plist",
+      "version": "0.8.2",
+      "publishedAt": "2026-11-05T09:33:28.719Z",
+      "integrity": "sha512-KZtnreoUoSMm03FtRem9T0DHy9/a0jfTZIjuRTUu6nL19marlc/1yNXsl66F83vieXw+/9140EXJRZbRbM7I5g=="
+    },
+    {
       "package": "@expo/prebuild-config",
-      "version": "57.0.14",
-      "publishedAt": "2026-08-24T07:55:19.638Z",
-      "integrity": "sha512-Lopsj0O/gqjVf94ZL8OH8Q7OV7YsREzxC+ScUQjgmYP5DTLlB193C6WO4hq/Mtia52NBLVAjRVMbW6TUJQtiWA=="
+      "version": "57.0.21",
+      "publishedAt": "2026-11-12T13:24:55.429Z",
+      "integrity": "sha512-B4ACUoqx8TEduKXkANdS6ZdSVtHMItc2LQXGRXJHHKKYaY+2xF5sodbEwZvTJIps/e3tGT0bOA9H195YmTws5g=="
     },
     {
       "package": "@expo/require-utils",
@@ -618,16 +660,28 @@
       "integrity": "sha512-kTAXj9lDFEIPMsbAOGCGbjBbMF0oi7CqkYM79KOX0DDD9wSwXmlKL1z2h8OwsrBf7mbOo2DjlRvZu4BEjrIxGw=="
     },
     {
-      "package": "@expo/router-server",
+      "package": "@expo/require-utils",
       "version": "57.0.7",
-      "publishedAt": "2026-08-20T10:49:13.338Z",
-      "integrity": "sha512-QFHwt6V7UovmYA7+8BoMeKj3fh6WtkM9zksKjNAlZdcEI/hUhcW4uged6So5yc4tq+eA60kA7gIVZPKgBIZdrQ=="
+      "publishedAt": "2026-11-05T09:33:02.348Z",
+      "integrity": "sha512-mZGG9A81/i+vuJbinvVCOmEA4KI3yekUnsQvcSKx2hRPHqbCuNA/kp+y6j1tp1wlW1EBydft5/NqAUVMpO9J9A=="
+    },
+    {
+      "package": "@expo/router-server",
+      "version": "57.0.16",
+      "publishedAt": "2026-11-23T13:10:14.110Z",
+      "integrity": "sha512-+BRIkrtPouN8gkmxVHXJ3TES8nJ6vPCZNB2RNwdo0WXsIw3rAbTpBD1lKygyJrAcVICPZzJAePzRp8Yc8dVlpQ=="
     },
     {
       "package": "@expo/schema-utils",
       "version": "57.0.2",
       "publishedAt": "2026-07-15T09:59:14.866Z",
       "integrity": "sha512-fMu/jyN0l1Wzv7XkeWR4IYCx1M8ryui3FdBNGrWwbRgJ7EhxXxK8E2jxP2W3pbgUwUY0V3hG8+GyfCZwny+Lxw=="
+    },
+    {
+      "package": "@expo/schema-utils",
+      "version": "57.0.3",
+      "publishedAt": "2026-11-05T09:32:55.259Z",
+      "integrity": "sha512-HcxLkgZbutEjhMVqOPw+MsSjQSqLLG6KtdjbNltms5AN7LibbGe32ae8TRnjeRcelE0+dGOdjdby8seGAO01IQ=="
     },
     {
       "package": "@expo/sdk-runtime-versions",
@@ -664,6 +718,12 @@
       "version": "4.4.4",
       "publishedAt": "2026-05-06T22:08:54.192Z",
       "integrity": "sha512-4aQzz9vgxcNXFfo/iyNgDDYfsU5XGKKxWxZopw0cVotHiW+U8IJbIxMaxsINs6bHhtkG3StKNPcOrn3eBuxKPw=="
+    },
+    {
+      "package": "@isaacs/nonrecursive-glob-match",
+      "version": "1.1.0",
+      "publishedAt": "2026-11-05T21:38:25.286Z",
+      "integrity": "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="
     },
     {
       "package": "@isaacs/ttlcache",
@@ -913,33 +973,15 @@
     },
     {
       "package": "@react-native/debugger-frontend",
-      "version": "0.86.2",
-      "publishedAt": "2026-07-27T13:41:59.472Z",
-      "integrity": "sha512-KGS1aV5F6cIqpnoIUhLBXyVzy1oAj8jBFGau6vX4Vy0HXRJN7p+68RU7x6NuyraHvQcR14ccMGT5TkFuNjQ4gA=="
-    },
-    {
-      "package": "@react-native/debugger-frontend",
       "version": "0.86.3",
       "publishedAt": "2026-08-24T13:34:25.242Z",
       "integrity": "sha512-TQmeofQ0PcuylhhlleOeuzHYZfbrgm3gayXzowqUEzgRisTm1D40/J3ggqs7XkQi5HP5ZA3n8dHmKL9vIzPcsw=="
     },
     {
       "package": "@react-native/debugger-shell",
-      "version": "0.86.2",
-      "publishedAt": "2026-07-27T13:41:36.355Z",
-      "integrity": "sha512-/TaVJ2+gGajZPJGrFaObUQmHmlaxAlfmOPZicl6pNKDUjzSgFMpcLkdTOExvb+USYTVdGX1XwxXyvjQdUO2bvg=="
-    },
-    {
-      "package": "@react-native/debugger-shell",
       "version": "0.86.3",
       "publishedAt": "2026-08-24T13:31:03.385Z",
       "integrity": "sha512-O4ds+J7xZfxkbih9T+cAGegBdvKSPKYJm/lDgC9CpEjFMkmzWTpVLU3Qsv9sqZuo58z+sGhIcJfPsCFFWHpqbQ=="
-    },
-    {
-      "package": "@react-native/dev-middleware",
-      "version": "0.86.2",
-      "publishedAt": "2026-07-27T13:42:29.026Z",
-      "integrity": "sha512-B7L0vKvg+IcEElT7Vpqh1xj5yJAqWUegjbP+bQRaorJMAYnv11GkliTnZV2AdTDfZQJWgOEx8i8LGkHkUg7bnA=="
     },
     {
       "package": "@react-native/dev-middleware",
@@ -982,12 +1024,6 @@
       "version": "0.74.89",
       "publishedAt": "2025-01-27T11:09:09.859Z",
       "integrity": "sha512-qoMMXddVKVhZ8PA1AbUCk83trpd6N+1nF2A6k1i6LsQObyS92fELuk8kU/lQs6M7BsMHwqyLCpQJ1uFgNvIQXg=="
-    },
-    {
-      "package": "@react-native/normalize-colors",
-      "version": "0.86.2",
-      "publishedAt": "2026-07-27T13:41:49.163Z",
-      "integrity": "sha512-EzPFc9Y6lzYOWeso2almwXI7f8+qReHxWvT+algsOczb2UhWXIWXDoSvkdwoSfiwwmGt/ijJgKJoeHlzPkLwRg=="
     },
     {
       "package": "@react-native/normalize-colors",
@@ -1321,9 +1357,9 @@
     },
     {
       "package": "agent-cli-detector",
-      "version": "0.1.6",
-      "publishedAt": "2026-08-17T16:04:34.832Z",
-      "integrity": "sha512-vKrPeEVN3upDF3GjWxsWBbwQgMtNJ8VB1cduPvK3svmmz4ENpS7yaPxbogsbe3w+xp9xp2Cu+0Ar41rjAR4+lA=="
+      "version": "0.1.8",
+      "publishedAt": "2026-11-18T23:00:27.054Z",
+      "integrity": "sha512-o9iM2eTePg7zrZQNoC80Dgljvz53u6MT0EPeBshRKipEl2K3825mthxQCGsYkHob7pFZ/VCwKXMJJ5qa8Z44EA=="
     },
     {
       "package": "anser",
@@ -1705,9 +1741,9 @@
     },
     {
       "package": "cross-spawn",
-      "version": "7.0.6",
-      "publishedAt": "2024-11-18T13:59:52.129Z",
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+      "version": "7.1.2",
+      "publishedAt": "2026-11-29T03:57:00.653Z",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
     },
     {
       "package": "css-in-js-utils",
@@ -1747,9 +1783,9 @@
     },
     {
       "package": "decode-uri-component",
-      "version": "0.2.2",
-      "publishedAt": "2022-12-01T18:22:59.105Z",
-      "integrity": "sha512-FqUYQ+8o158GyGTrMFJms9qh3CqTKvAqgqsTnkLI8sKu0028orqBhxNMFkFen0zGyg6epACD32pjVk58ngIErQ=="
+      "version": "0.5.1",
+      "publishedAt": "2026-10-23T12:48:46.830Z",
+      "integrity": "sha512-vWHQkXgg2cE3BB4rR0c+PYw9BCQzLoNIRMI7AunIkZst74tw/vpPp7VLoYtsR/cy1f55g3XDWUslfeCZjiZJyA=="
     },
     {
       "package": "deepmerge",
@@ -1932,6 +1968,12 @@
       "integrity": "sha512-cvbEwYDKGhvMWoStZVceCdFRvrizm82uNMIDKIeo6NO4X/QC7PN4Eqm7Vn57DmgBdZNBJIk/647/NpNowPqAxQ=="
     },
     {
+      "package": "expo-modules-autolinking",
+      "version": "57.0.18",
+      "publishedAt": "2026-11-12T13:24:21.019Z",
+      "integrity": "sha512-relV8hky6gX6/7FoGYuAYmnTeq8OZlT1QjfgZzFVGoJ9KnGqOzMsojYaV39hTUAwWF6NCrEkISEZM0lNGdXgdw=="
+    },
+    {
       "package": "expo-modules-core",
       "version": "57.0.13",
       "publishedAt": "2026-08-24T07:56:05.559Z",
@@ -2098,6 +2140,12 @@
       "version": "13.0.6",
       "publishedAt": "2026-02-19T17:26:33.269Z",
       "integrity": "sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw=="
+    },
+    {
+      "package": "glob",
+      "version": "14.0.6",
+      "publishedAt": "2026-11-12T12:02:26.469Z",
+      "integrity": "sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw=="
     },
     {
       "package": "graceful-fs",
@@ -2802,6 +2850,12 @@
       "integrity": "sha512-MULkVLfKGYDFYejP07QOurDLLQpcjk7Fw+7jXS2R2czRQzR56yHRveU5NDJEOviH+hETZKSkIk5c+T23GjFUMg=="
     },
     {
+      "package": "minimatch",
+      "version": "11.0.9",
+      "publishedAt": "2026-11-16T21:52:08.927Z",
+      "integrity": "sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q=="
+    },
+    {
       "package": "minipass",
       "version": "7.1.3",
       "publishedAt": "2026-02-19T00:34:33.886Z",
@@ -2863,9 +2917,9 @@
     },
     {
       "package": "node-forge",
-      "version": "1.4.0",
-      "publishedAt": "2026-03-24T21:44:34.668Z",
-      "integrity": "sha512-LarFH0+6VfriEhqMMcLX2F7SwSXeWwnEAJEsYm5QKWchiVYVvJyV9v7UDvUv+w5HO23ZpQTXDv/GxdDdMyOuoQ=="
+      "version": "1.4.4",
+      "publishedAt": "2026-11-23T05:37:27.574Z",
+      "integrity": "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg=="
     },
     {
       "package": "node-int64",
@@ -2974,6 +3028,12 @@
       "version": "2.0.2",
       "publishedAt": "2026-02-19T17:20:00.211Z",
       "integrity": "sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg=="
+    },
+    {
+      "package": "path-scurry",
+      "version": "3.0.0",
+      "publishedAt": "2026-10-27T21:14:48.842Z",
+      "integrity": "sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg=="
     },
     {
       "package": "picocolors",
@@ -3163,9 +3223,9 @@
     },
     {
       "package": "react-native-web",
-      "version": "0.21.3",
-      "publishedAt": "2026-09-25T15:00:31.693Z",
-      "integrity": "sha512-ozvZM0z8UWfduoKnYx03KUccM2LdHNaW8nNJu4Md0glyqWL+Ysa6dRZzMOO6Yp/hhTYT9yluwjknpd9l04uvDw=="
+      "version": "0.21.4",
+      "publishedAt": "2026-10-08T13:34:10.933Z",
+      "integrity": "sha512-77B6KlalB4osNIck91TNFixPkYPsTbuNEvw8P7IV+4v4/5wZSBRKZnw0Zhx6YjuauDTz71gc8IW+fVhcBMjr5A=="
     },
     {
       "package": "react-native-worklets",
@@ -3535,9 +3595,9 @@
     },
     {
       "package": "tailwind-merge",
-      "version": "3.7.0",
-      "publishedAt": "2026-09-12T20:10:15.257Z",
-      "integrity": "sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA=="
+      "version": "3.7.1",
+      "publishedAt": "2026-11-19T23:08:45.734Z",
+      "integrity": "sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ=="
     },
     {
       "package": "tailwind-variants",
@@ -3550,6 +3610,12 @@
       "version": "4.3.3",
       "publishedAt": "2026-07-16T12:03:35.267Z",
       "integrity": "sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ=="
+    },
+    {
+      "package": "tailwindcss",
+      "version": "4.3.5",
+      "publishedAt": "2026-11-06T15:16:02.164Z",
+      "integrity": "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="
     },
     {
       "package": "tapable",
@@ -3679,9 +3745,9 @@
     },
     {
       "package": "uniwind",
-      "version": "1.12.1",
-      "publishedAt": "2026-10-01T12:12:35.017Z",
-      "integrity": "sha512-u0OVMVqefGchOpsPIwIYvcF2Jl9JtVVaXBb+wfqAYoyLrhN27Ll50aQ7aFT81k73JSq+He6dNlcbTl2Qb9cTMw=="
+      "version": "1.14.0",
+      "publishedAt": "2026-11-17T12:22:18.707Z",
+      "integrity": "sha512-/BPPRlsV3Nvs9rQs2WCdzU28xmL9fzjWN+M3zsYviLcNYAtB00GSx59sN2TlTonWSU8I+H3xf2txrIT4OaGxCA=="
     },
     {
       "package": "unpipe",
@@ -3805,21 +3871,27 @@
     },
     {
       "package": "ws",
-      "version": "7.5.13",
-      "publishedAt": "2026-07-17T16:45:58.051Z",
-      "integrity": "sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA=="
+      "version": "7.5.14",
+      "publishedAt": "2026-11-12T21:39:17.986Z",
+      "integrity": "sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug=="
     },
     {
       "package": "ws",
-      "version": "8.21.1",
-      "publishedAt": "2026-07-14T17:12:25.599Z",
-      "integrity": "sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw=="
+      "version": "8.23.0",
+      "publishedAt": "2026-11-12T21:39:13.861Z",
+      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="
     },
     {
       "package": "xcode",
       "version": "3.0.1",
       "publishedAt": "2020-05-19T00:16:47.473Z",
       "integrity": "sha512-kCz5k7J7XbJtjABOvkc5lJmkiDh8VhjVCGNiqdKCscmVpdVUpEAyXv1xmCLkQJ5dsHqx3IPO4XW+NTDhU/fatA=="
+    },
+    {
+      "package": "xcode",
+      "version": "4.0.0",
+      "publishedAt": "2026-10-20T09:34:44.560Z",
+      "integrity": "sha512-dDaoWzc9EP2fp9FS9PVZUkyvFxY4y1TOV9pcKaKLk++Ei/qb97XDFEVP7GnW7Osii/TzVABJ0jq2F+9/lq0TVA=="
     },
     {
       "package": "xml2js",
@@ -3868,12 +3940,6 @@
       "version": "21.1.1",
       "publishedAt": "2022-08-04T21:13:43.411Z",
       "integrity": "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="
-    },
-    {
-      "package": "zod",
-      "version": "3.25.76",
-      "publishedAt": "2025-07-08T09:10:18.684Z",
-      "integrity": "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ=="
     }
   ]
 }

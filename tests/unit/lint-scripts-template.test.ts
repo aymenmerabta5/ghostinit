@@ -770,7 +770,7 @@ describe("emitted lint scripts", () => {
     expect(navigation.exitCode).toBe(0);
   });
 
-  test("the exact no-billing Eve+i18n corner validates its reachable split header", () => {
+  test("the exact no-billing Agent+i18n corner validates its reachable split header", () => {
     const { directory } = fixture();
     const resolution = resolveCreateConfig({
       name: "features",
@@ -778,7 +778,7 @@ describe("emitted lint scripts", () => {
       mode: "monorepo",
       framework: "nextjs",
       billing: [],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
       database: "postgres",
       databaseWasExplicit: true,
       apps: ["web"],

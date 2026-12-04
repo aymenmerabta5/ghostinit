@@ -184,7 +184,7 @@ import { QueryAuthStatus } from "@/components/query-auth-boundary";
 async function AdminUsersData(): Promise<React.JSX.Element> {
   const application = await createRequestApplicationForRequest(new Headers(await headers()));
   const principal = application.principal;
-  if (!principal) redirect("/sign-in");
+  if (!principal) redirect("/auth/sign-in");
   const scope = { userId: principal.identityUserId, sessionId: principal.sessionId, tenantId: principal.activeOrganizationId, teamId: principal.activeTeamId };
   const data = await application.admin.listUsers(DEFAULT_ADMIN_USERS_FILTERS);
   const initialData = {

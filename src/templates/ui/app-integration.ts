@@ -64,11 +64,11 @@ function localCssContent(
   previous: string,
 ): string {
   const adapterImport = `@import "${adapterImportPath(mode, cssPath, app.target)}";`;
+  const sources = previous
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("@source "));
   if (app.target === "expo") {
-    const sources = previous
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith("@source "));
     if (sources.length === 0) {
       throw new Error(`Expo design-system integration requires @source directives in ${cssPath}`);
     }
@@ -78,9 +78,11 @@ function localCssContent(
     if (!/html\s*,\s*body\s*,\s*#root\s*\{[^}]*height:\s*100%/s.test(previous)) {
       throw new Error(`Electron design-system integration requires a 100% mount in ${cssPath}`);
     }
-    return `${adapterImport}\n\nhtml, body, #root {\n  height: 100%;\n}\n`;
+    const sourceBlock = sources.length > 0 ? `${sources.join("\n")}\n\n` : "\n";
+    return `${adapterImport}\n${sourceBlock}html, body, #root {\n  height: 100%;\n}\n`;
   }
-  return `${adapterImport}\n`;
+  const sourceBlock = sources.length > 0 ? `${sources.join("\n")}\n` : "";
+  return `${adapterImport}\n${sourceBlock}`;
 }
 
 function rootContent(

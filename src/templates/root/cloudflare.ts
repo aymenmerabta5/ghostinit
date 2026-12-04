@@ -572,7 +572,8 @@ async function runLongLived(args, cwd, env, stopOnStdinEnd, onCleanupVerified) {
     if (terminationError) {
       releaseEnvironmentLifecycleLock.retain();
       child.unref();
-      throw new Error("Cloudflare process-tree cleanup could not be verified; the environment lock and child identity were retained", { cause: new AggregateError([error, terminationError]) });
+      const detail = terminationError instanceof Error ? terminationError.message : String(terminationError);
+      throw new Error("Cloudflare process-tree cleanup could not be verified; the environment lock and child identity were retained: " + detail, { cause: new AggregateError([error, terminationError]) });
     }
     onCleanupVerified?.();
     throw error;
@@ -1751,7 +1752,7 @@ cannot attest remote Convex values without deployment access.
 
 ${profile.framework === "nextjs" ? "Next.js is packaged with the OpenNext Cloudflare adapter." : "TanStack Start uses the native Cloudflare Vite plugin."}
 
-${profile.framework === "nextjs" ? "This Cloudflare profile sets `cacheComponents: false`. Next.js 16.3.8 with OpenNext Cloudflare 1.20.8 (AWS packager 4.1.7) reproducibly hangs on request-bound Suspense under workerd; the same generated workload returns complete responses with Cache Components disabled. OpenNext generally supports SSR, PPR, and composable caching, but this pinned combination has a compatibility defect. Re-enable only after the generated Worker runtime gate proves the affected routes. See https://github.com/opennextjs/opennextjs-cloudflare/issues/1225#issuecomment-5327479166 and https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The application `--cache redis` capability and the declared OpenNext R2/Durable Object cache bindings remain available. Other deployment targets retain their Next configuration.\n" : ""}
+${profile.framework === "nextjs" ? "This Cloudflare profile sets `cacheComponents: false`. The pinned Next.js 16.4.6 / OpenNext Cloudflare 1.20.8 combination has not been re-validated with Cache Components enabled; the earlier Next.js 16.3.8 combination reproducibly hung on request-bound Suspense under workerd, while the same generated workload returned complete responses with Cache Components disabled. OpenNext generally supports SSR, PPR, and composable caching, but this pinned combination keeps the compatibility workaround. Re-enable only after the generated Worker runtime gate proves the affected routes. See https://github.com/opennextjs/opennextjs-cloudflare/issues/1225#issuecomment-5327479166 and https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The application `--cache redis` capability and the declared OpenNext R2/Durable Object cache bindings remain available. Other deployment targets retain their Next configuration.\n" : ""}
 
 \`\`\`bash
 ${rootCommand} cf-typegen
@@ -1805,7 +1806,7 @@ declared in \`wrangler.jsonc\`. Run \`wrangler types\` after any resource change
 ${profile.framework === "nextjs" ? "`NEXT_CACHE_DO_QUEUE` owns `DOQueueHandler` in immutable migration `v1`; `NEXT_TAG_CACHE_DO_SHARDED` owns `DOShardedTagCache` in additive migration `v2`.\n\n" : ""}
 
 Supported databases are Convex and database-free projects. PostgreSQL requires
-a request-scoped Hyperdrive adapter. Eve and server-side PDF are rejected until
+a request-scoped Hyperdrive adapter. Agent and server-side PDF are rejected until
 Workers-native adapters are available.
 `;
 }
@@ -1817,7 +1818,7 @@ export function cloudflareDeploymentFiles(
   if (
     !profile.apps.includes("web") ||
     profile.database === "postgres" ||
-    profile.eve === true ||
+    profile.agent === true ||
     profile.pdf === true
   ) {
     throw new Error(

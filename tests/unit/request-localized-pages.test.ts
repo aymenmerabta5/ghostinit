@@ -13,11 +13,11 @@ export function extra() { return helper; }
 export default function Page({ label }: PageOptions) { return <main>{label}</main>; }
 `;
     const files = composeRequestLocalizedPages(
-      [{ path: "src/app/sign-in/page.tsx", content }],
+      [{ path: "src/app/auth/sign-in/page.tsx", content }],
       "src",
     );
     expect(files.find(({ path }) => path.endsWith("page.client.tsx"))?.content).toBe(content);
-    const page = files.find(({ path }) => path === "src/app/sign-in/page.tsx")!.content;
+    const page = files.find(({ path }) => path === "src/app/auth/sign-in/page.tsx")!.content;
     expect(page).not.toContain('"use client"');
     expect(page).toContain("<RequestLocalizedMetadataBoundary />");
     expect(page).toContain("<GhostinitPageContent {...props} />");
@@ -281,12 +281,12 @@ export default function Home() { return (<main><Hero /></main>); }
           expect(screen.content).toContain('"use client"');
           expect(
             plan.files.some(
-              ({ physicalPath }) => physicalPath === `${root}/app/sign-in/page.client.tsx`,
+              ({ physicalPath }) => physicalPath === `${root}/app/auth/sign-in/page.client.tsx`,
             ),
           ).toBe(false);
           if (framework === "nextjs" && i18n) {
             const page = plan.files.find(
-              ({ physicalPath }) => physicalPath === `${root}/app/sign-in/page.tsx`,
+              ({ physicalPath }) => physicalPath === `${root}/app/auth/sign-in/page.tsx`,
             )!;
             expect(page.content).toContain("RequestLocalizedMetadataBoundary");
             expect(page.lifecycle).toBe("seed-once");

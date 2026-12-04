@@ -103,7 +103,7 @@ describe("generated TanStack settings route hierarchy", () => {
         expect(rendered).toContain("identity-workspace");
         expect(rendered).not.toContain("settings-controller");
         user = null;
-        await expect(parent.beforeLoad!()).rejects.toEqual({ to: "/sign-in" });
+        await expect(parent.beforeLoad!()).rejects.toEqual({ to: "/auth/sign-in" });
       });
     }
   }

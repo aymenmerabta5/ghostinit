@@ -14,7 +14,7 @@ export function packageFiles(
   audience?: EnvAudience,
   hasNotifications = false,
   hasCache = false,
-  hasEve = false,
+  hasHarness = false,
 ): TemplateFile[] {
   return [
     ...tsConfigFiles(),
@@ -25,7 +25,7 @@ export function packageFiles(
       audience,
       hasNotifications,
       hasCache,
-      hasEve,
+      hasHarness,
     ),
     ...corePackagesFiles(runtime),
   ];

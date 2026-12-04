@@ -62,7 +62,7 @@
         "src/templates/apps/tanstack-core.ts",
         "src/templates/apps/expo-core.ts",
         "src/templates/apps/desktop/package.ts",
-        "src/templates/eve/package.ts",
+        "src/templates/harness/package.ts",
         "src/templates/database/convex.ts",
         "src/templates/database/convex/config.ts",
         "tests/integration/convex-codegen-runtime.test.ts",
@@ -70,7 +70,7 @@
       ],
       "phase": "3",
       "disposition": "proof-required",
-      "replacement": "All generated apps and shared packages use the single TypeScript 7.0.2 catalog pin. Installed TanStack/Vite/Nitro, Expo, Electron and Eve gates remain required. test:convex-codegen verifies real root/component codegen with --typecheck=enable, strict generated contracts, rejected type errors, restoration and backend cleanup. Convex owns a separate strict tsconfig with Node ambient types. CI runs this gate on every supported OS with the catalog Node LTS. Source audits and manifest checks do not prove runtime compatibility."
+      "replacement": "All generated apps and shared packages use the single TypeScript 7.0.2 catalog pin. Installed TanStack/Vite/Nitro, Expo, Electron and Agent gates remain required. test:convex-codegen verifies real root/component codegen with --typecheck=enable, strict generated contracts, rejected type errors, restoration and backend cleanup. Convex owns a separate strict tsconfig with Node ambient types. CI runs this gate on every supported OS with the catalog Node LTS. Source audits and manifest checks do not prove runtime compatibility."
     },
     {
       "id": "doctor-typescript-version",

@@ -87,9 +87,19 @@ function validatePolicy(policy: DependencySecurityPolicy): void {
     !Number.isSafeInteger(policy.minimumReleaseAgeSeconds) ||
     policy.minimumReleaseAgeSeconds < supplyChain.minimumReleaseAgeSeconds ||
     typeof policy.auditScriptContent !== "string" ||
-    policy.auditScriptContent.length === 0
+    policy.auditScriptContent.length === 0 ||
+    !Array.isArray(policy.releaseAgeExceptions)
   )
     invalid("unsupported Bun version or dependency-security policy");
+  for (const exception of policy.releaseAgeExceptions) {
+    packageName(exception.package);
+    if (
+      typeof exception.version !== "string" ||
+      exception.version.length === 0 ||
+      !Number.isFinite(Date.parse(exception.expiresAt))
+    )
+      invalid("release-age exception policy is malformed");
+  }
   for (const patch of policy.patchedAdvisories) {
     packageName(patch.package);
     if (!ADVISORY_ID.test(patch.id)) invalid("patched advisory policy has an invalid ID");
@@ -169,6 +179,24 @@ async function auditReport(
 ): Promise<DependencySecurityAdvisory[]> {
   const command = await runner.run(cwd, ["audit", "--json"], "Dependency advisory audit", true);
   return parseAuditReport(command.stdout, command.exitCode);
+}
+
+/**
+ * Bun's audit fix rewrites manifest declarations even with `--lockfile-only`.
+ * The runner owns manifest edits transactionally, so restore the reviewed
+ * source bytes before validating and re-materializing the declared changes.
+ */
+async function restoreSecurityCandidateManifests(
+  candidate: string,
+  snapshot: SecurityWorkspaceSnapshot,
+): Promise<void> {
+  const tx = new FsTransaction(candidate);
+  for (const path of snapshot.manifests.keys()) {
+    const expected = snapshot.files.get(path);
+    if (typeof expected !== "string") invalid(`workspace manifest ${path} is missing`);
+    if ((await tx.readText(path)) !== expected) await tx.write(path, expected);
+  }
+  await tx.commit();
 }
 
 async function assertCandidateInputs(
@@ -346,6 +374,7 @@ async function execute(
       true,
     );
     report = parseAuditFixReport(command.stdout, false);
+    await restoreSecurityCandidateManifests(candidate, snapshot);
     await assertCandidateInputs(candidate, snapshot, true);
   }
   const edits = prepareSecurityManifestEdits(snapshot, report, before, originalEvidence);

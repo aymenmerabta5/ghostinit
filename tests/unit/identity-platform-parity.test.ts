@@ -20,7 +20,7 @@ function config(overrides: Partial<ProjectConfig>): ProjectConfig {
     api: true,
     email: true,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     billing: [],
@@ -166,6 +166,7 @@ describe("identity platform parity", () => {
       expect(adapter).toContain("authClient.deleteUser");
       expect(adapter).toContain("authClient.twoFactor.enable");
       expect(mutations).toContain("identityClient.enableTwoFactor");
+      expect(mutations).toContain('result.data.method !== "totp"');
       expect(mutations).toContain("totpUri: result.data.totpURI");
       expect(mutations).toContain("backupCodes: result.data.backupCodes");
       expect(workflow).toContain('prepare.run({ kind: "enable", password: value.password })');
@@ -184,14 +185,17 @@ describe("identity platform parity", () => {
     expect(
       source(generated, "apps/desktop/src/renderer/features/auth/use-two-factor-setup.ts"),
     ).toContain("await enableTwoFactor(password)");
+    expect(
+      source(generated, "apps/desktop/src/renderer/features/auth/use-two-factor-setup.ts"),
+    ).toContain('result.data.method !== "totp"');
   });
 
   test("native credential sign-in preserves the two-factor continuation", () => {
     const generated = files({});
     const mobileTwoFactor = source(generated, "apps/mobile/app/2fa.tsx");
     expectParses(generated, [
-      "apps/mobile/app/(auth)/sign-in.tsx",
-      "apps/desktop/src/renderer/routes/sign-in.tsx",
+      "apps/mobile/app/auth/sign-in.tsx",
+      "apps/desktop/src/renderer/routes/auth/sign-in.tsx",
     ]);
     for (const root of ["apps/mobile/src", "apps/desktop/src/renderer"]) {
       const paths = [
@@ -224,12 +228,12 @@ describe("identity platform parity", () => {
   test("magic-link and verification flows are capability-gated on every platform", () => {
     const enabled = files({});
     const paths = [
-      "apps/web/src/app/magic-link/page.tsx",
-      "apps/web/src/app/verify-email/page.tsx",
-      "apps/mobile/app/(auth)/magic-link.tsx",
-      "apps/mobile/app/(auth)/verify-email.tsx",
-      "apps/desktop/src/renderer/routes/magic-link.tsx",
-      "apps/desktop/src/renderer/routes/verify-email.tsx",
+      "apps/web/src/app/auth/magic-link/page.tsx",
+      "apps/web/src/app/auth/verify-email/page.tsx",
+      "apps/mobile/app/auth/magic-link.tsx",
+      "apps/mobile/app/auth/verify-email.tsx",
+      "apps/desktop/src/renderer/routes/auth/magic-link.tsx",
+      "apps/desktop/src/renderer/routes/auth/verify-email.tsx",
     ];
     expectParses(enabled, paths);
     for (const path of paths) {
@@ -276,8 +280,8 @@ describe("identity platform parity", () => {
       const generated = files({ mode, apps: ["web", "desktop"] });
       const prefix = mode === "monorepo" ? "apps/desktop/" : "";
       const paths = [
-        `${prefix}src/renderer/routes/sign-in.tsx`,
-        `${prefix}src/renderer/routes/sign-up.tsx`,
+        `${prefix}src/renderer/routes/auth/sign-in.tsx`,
+        `${prefix}src/renderer/routes/auth/sign-up.tsx`,
       ];
       expectParses(generated, paths);
       for (const path of paths) {
@@ -293,7 +297,7 @@ describe("identity platform parity", () => {
         'afterSignIn: (twoFactor: boolean) => navigate({ to: twoFactor ? "/2fa" : "/dashboard" })',
       );
       expect(navigation).toContain(
-        'afterSignUp: (hasSession: boolean) => navigate({ to: hasSession ? "/dashboard" : "/verify-email" })',
+        'afterSignUp: (hasSession: boolean) => navigate({ to: hasSession ? "/dashboard" : "/auth/verify-email" })',
       );
       expect(source(generated, `${featureRoot}/use-sign-in-form.ts`)).toContain(
         "await navigation.afterSignIn(twoFactor)",

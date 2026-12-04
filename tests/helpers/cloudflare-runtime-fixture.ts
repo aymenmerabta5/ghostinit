@@ -51,7 +51,7 @@ export function cloudflarePlan(options: CloudflarePlanOptions = {}): GenerationP
     withApi: options.auth ?? false,
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: true,
     withPdf: false,
     withMessaging: false,
@@ -325,14 +325,6 @@ export interface RuntimeFixture {
 export function withFailureDiagnostics(fixture: RuntimeFixture): RuntimeFixture {
   const entry = join(fixture.root, fixture.script);
   const source = readFileSync(entry, "utf8")
-    .replace(
-      'throw new Error("Could not verify the POSIX process table");',
-      'throw new Error("Could not verify the POSIX process table: " + JSON.stringify({ status: result.status, signal: result.signal, code: result.error?.code, stderr: result.stderr }));',
-    )
-    .replace(
-      'throw new Error("POSIX process table contained an invalid identity");',
-      'throw new Error("POSIX process table contained an invalid identity: " + JSON.stringify(line));',
-    )
     .replace(
       "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate",
       "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate,Name",

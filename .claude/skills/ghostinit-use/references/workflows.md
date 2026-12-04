@@ -6,7 +6,7 @@
 # Scaffold non-interactive
 ghostinit create my-app --dry-run --yes --no-install  # preview without writing
 ghostinit create my-app --dry-run --json --yes | jq .data.files
-ghostinit create my-app --yes --no-install --cwd /tmp --mode monorepo --framework nextjs --apps web --database postgres --billing stripe,chargily --features eve,i18n
+ghostinit create my-app --yes --no-install --cwd /tmp --mode monorepo --framework nextjs --apps web --database postgres --billing stripe,chargily --features agent,i18n
 cd /tmp/my-app
 
 # Install deps with the generated project's pinned Bun toolchain
@@ -64,7 +64,7 @@ with `wrangler secret put`; deploy preserves dashboard variables with
 `--keep-vars`. Production artifact actions require matching explicit non-loopback HTTPS
 site/app origins. Next/OpenNext also needs the generated R2 bucket provisioned once
 before the first deploy, while the first deploy applies the declared Durable
-Object queue migration. PostgreSQL, Eve, and server-side PDF are rejected; see
+Object queue migration. PostgreSQL, Agent, and server-side PDF are rejected; see
 `cloudflare.md` for the complete support and operations contract.
 
 ### Env var setup note for mobile (EXPO_PUBLIC_API_URL)
@@ -144,7 +144,7 @@ Single mobile flat structure:
 - `app/` — Expo Router frontend routes and local navigation.
 - `src/` — client components, optional analytics/i18n, and platform-local adapters; no `src/server/` backend is emitted.
 - `app.json`, `babel.config.js`, `metro.config.js`, `expo-env.d.ts`, `tsconfig.json`, `.env.example/.env.local`
-- Auth, API, billing, messaging, storage, PDF, Eve, notifications, remote flags, jobs, cache, database, and deploy selections are rejected. External backend-host selection is not implemented.
+- Auth, API, billing, messaging, storage, PDF, Agent, notifications, remote flags, jobs, cache, database, and deploy selections are rejected. External backend-host selection is not implemented.
 
 Note: single mode supports only one target. `single + apps both` invalid → use monorepo for dual. Error: `Single mode supports only one app target --apps web or --apps mobile, not both. Use monorepo for web+mobile`.
 
@@ -229,7 +229,7 @@ Test checkout:
 ## 5. CI / Non-Interactive Mode
 
 ```bash
-ghostinit create my-app --yes --cwd . --mode monorepo --framework nextjs --apps web,mobile --database postgres --billing stripe --features eve --runtime bun --no-install --json | tee create-output.json
+ghostinit create my-app --yes --cwd . --mode monorepo --framework nextjs --apps web,mobile --database postgres --billing stripe --features agent --runtime bun --no-install --json | tee create-output.json
 ghostinit sync --check --json
 ghostinit check --json | tee check.json
 ghostinit doctor --json | tee doctor.json

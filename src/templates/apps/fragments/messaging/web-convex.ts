@@ -99,7 +99,7 @@ async function MessagesData(): Promise<React.JSX.Element> {
   const application = await createRequestApplicationForRequest(new Headers(await headers()));
   const current = await application.me();
   const principal = application.principal;
-  if (!current.user || !principal) redirect("/sign-in");
+  if (!current.user || !principal) redirect("/auth/sign-in");
   const result = await application.messaging.listConversations();
   const scope = { userId: principal.identityUserId, sessionId: principal.sessionId, tenantId: principal.activeOrganizationId, teamId: principal.activeTeamId };
   return <RequestOwnedSnapshot scope={scope}><ConvexMessagesPage initialConversations={result.conversations.map((conversation) => ({ id: conversation.id }))} /></RequestOwnedSnapshot>;

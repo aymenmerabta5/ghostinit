@@ -73,6 +73,8 @@ export interface CreateFlagBag {
   "with-email"?: boolean;
   "with-analytics"?: boolean;
   "with-cache"?: boolean;
+  "with-agent"?: boolean;
+  /** @deprecated V1 alias for --with-agent. */
   "with-eve"?: boolean;
   "with-i18n"?: boolean;
   "with-pdf"?: boolean;
@@ -99,7 +101,7 @@ export interface ParsedCreateArgs {
   withEmail: boolean | undefined;
   withAnalytics: boolean | undefined;
   withCache: boolean | undefined;
-  withEve: boolean | undefined;
+  withAgent: boolean | undefined;
   withI18n: boolean | undefined;
   withPdf: boolean | undefined;
   withMessaging: boolean | undefined;
@@ -165,13 +167,13 @@ export function parseCreateArgs(
   const deploy = parseDeployInput(deployRaw);
   const featureFlags = parseFeatureFlagsInput(featureFlagsRaw);
 
-  // with-* booleans override cache + handle --features alias for eve/i18n (backward compat)
+  // with-* booleans override cache + handle --features alias for agent/i18n (backward compat)
   let withAuth = bag["with-auth"] as boolean | undefined;
   let withApi = bag["with-api"] as boolean | undefined;
   let withEmail = bag["with-email"] as boolean | undefined;
   let withAnalytics = bag["with-analytics"] as boolean | undefined;
   const withCacheFlag = bag["with-cache"] as boolean | undefined;
-  let withEve = bag["with-eve"] as boolean | undefined;
+  let withAgent = bag["with-agent"] === true || bag["with-eve"] === true ? true : bag["with-agent"];
   let withI18n = bag["with-i18n"] as boolean | undefined;
   const withPdf = bag["with-pdf"] as boolean | undefined;
   const withMessaging = bag["with-messaging"] as boolean | undefined;
@@ -179,8 +181,8 @@ export function parseCreateArgs(
   const withNotifications = bag["with-notifications"] as boolean | undefined;
   const withJobs = bag["with-jobs"] as boolean | undefined;
   if (withCacheFlag) cache = "redis";
-  // --features eve/i18n is alias for --with-eve/--with-i18n (unified addons)
-  if (features.includes("eve" as never) && withEve === undefined) withEve = true;
+  // --features agent/i18n is alias for --with-agent/--with-i18n (unified addons)
+  if (features.includes("agent" as never) && withAgent === undefined) withAgent = true;
   if (features.includes("i18n" as never) && withI18n === undefined) withI18n = true;
 
   // stack helper overrides framework+apps (for frontend shorthand)
@@ -212,7 +214,7 @@ export function parseCreateArgs(
     withEmail,
     withAnalytics,
     withCache: withCacheFlag,
-    withEve,
+    withAgent,
     withI18n,
     withPdf,
     withMessaging,

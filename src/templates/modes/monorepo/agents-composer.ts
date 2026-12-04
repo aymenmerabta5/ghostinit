@@ -32,7 +32,7 @@ export interface MonorepoAgentDocsOptions {
 
 function enabledCapabilities(
   selectedBilling: readonly BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail: boolean,
   options: MonorepoAgentDocsOptions,
@@ -44,7 +44,7 @@ function enabledCapabilities(
     hasEmail ? "email" : undefined,
     options.analytics === true ? "analytics" : undefined,
     hasI18n ? "i18n" : undefined,
-    hasEve ? "eve" : undefined,
+    hasHarness ? "agent" : undefined,
     options.messaging === true ? "messaging" : undefined,
     options.storage === true ? "storage" : undefined,
     options.notifications === true ? "notifications" : undefined,
@@ -64,7 +64,7 @@ function databaseDescription(database: DatabaseProvider): string {
 function buildAgentsMdContent(
   projectName: string,
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   framework: FrameworkName = "nextjs",
   hasEmail = true,
@@ -80,14 +80,20 @@ function buildAgentsMdContent(
   const hasAuth = options.auth ?? true;
   const hasApi = options.api ?? true;
   const hasAdmin = hasWeb && hasAuth && hasApi && database !== "none";
-  const capabilities = enabledCapabilities(selectedBilling, hasEve, hasI18n && hasWeb, hasEmail, {
-    ...options,
-    jobs: options.jobs === true && database !== "none",
-  });
+  const capabilities = enabledCapabilities(
+    selectedBilling,
+    hasHarness,
+    hasI18n && hasWeb,
+    hasEmail,
+    {
+      ...options,
+      jobs: options.jobs === true && database !== "none",
+    },
+  );
   const isTanstack = framework === "tanstack-start";
   const usesCustomNextServer =
     hasWeb && !isTanstack && database === "postgres" && options.messaging === true;
-  const nextDevCommand = hasEve
+  const nextDevCommand = hasHarness
     ? "bun scripts/start-development.mjs"
     : usesCustomNextServer
       ? customNextServerCommand(runtime, "dev", "../..")
@@ -122,7 +128,7 @@ function buildAgentsMdContent(
     "",
     "- Mode: monorepo with `apps/*`, `packages/*`, and `tooling/*` workspaces.",
     `- Package manager: Bun ${v.runtime.bun} (\`packageManager: bun@${v.runtime.bun}\`). Do not use npm, pnpm, or Yarn.`,
-    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no exclusions.`,
+    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no unreviewed exclusions.`,
     `- Backend execution target: ${runtime === "bun" ? `Bun ${v.runtime.bun}` : `Node ${v.runtime.node}`}. Installation and repository scripts still use Bun.`,
     `- Frontend apps: ${apps.join(", ")}.`,
     `- Web framework: ${hasWeb ? frameworkLabel : "not emitted because the web app is disabled"}.`,
@@ -158,7 +164,7 @@ function buildAgentsMdContent(
   }
   if (apps.includes("mobile")) lines.push("- `apps/mobile`: Expo mobile client.");
   if (apps.includes("desktop")) lines.push("- `apps/desktop`: desktop client.");
-  if (hasEve) lines.push("- `apps/eve`: generated Eve durable-agent application.");
+  if (hasHarness) lines.push("- `apps/harness`: generated Harness durable-agent application.");
   if (hasApi)
     lines.push("- `packages/api`: oRPC contracts, procedures, composition, and adapters.");
   if (hasAuth) lines.push("- `packages/auth`: Better Auth server and client boundary.");
@@ -256,17 +262,17 @@ function buildAgentsMdContent(
         : "- i18n uses the generated next-intl request/config/navigation boundary with non-prefixed application routes.",
     );
   }
-  if (hasEve) {
+  if (hasHarness) {
     lines.push(
       isTanstack || !hasWeb
-        ? "- Eve is emitted as `apps/eve`; do not assume a web-framework mounting adapter that was not generated."
-        : '- Eve is emitted as `apps/eve` and mounted by the web configuration with `eveRoot: "../eve"`.',
+        ? "- Harness is emitted as `apps/harness`; do not assume a web-framework mounting adapter that was not generated."
+        : '- Harness is emitted as `apps/harness` and mounted by the web configuration with `eveRoot: "../harness"`.',
     );
     if (!isTanstack && hasWeb) {
       lines.push(
-        "- Next/withEve owns integrated dev and start. Use `bun run eve:dev` or `bun run eve:start` only as standalone diagnostics, never beside the web lifecycle.",
-        "- Outside Vercel, `bun run build` finishes Eve before Next. On Vercel, withEve owns the generated Eve service build.",
-        "- Self-hosting must follow `docs/EVE_SELF_HOSTING.md`, including persistent Workflow state and both proxy route families for a separate Eve service.",
+        "- Next/withEve owns integrated dev and start. Use `bun run harness:dev` or `bun run harness:start` only as standalone diagnostics, never beside the web lifecycle.",
+        "- Outside Vercel, `bun run build` finishes Harness before Next. On Vercel, withEve owns the generated Harness service build.",
+        "- Self-hosting must follow `docs/HARNESS_SELF_HOSTING.md`, including persistent Workflow state and both proxy route families for a separate Harness service.",
       );
     }
   }
@@ -354,7 +360,7 @@ function buildAgentsMdContent(
 export function agentsComposerFiles(
   projectName: string,
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   framework: FrameworkName = "nextjs",
   hasEmail = true,
@@ -363,7 +369,7 @@ export function agentsComposerFiles(
   const content = buildAgentsMdContent(
     projectName,
     selectedBilling,
-    hasEve,
+    hasHarness,
     hasI18n,
     framework,
     hasEmail,

@@ -293,7 +293,7 @@ describe("generated settings and single-dashboard file budgets", () => {
       ({ path }) => path === "apps/web/src/app/dashboard/page.tsx",
     )!.content;
     expect(page).toContain('from "@/features/dashboard/dashboard-view"');
-    expect(page).toContain('redirect("/sign-in")');
+    expect(page).toContain('redirect("/auth/sign-in")');
   });
 
   test("TanStack settings keeps remote clients only in root data adapters", async () => {

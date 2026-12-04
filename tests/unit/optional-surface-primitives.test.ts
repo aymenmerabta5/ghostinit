@@ -77,7 +77,7 @@ describe("optional shadcn and Base UI surface composition", () => {
           read(files, "apps/desktop/src/renderer/features/storage/page.tsx"),
           read(files, "apps/desktop/src/renderer/features/feature-flags/page.tsx"),
           read(files, "apps/desktop/src/renderer/features/jobs/page.tsx"),
-          read(files, "apps/desktop/src/renderer/routes/pdf.tsx"),
+          read(files, "apps/desktop/src/renderer/features/pdf/page.tsx"),
           read(files, "apps/desktop/src/renderer/routes/messages.tsx"),
           ...files
             .filter(({ path }) =>

@@ -79,7 +79,6 @@ type JsonToken =
 const HAS_IMAGE_SIZE_PATCH = true;
 const HAS_OPENNEXT_PATCH = false;
 const HAS_EXPO_TOOLCHAIN_PATCHES = true;
-const HAS_ELECTRON_TOOLCHAIN_PATCHES = false;
 const PATCH_KEY = "image-size@1.2.1";
 const PATCH_PATH = "patches/image-size@1.2.1.patch";
 const PATCH_SHA256 = "7805ea36efb396516b71b6965774b03c7df465bdda1489b937dc19d3bde8a7d8";
@@ -100,20 +99,13 @@ const PATCHED_BRACES_FILES = new Map<string, string>([
   ["lib/expand.js", "e7e8585cac782c5ec279597c590d104384822f6a7efe35c7099f533401095953"],
   ["lib/stringify.js", "0092609fb84653bbbef555721b57b6c067db87393fa1b1721584252301506dbf"],
 ]);
-const NODE_FORGE_PATCH_KEY = "node-forge@1.4.0";
-const NODE_FORGE_PATCH_PATH = "patches/node-forge@1.4.0.patch";
-const NODE_FORGE_PATCH_SHA256 = "2cf4ae4201a9e12d8086535ca64419d7dd237d31d78badb2f081419a747500fa";
-const PATCHED_NODE_FORGE_FILES = new Map<string, string>([
-  ["lib/rsa.js", "8010ab4231d66004e1c190af1ddeb28d4185f6e45d08df4a45436c7676aa07da"],
-]);
-const HTTP_CACHE_SEMANTICS_PATCH_KEY = "http-cache-semantics@4.2.0";
-const HTTP_CACHE_SEMANTICS_PATCH_PATH = "patches/http-cache-semantics@4.2.0.patch";
-const HTTP_CACHE_SEMANTICS_PATCH_SHA256 = "da0f0c3f67d4f57af1368ae196c2755a97daf6c743dd983b789d9e78844af24c";
-const PATCHED_HTTP_CACHE_SEMANTICS_FILES = new Map<string, string>([
-  ["index.js", "ede1cc404a492fa348eb9d97a3007a0d72aa717bd22cd86a56bd0824c19729ca"],
-]);
-const EXPECTED_BUN_VERSION = "1.4.0";
+const EXPECTED_BUN_VERSION = "1.4.5";
 const MINIMUM_RELEASE_AGE_SECONDS = 604800;
+// Exact package@version exceptions. Bun's install exclusion is name-based, so
+// the lock verifier below rejects every resolution outside these exact pins.
+const RELEASE_AGE_EXCEPTIONS = new Map<string, { version: string; expiresAt: string }>([
+  ["cross-spawn", { version: "7.1.2", expiresAt: "2026-12-19T00:00:00.000Z" }],
+]);
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
 const LOCK_EVIDENCE_PATH = "dependency-lock-evidence.json";
 const REGISTRY_OVERRIDE_KEYS = new Set(["BUN_CONFIG_REGISTRY", "NPM_CONFIG_REGISTRY"]);
@@ -132,8 +124,6 @@ const REVIEWED_ADVISORIES = new Map<string, string>([
   ["GHSA-w3rx-r6r6-pgpr", "https://github.com/advisories/GHSA-w3rx-r6r6-pgpr"],
   ["GHSA-5p2g-fcmc-qvqq", "https://github.com/advisories/GHSA-5p2g-fcmc-qvqq"],
   ["GHSA-vfj7-8cjw-p6xm", "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm"],
-  ["GHSA-86w9-cpqp-85rv", "https://github.com/advisories/GHSA-86w9-cpqp-85rv"],
-  ["GHSA-ch52-4w7c-c8xp", "https://github.com/advisories/GHSA-ch52-4w7c-c8xp"],
 ]);
 // Tracks which reviewed patches resolve into the committed lock. Installed
 // verification skips only patches with no locked resolution; a locked but
@@ -146,7 +136,7 @@ const severityRank = new Map<string, number>([
   ["high", 3],
   ["critical", 4],
 ]);
-// Bun 1.4.0 reads existing v1 text locks and emits v2 for freshly resolved
+// Bun 1.4.5 reads existing v1 text locks and emits v2 for freshly resolved
 // workspace graphs. Both are structural JSONC variants of the same package map.
 const SUPPORTED_BUN_LOCKFILE_VERSIONS = new Set<number>([1, 2]);
 const punctuation = new Set(["{", "}", "[", "]", ":", ","]);
@@ -155,6 +145,37 @@ const bunRuntime = (globalThis as typeof globalThis & { readonly Bun?: BunRuntim
 function fail(message: string): never {
   console.error("Dependency audit failed: " + message);
   process.exit(1);
+}
+
+function reviewedReleaseAgeExcludes(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  if (
+    !value.every(
+      (name) => typeof name === "string" && RELEASE_AGE_EXCEPTIONS.has(name),
+    )
+  ) {
+    return false;
+  }
+  return new Set(value).size === value.length;
+}
+
+function releaseAgeGateSatisfied(
+  name: string,
+  version: string,
+  publishedMilliseconds: number,
+  cutoffMilliseconds: number,
+): boolean {
+  // The committed audit cutoff is historical. A release that has since
+  // matured no longer needs a live exception, which keeps older projects
+  // installable after the exception expires.
+  if (publishedMilliseconds <= cutoffMilliseconds) return true;
+  if (publishedMilliseconds <= Date.now() - MINIMUM_RELEASE_AGE_SECONDS * 1000) return true;
+  const exception = RELEASE_AGE_EXCEPTIONS.get(name);
+  return (
+    exception !== undefined &&
+    exception.version === version &&
+    Date.parse(exception.expiresAt) > Date.now()
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -489,7 +510,7 @@ async function fetchReleaseEvidence(
       if (!Number.isFinite(publishedMilliseconds)) {
         fail("npm publication time is missing or invalid for " + name + "@" + version);
       }
-      if (publishedMilliseconds > cutoff) {
+      if (!releaseAgeGateSatisfied(name, version, publishedMilliseconds, cutoff)) {
         fail(
           name +
             "@" +
@@ -497,7 +518,8 @@ async function fetchReleaseEvidence(
             " was published " +
             publishedAt +
             ", after the release-age cutoff " +
-            new Date(cutoff).toISOString(),
+            new Date(cutoff).toISOString() +
+            " and has no active exact release-age exception",
         );
       }
       const versionDocument = document.versions[version];
@@ -615,8 +637,7 @@ function verifyPublicRegistryConfiguration(root: string): void {
     typeof install.registry !== "string" ||
     publicRegistryOrigin(install.registry, "bunfig.toml install.registry") !== PUBLIC_REGISTRY ||
     install.minimumReleaseAge !== MINIMUM_RELEASE_AGE_SECONDS ||
-    !Array.isArray(install.minimumReleaseAgeExcludes) ||
-    install.minimumReleaseAgeExcludes.length !== 0
+    !reviewedReleaseAgeExcludes(install.minimumReleaseAgeExcludes)
   ) {
     fail("bunfig.toml does not enforce the reviewed public-registry and release-age policy");
   }
@@ -706,7 +727,14 @@ function verifyCommittedReleaseEvidence(
     if (!Number.isFinite(publishedAt)) {
       fail(LOCK_EVIDENCE_PATH + " contains an invalid publication time for " + key);
     }
-    if (publishedAt > cutoff) {
+    if (
+      !releaseAgeGateSatisfied(
+        rawRelease.package,
+        rawRelease.version,
+        publishedAt,
+        cutoff,
+      )
+    ) {
       fail(key + " was not old enough at the committed dependency audit cutoff");
     }
     recorded.set(key, {
@@ -1085,110 +1113,20 @@ function verifyBracesPatchInstalled(root: string, manifest: PackageManifest): vo
   }
 }
 
-function verifyNodeForgePatchLock(
-  root: string,
-  manifest: PackageManifest,
-  lock: BunLock,
-  registryPackages: readonly LockedRegistryPackage[],
+function verifyReleaseAgeExceptionLock(
+  packages: readonly LockedRegistryPackage[],
 ): void {
-  const lockResolutions = registryPackages
-    .filter(({ name }) => name === "node-forge")
-    .map(({ name, version }) => name + "@" + version);
-  REVIEWED_PATCH_PRESENCE.set("node-forge", lockResolutions.length > 0);
-  if (manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY] !== NODE_FORGE_PATCH_PATH) {
-    fail("package.json does not bind the reviewed node-forge patch");
-  }
-  const patch = join(root, NODE_FORGE_PATCH_PATH);
-  if (sha256(root, patch, "reviewed node-forge patch") !== NODE_FORGE_PATCH_SHA256) {
-    fail("the reviewed node-forge patch is missing or its SHA-256 changed");
-  }
-  if (lockResolutions.length === 0) {
-    // Same absent-package rule as the image-size binding: no locked
-    // resolution means no installed exposure and no reported advisories.
-    return;
-  }
-  if (!isRecord(lock.patchedDependencies) || lock.patchedDependencies[NODE_FORGE_PATCH_KEY] !== NODE_FORGE_PATCH_PATH) {
-    fail("bun.lock does not bind the reviewed node-forge patch");
-  }
-  if (lockResolutions.some((resolution) => resolution !== NODE_FORGE_PATCH_KEY)) {
-    fail("bun.lock contains an unreviewed or missing node-forge resolution");
-  }
-}
-
-function verifyNodeForgePatchInstalled(root: string, manifest: PackageManifest): void {
-  const packages = installedPackages(root, manifest, "node-forge");
-  if (packages.length === 0) {
-    if (REVIEWED_PATCH_PRESENCE.get("node-forge") === false) return;
-    fail("node-forge@1.4.0 is not installed where Bun can verify it");
-  }
-  for (const packageRoot of packages) {
-    const installed = readJsonRecord(
-      root,
-      join(packageRoot, "package.json"),
-      "installed node-forge package manifest",
-    ) as InstalledPackageManifest;
-    if (installed.name !== "node-forge" || installed.version !== NODE_FORGE_PATCH_KEY.slice("node-forge@".length)) {
-      fail("the reviewed patch resolved an unexpected node-forge package");
-    }
-    for (const [relativePath, digest] of PATCHED_NODE_FORGE_FILES) {
-      const target = join(packageRoot, relativePath);
-      if (sha256(root, target, "installed node-forge file " + relativePath) !== digest) {
-        fail("the installed node-forge patch was not applied exactly: " + relativePath);
-      }
-    }
-  }
-}
-
-function verifyHttpCacheSemanticsPatchLock(
-  root: string,
-  manifest: PackageManifest,
-  lock: BunLock,
-  registryPackages: readonly LockedRegistryPackage[],
-): void {
-  const lockResolutions = registryPackages
-    .filter(({ name }) => name === "http-cache-semantics")
-    .map(({ name, version }) => name + "@" + version);
-  REVIEWED_PATCH_PRESENCE.set("http-cache-semantics", lockResolutions.length > 0);
-  if (manifest.patchedDependencies?.[HTTP_CACHE_SEMANTICS_PATCH_KEY] !== HTTP_CACHE_SEMANTICS_PATCH_PATH) {
-    fail("package.json does not bind the reviewed http-cache-semantics patch");
-  }
-  const patch = join(root, HTTP_CACHE_SEMANTICS_PATCH_PATH);
-  if (sha256(root, patch, "reviewed http-cache-semantics patch") !== HTTP_CACHE_SEMANTICS_PATCH_SHA256) {
-    fail("the reviewed http-cache-semantics patch is missing or its SHA-256 changed");
-  }
-  if (lockResolutions.length === 0) {
-    // Same absent-package rule as the image-size binding: no locked
-    // resolution means no installed exposure and no reported advisories.
-    return;
-  }
-  if (!isRecord(lock.patchedDependencies) || lock.patchedDependencies[HTTP_CACHE_SEMANTICS_PATCH_KEY] !== HTTP_CACHE_SEMANTICS_PATCH_PATH) {
-    fail("bun.lock does not bind the reviewed http-cache-semantics patch");
-  }
-  if (lockResolutions.some((resolution) => resolution !== HTTP_CACHE_SEMANTICS_PATCH_KEY)) {
-    fail("bun.lock contains an unreviewed or missing http-cache-semantics resolution");
-  }
-}
-
-function verifyHttpCacheSemanticsPatchInstalled(root: string, manifest: PackageManifest): void {
-  const packages = installedPackages(root, manifest, "http-cache-semantics");
-  if (packages.length === 0) {
-    if (REVIEWED_PATCH_PRESENCE.get("http-cache-semantics") === false) return;
-    fail("http-cache-semantics@4.2.0 is not installed where Bun can verify it");
-  }
-  for (const packageRoot of packages) {
-    const installed = readJsonRecord(
-      root,
-      join(packageRoot, "package.json"),
-      "installed http-cache-semantics package manifest",
-    ) as InstalledPackageManifest;
-    if (installed.name !== "http-cache-semantics" || installed.version !== HTTP_CACHE_SEMANTICS_PATCH_KEY.slice("http-cache-semantics@".length)) {
-      fail("the reviewed patch resolved an unexpected http-cache-semantics package");
-    }
-    for (const [relativePath, digest] of PATCHED_HTTP_CACHE_SEMANTICS_FILES) {
-      const target = join(packageRoot, relativePath);
-      if (sha256(root, target, "installed http-cache-semantics file " + relativePath) !== digest) {
-        fail("the installed http-cache-semantics patch was not applied exactly: " + relativePath);
-      }
+  for (const entry of packages) {
+    const exception = RELEASE_AGE_EXCEPTIONS.get(entry.name);
+    if (exception !== undefined && entry.version !== exception.version) {
+      fail(
+        "bun.lock resolves " +
+          entry.name +
+          "@" +
+          entry.version +
+          " outside the reviewed release-age exception " +
+          exception.version,
+      );
     }
   }
 }
@@ -1200,11 +1138,10 @@ async function verifyLockOnly(root: string, refreshEvidence: boolean): Promise<P
   const initialLockDigest = lockSha256(lockPath);
   const lock = parseBunLock(readFileSync(lockPath, "utf8"));
   const registryPackages = lockedRegistryPackages(lock);
+  verifyReleaseAgeExceptionLock(registryPackages);
   if (HAS_IMAGE_SIZE_PATCH) verifyReviewedPatchLock(root, manifest, lock, registryPackages);
   if (HAS_OPENNEXT_PATCH) verifyOpenNextPatchLock(root, manifest, lock, registryPackages);
   if (HAS_EXPO_TOOLCHAIN_PATCHES) verifyBracesPatchLock(root, manifest, lock, registryPackages);
-  if (HAS_EXPO_TOOLCHAIN_PATCHES) verifyNodeForgePatchLock(root, manifest, lock, registryPackages);
-  if (HAS_ELECTRON_TOOLCHAIN_PATCHES) verifyHttpCacheSemanticsPatchLock(root, manifest, lock, registryPackages);
   if (refreshEvidence) {
     const auditedAt = new Date().toISOString();
     const releases = await fetchReleaseEvidence(registryPackages, auditedAt);
@@ -1315,8 +1252,6 @@ if (lockOnly) {
 if (HAS_IMAGE_SIZE_PATCH) verifyReviewedPatchInstalled(root, manifest);
 if (HAS_OPENNEXT_PATCH) verifyOpenNextPatchInstalled(root, manifest);
 if (HAS_EXPO_TOOLCHAIN_PATCHES) verifyBracesPatchInstalled(root, manifest);
-if (HAS_EXPO_TOOLCHAIN_PATCHES) verifyNodeForgePatchInstalled(root, manifest);
-if (HAS_ELECTRON_TOOLCHAIN_PATCHES) verifyHttpCacheSemanticsPatchInstalled(root, manifest);
 const parsedReport = await bunAuditReport(root);
 const unexpected: string[] = [];
 let reviewed = 0;
@@ -1336,12 +1271,9 @@ for (const [packageName, advisories] of Object.entries(parsedReport)) {
     const isReviewedImageSizePatch =
       HAS_IMAGE_SIZE_PATCH && packageName === "image-size";
     const isReviewedExpoToolchainPatch =
-      HAS_EXPO_TOOLCHAIN_PATCHES &&
-      (packageName === "braces" || packageName === "node-forge");
-    const isReviewedElectronToolchainPatch =
-      HAS_ELECTRON_TOOLCHAIN_PATCHES && packageName === "http-cache-semantics";
+      HAS_EXPO_TOOLCHAIN_PATCHES && packageName === "braces";
     if (
-      (isReviewedImageSizePatch || isReviewedExpoToolchainPatch || isReviewedElectronToolchainPatch) &&
+      (isReviewedImageSizePatch || isReviewedExpoToolchainPatch) &&
       REVIEWED_ADVISORIES.get(id) === entry.url
     ) {
       reviewed += 1;

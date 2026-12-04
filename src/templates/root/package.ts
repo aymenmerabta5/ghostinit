@@ -11,7 +11,7 @@ import {
   type DeploymentProfile,
 } from "./deploy.js";
 import { OPENNEXT_AWS_WINDOWS_PATCH_KEY, OPENNEXT_AWS_WINDOWS_PATCH_PATH } from "./cloudflare.js";
-import { hasHostedWebEve } from "./eve-lifecycle.js";
+import { hasHostedWebHarness } from "./harness-lifecycle.js";
 import { customNextServerCommand } from "./next-server-runtime.js";
 
 type AddonMapInput = AddonInstallerMap | Record<string, { inUse: boolean }> | undefined;
@@ -39,9 +39,9 @@ export function rootPackageJson(
   const hasJobs = profile?.jobs === true;
   const hasWeb = (profile?.apps ?? ["web"]).includes("web");
   const hasMobile = (profile?.apps ?? []).includes("mobile");
-  const hasEve = profile?.eve === true;
+  const hasHarness = profile?.agent === true;
   const isCloudflare = addonMap ? hasAddon(addonMap as AddonInstallerMap, "cloudflare") : false;
-  const hostedEve = hasHostedWebEve(profile);
+  const hostedHarness = hasHostedWebHarness(profile);
   const webStart = usesCustomNextServer(profile)
     ? customNextServerCommand(runtime, "start")
     : hasWeb
@@ -51,8 +51,8 @@ export function rootPackageJson(
 
   const baseScripts: Record<string, string> = {
     dev: "turbo run dev",
-    build: hostedEve ? "bun scripts/build-with-eve.mjs" : "turbo run build",
-    start: hostedEve ? "bun --env-file=.env.local run start:production" : webStart,
+    build: hostedHarness ? "bun scripts/build-with-harness.mjs" : "turbo run build",
+    start: hostedHarness ? "bun --env-file=.env.local run start:production" : webStart,
     typecheck: "turbo run typecheck",
     test: "turbo run test",
     lint: "oxlint --deny-warnings . && bun scripts/check-import-aliases.cjs && bun scripts/check-next-parity.cjs && bun scripts/check-navigation-imports.cjs",
@@ -96,14 +96,15 @@ export function rootPackageJson(
     baseScripts["cf-typegen"] = "bun run --cwd apps/web cf-typegen";
   }
 
-  if (hasEve) {
-    baseScripts["eve:build"] = "bun --env-file=.env.local run --cwd apps/eve build";
-    baseScripts["eve:dev"] = "bun --env-file=.env.local run --cwd apps/eve dev:diagnostic";
-    baseScripts["eve:start"] = "bun --env-file=.env.local run --cwd apps/eve start:diagnostic";
+  if (hasHarness) {
+    baseScripts["harness:build"] = "bun --env-file=.env.local run --cwd apps/harness build";
+    baseScripts["harness:dev"] = "bun --env-file=.env.local run --cwd apps/harness dev:diagnostic";
+    baseScripts["harness:start"] =
+      "bun --env-file=.env.local run --cwd apps/harness start:diagnostic";
   }
-  if (hostedEve) {
+  if (hostedHarness) {
     baseScripts["start:web"] = webStart;
-    baseScripts["start:eve"] = "node apps/eve/.output/server/index.mjs";
+    baseScripts["start:harness"] = "node apps/harness/.output/server/index.mjs";
     baseScripts["start:production"] = "bun scripts/start-production.mjs";
   }
 
@@ -192,14 +193,17 @@ export function rootPackageJson(
   return file("package.json", content);
 }
 
-export function bunfig(): TemplateFile {
+export function bunfig(
+  releaseAgeExceptions: readonly { readonly package: string }[] = [],
+): TemplateFile {
+  const excludes = [...new Set(releaseAgeExceptions.map((exception) => exception.package))].sort();
   return file(
     "bunfig.toml",
     `[install]
 hoist = true
 registry = "https://registry.npmjs.org/"
 minimumReleaseAge = ${v.supplyChain.minimumReleaseAgeSeconds}
-minimumReleaseAgeExcludes = []
+minimumReleaseAgeExcludes = ${JSON.stringify(excludes)}
 
 [install.lockfile]
 path = "bun.lock"

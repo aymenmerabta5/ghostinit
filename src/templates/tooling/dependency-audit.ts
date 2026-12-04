@@ -9,13 +9,8 @@ import {
   BRACES_PATCH_CONTENT,
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
   dependencyAuditScriptContent,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_KEY,
   IMAGE_SIZE_PATCH_PATH,
   IMAGE_SIZE_PATCH_CONTENT,
@@ -40,6 +35,7 @@ export function isDependencyAuditToolingFile(path: string): boolean {
 
 export {
   dependencyAuditScriptContent,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_KEY,
   IMAGE_SIZE_PATCH_PATH,
   IMAGE_SIZE_PATCH_GITATTRIBUTES,
@@ -51,16 +47,6 @@ export {
   BRACES_PATCH_CONTENT,
   BRACES_PATCH_SHA256,
   BRACES_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_SHA256,
-  NODE_FORGE_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_PATH,
-  HTTP_CACHE_SEMANTICS_PATCH_CONTENT,
-  HTTP_CACHE_SEMANTICS_PATCH_SHA256,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
 } from "./dependency-audit-policy.js";
 
 export function dependencyAuditFiles(
@@ -69,6 +55,10 @@ export function dependencyAuditFiles(
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
 ): TemplateFile[] {
+  const releaseAgeExceptions = selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  });
   return [
     ...dependencySecurityFiles(
       hasImageSizePatch,
@@ -82,28 +72,17 @@ export function dependencyAuditFiles(
         hasImageSizePatch,
         hasOpenNextPatch,
         hasExpoToolchainPatches,
-        hasElectronToolchainPatches,
+        releaseAgeExceptions,
       ),
     ),
     file(
       ".gitattributes",
       generatedGitattributesContent(
-        hasImageSizePatch ||
-          hasOpenNextPatch ||
-          hasExpoToolchainPatches ||
-          hasElectronToolchainPatches,
+        hasImageSizePatch || hasOpenNextPatch || hasExpoToolchainPatches,
       ),
     ),
     ...(hasImageSizePatch ? [file(IMAGE_SIZE_PATCH_PATH, IMAGE_SIZE_PATCH_CONTENT)] : []),
-    ...(hasExpoToolchainPatches
-      ? [
-          file(BRACES_PATCH_PATH, BRACES_PATCH_CONTENT),
-          file(NODE_FORGE_PATCH_PATH, NODE_FORGE_PATCH_CONTENT),
-        ]
-      : []),
-    ...(hasElectronToolchainPatches
-      ? [file(HTTP_CACHE_SEMANTICS_PATCH_PATH, HTTP_CACHE_SEMANTICS_PATCH_CONTENT)]
-      : []),
+    ...(hasExpoToolchainPatches ? [file(BRACES_PATCH_PATH, BRACES_PATCH_CONTENT)] : []),
   ];
 }
 
@@ -112,8 +91,9 @@ export function integrateDependencyAuditManifest(
   hasImageSizePatch: boolean,
   hasOpenNextPatch = false,
   hasExpoToolchainPatches = false,
-  hasEveUndiciOverride = false,
+  hasHarnessUndiciOverride = false,
   hasElectronToolchainPatches = false,
+  hasConvexDatabase = false,
 ): TemplateFile {
   if (packageFile.path !== "package.json") {
     throw new Error("Dependency audit integration requires the root package.json");
@@ -165,7 +145,12 @@ export function integrateDependencyAuditManifest(
     manifest.patchedDependencies = {
       ...manifest.patchedDependencies,
       [BRACES_PATCH_KEY]: BRACES_PATCH_PATH,
-      [NODE_FORGE_PATCH_KEY]: NODE_FORGE_PATCH_PATH,
+    };
+    // expo-router pins query-string 7, which excludes decode-uri-component's
+    // fixed release; floor it on the reviewed 0.5.1 line.
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      "decode-uri-component": dependencyOverrides["decode-uri-component"],
     };
   }
   if (hasOpenNextPatch) {
@@ -174,22 +159,39 @@ export function integrateDependencyAuditManifest(
       [OPENNEXT_AWS_WINDOWS_PATCH_KEY]: OPENNEXT_AWS_WINDOWS_PATCH_PATH,
     };
   }
-  if (hasEveUndiciOverride) {
+  if (hasHarnessUndiciOverride) {
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       undici: dependencyOverrides.undici,
     };
   }
   if (hasElectronToolchainPatches) {
-    manifest.patchedDependencies = {
-      ...manifest.patchedDependencies,
-      [HTTP_CACHE_SEMANTICS_PATCH_KEY]: HTTP_CACHE_SEMANTICS_PATCH_PATH,
-    };
-    // The caret range floats past the reviewed release and unbinds the patch,
-    // so desktop projects also floor the reviewed version.
+    // The Electron toolchain floats http-cache-semantics on a caret range.
+    // Floor it on the reviewed release, which carries upstream's status and
+    // Vary fixes; the withdrawn 4.2.0 advisory needs no patch on this line.
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       "http-cache-semantics": dependencyOverrides["http-cache-semantics"],
+    };
+  }
+  // Exact security pins paired with the release-age exceptions. The auditor
+  // rejects any other resolved version, so the name-based Bun exclusion cannot
+  // widen beyond these reviewed releases.
+  for (const exception of selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  })) {
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      [exception.package]: exception.version,
+    };
+  }
+  if (hasConvexDatabase) {
+    // convex 1.51.0 exact-pins ws 8.21.0; the reviewed override only moves it
+    // to the advisory-fixed release on the same major line.
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      ws: dependencyOverrides.ws,
     };
   }
   return { ...packageFile, content: `${JSON.stringify(manifest, null, 2)}\n` };

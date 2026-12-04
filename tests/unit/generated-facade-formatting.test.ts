@@ -22,19 +22,19 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       name: "next-dual",
       framework: "nextjs",
       billing: ["stripe", "chargily"],
-      features: ["eve"],
+      features: ["agent"],
     },
     {
       name: "next-all",
       framework: "nextjs",
       billing: ["chargily", globalProvider],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
     },
     {
       name: "tanstack-all",
       framework: "tanstack-start",
       billing: ["chargily", globalProvider],
-      features: ["eve"],
+      features: ["agent"],
     },
   ];
 

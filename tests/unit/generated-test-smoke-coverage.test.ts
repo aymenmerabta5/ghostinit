@@ -44,23 +44,23 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       },
     ],
     ["tanstack", { framework: "tanstack-start", billing: [globalProvider] }],
-    ["no-billing", { features: ["eve", "i18n"] }],
+    ["no-billing", { features: ["agent", "i18n"] }],
     ["mobile", { apps: ["web", "mobile"], billing: ["stripe"] }],
     ["desktop", { apps: ["web", "mobile", "desktop"], billing: ["stripe"] }],
     ["single-tanstack", { mode: "single", framework: "tanstack-start", withMessaging: true }],
     [
-      "single-eve-next",
-      { mode: "single", preset: "custom", withAuth: true, withApi: true, withEve: true },
+      "single-agent-next",
+      { mode: "single", preset: "custom", withAuth: true, withApi: true, withAgent: true },
     ],
     [
-      "single-eve-tanstack",
+      "single-agent-tanstack",
       {
         mode: "single",
         framework: "tanstack-start",
         preset: "custom",
         withAuth: true,
         withApi: true,
-        withEve: true,
+        withAgent: true,
       },
     ],
     [
@@ -74,7 +74,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
     [
       "features",
       {
-        withEve: true,
+        withAgent: true,
         withI18n: true,
         withPdf: true,
         withMessaging: true,
@@ -99,7 +99,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
         withApi: true,
         withEmail: true,
         withAnalytics: true,
-        withEve: true,
+        withAgent: true,
         withI18n: true,
         withPdf: true,
         withMessaging: true,

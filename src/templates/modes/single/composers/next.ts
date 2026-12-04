@@ -18,6 +18,11 @@ import { i18nFiles } from "../../../i18n.js";
 import { surfaceTranslationFiles } from "../../../i18n/surface.js";
 import { emailFlowPageContent } from "../../../apps/fragments/recovery/index.js";
 import { globalErrorFileContent, systemFeatureFiles } from "../../../apps/fragments/layout.js";
+import {
+  profileFeatureFiles,
+  nextProfilePageContent,
+} from "../../../apps/fragments/profile/index.js";
+import { nextRouteLoadingFiles } from "../../../apps/fragments/system/route-loading.js";
 
 import { singlePackageJson } from "../package.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
@@ -106,7 +111,7 @@ import {
 import { singleBillingApiFiles } from "../api/billing.js";
 import { singleCapabilityApiFiles } from "../api/capabilities.js";
 import { gitignoreSingle, readmeSingle } from "../fragments/docs.js";
-import { singleEveFiles } from "../eve.js";
+import { singleHarnessFiles } from "../harness.js";
 import {
   canonicalQueryAuthHookFile,
   queryAuthBoundaryFile,
@@ -117,7 +122,7 @@ export function buildNextFiles(
   projectName: string,
   runtime: "node" | "bun",
   effectiveBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail: boolean,
   hasApi: boolean,
@@ -146,7 +151,7 @@ export function buildNextFiles(
     storage: hasApi && hasAuth && hasAddon(addonMap, "storage") && !isNone,
   } as const;
   const headerNavigation = {
-    eve: hasEve,
+    agent: hasHarness,
     notifications: apiCapabilities.notifications,
     storage: apiCapabilities.storage,
     featureFlags: apiCapabilities.featureFlags,
@@ -163,7 +168,7 @@ export function buildNextFiles(
         projectName,
         runtime,
         effectiveBilling,
-        hasEve,
+        hasHarness,
         hasI18n,
         isConvex,
         hasMessaging,
@@ -183,7 +188,7 @@ export function buildNextFiles(
     file(
       "next.config.ts",
       singleNextConfigContent({
-        hasEve,
+        hasHarness,
         hasI18n,
         hasPdf,
         hasCloudflare,
@@ -194,14 +199,16 @@ export function buildNextFiles(
   );
   files.push(file("tsconfig.json", singleTsConfigContent()));
   files.push(file("postcss.config.mjs", singlePostCss()));
-  files.push(file("src/app/globals.css", singleGlobalsCss()));
+  files.push(
+    file("src/app/globals.css", singleGlobalsCss(hasHarness ? "../../node_modules" : undefined)),
+  );
   files.push(file("src/app/layout.tsx", singleLayout(hasI18n)));
   files.push(file("src/app/page.tsx", singleMarketingPage()));
   const marketingOptions = {
     hasAuth,
     hasApi,
     hasBilling,
-    hasEve,
+    hasHarness,
     database: isConvex ? "convex" : isNone ? "none" : "postgres",
   } as const;
   files.push(
@@ -214,14 +221,18 @@ export function buildNextFiles(
     file("src/components/marketing/closing.tsx", singleMarketingClosingContent(marketingOptions)),
   );
   if (hasAuth && hasEmail) {
-    files.push(file("src/app/forgot-password/page.tsx", forgotPasswordPageSingle()));
-    files.push(file("src/app/reset-password/page.tsx", resetPasswordPageSingle()));
-    files.push(file("src/app/magic-link/page.tsx", emailFlowPageContent("magic-link", "next")));
-    files.push(file("src/app/verify-email/page.tsx", emailFlowPageContent("verify-email", "next")));
+    files.push(file("src/app/auth/forgot-password/page.tsx", forgotPasswordPageSingle()));
+    files.push(file("src/app/auth/reset-password/page.tsx", resetPasswordPageSingle()));
+    files.push(
+      file("src/app/auth/magic-link/page.tsx", emailFlowPageContent("magic-link", "next")),
+    );
+    files.push(
+      file("src/app/auth/verify-email/page.tsx", emailFlowPageContent("verify-email", "next")),
+    );
   }
   if (hasAuth) {
-    files.push(file("src/app/sign-in/page.tsx", signInPageSingle(hasEmail)));
-    files.push(file("src/app/sign-up/page.tsx", signUpPageSingle()));
+    files.push(file("src/app/auth/sign-in/page.tsx", signInPageSingle(hasEmail)));
+    files.push(file("src/app/auth/sign-up/page.tsx", signUpPageSingle()));
     files.push(
       ...authFeatureFiles({
         router: "next",
@@ -233,6 +244,17 @@ export function buildNextFiles(
     );
     files.push(file("src/app/dashboard/page.tsx", dashboardPageSingle(isConvex)));
     files.push(...singleDashboardFeatureFilesNext(hasBilling, hasApi && !isNone));
+    files.push(...profileFeatureFiles("single", "next"));
+    files.push(file("src/app/profile/page.tsx", nextProfilePageContent(isConvex, "single")));
+    files.push(
+      ...nextRouteLoadingFiles("src", {
+        auth: true,
+        email: hasEmail,
+        billing: hasBilling,
+        admin: hasAdminApi,
+        agent: hasHarness,
+      }),
+    );
   }
   files.push(file("src/app/not-found.tsx", singleNotFoundPage()));
   files.push(file("src/app/error.tsx", singleErrorPage()));
@@ -242,7 +264,7 @@ export function buildNextFiles(
   if (hasAuth && hasEmail) {
     files.push(file("src/app/2fa/page.tsx", singleTwoFactorPageContent()));
   }
-  if (hasEve) files.push(file("src/app/agent/page.tsx", singleAgentPageContent()));
+  if (hasHarness) files.push(file("src/app/agent/page.tsx", singleAgentPageContent()));
   if (hasAuth) {
     files.push(file("src/app/api/auth/[...all]/route.ts", singleAuthRouteContent(hasCloudflare)));
   }
@@ -438,7 +460,7 @@ export function buildNextFiles(
   files.push(
     readmeSingle(projectName, hasEmail, {
       framework: "nextjs",
-      hasEve,
+      hasHarness,
       database: dbType,
       deploy: deploy ?? (hasCloudflare ? "cloudflare" : "none"),
       billing: effectiveBilling,
@@ -448,7 +470,7 @@ export function buildNextFiles(
   files.push(
     filteredEnvExample(projectName, secrets, effectiveBilling, hasEmail, runtime, dbType, {
       framework: "nextjs",
-      hasEve,
+      hasHarness,
       hasMobile: false,
     }),
   );
@@ -461,7 +483,7 @@ export function buildNextFiles(
       dbType,
       {
         framework: "nextjs",
-        hasEve,
+        hasHarness,
         hasMobile: false,
       },
       hasEmail,
@@ -518,8 +540,8 @@ export function buildNextFiles(
     );
   }
 
-  if (hasEve) {
-    files.push(...singleEveFiles(projectName, runtime, "nextjs", effectiveBilling));
+  if (hasHarness) {
+    files.push(...singleHarnessFiles(projectName, runtime, "nextjs", effectiveBilling));
   }
 
   return files;

@@ -123,7 +123,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
             withNotifications: true,
             withJobs: true,
             withPdf: true,
-            withEve: database === "postgres",
+            withAgent: database === "postgres",
             featureFlags: "posthog",
           });
           if (!result.ok) throw new Error(result.message);

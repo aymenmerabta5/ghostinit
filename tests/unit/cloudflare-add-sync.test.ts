@@ -59,7 +59,7 @@ async function createProject(
     withApi: true,
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: false,
     withPdf: false,
     withMessaging: false,

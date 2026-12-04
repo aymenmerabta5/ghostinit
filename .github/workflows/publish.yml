@@ -1,0 +1,163 @@
+name: Publish
+
+# CD: publish the exact verified tarball to npm after every blocking workflow
+# on master is green for the same commit. The version in package.json is the
+# release trigger; an already published version is skipped, so ordinary merges
+# stay idempotent. workflow_dispatch is the explicit retry path.
+on:
+  workflow_run:
+    workflows: [CI, E2E]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ghostinit-npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'aymenmerabta5/ghostinit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: npm-publish
+    steps:
+      - name: Resolve the exact commit and require green gates
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            sha="$WORKFLOW_SHA"
+            strict=false
+          else
+            sha="$DISPATCH_SHA"
+            strict=true
+          fi
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid target commit: $sha" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          for workflow in CI E2E; do
+            run="$(gh run list --repo "$REPO" --workflow "$workflow" --commit "$sha" --limit 1 --json status,conclusion,headSha)"
+            status="$(jq -r '.[0].status // ""' <<<"$run")"
+            conclusion="$(jq -r '.[0].conclusion // ""' <<<"$run")"
+            head="$(jq -r '.[0].headSha // ""' <<<"$run")"
+            if [ "$status" = "completed" ] && [ "$conclusion" = "success" ] && [ "$head" = "$sha" ]; then
+              echo "$workflow is green for $sha"
+              continue
+            fi
+            echo "$workflow is $status/$conclusion for $sha"
+            if [ "$strict" = "true" ]; then
+              echo "Refusing to publish before every blocking workflow is green." >&2
+              exit 1
+            fi
+            echo "Waiting for the remaining workflow_run event."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          ref: ${{ steps.gate.outputs.sha }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24.19.0
+          registry-url: https://registry.npmjs.org
+
+      - name: Install frozen dependencies
+        if: steps.gate.outputs.ready == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Verify committed lock release age
+        if: steps.gate.outputs.ready == 'true'
+        run: bun run check:lock-age
+
+      - name: Resolve and validate the release version
+        id: version
+        if: steps.gate.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          source="$(bun -e 'import { ghostinitVersion } from "./packages/versions/src/index.ts"; console.log(ghostinitVersion)')"
+          if [ "$version" != "$source" ]; then
+            echo "package.json version $version does not match ghostinitVersion $source" >&2
+            exit 1
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Refusing to publish a non-release version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version $version"
+
+      - name: Skip an already published version
+        id: published
+        if: steps.gate.outputs.ready == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if npm view "ghostinit@$VERSION" version >/dev/null 2>&1; then
+            echo "ghostinit@$VERSION is already published; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and verify the release artifact
+        if: steps.gate.outputs.ready == 'true' && steps.published.outputs.exists == 'false'
+        run: bun run release:artifact
+
+      - name: Publish the verified tarball
+        if: steps.gate.outputs.ready == 'true' && steps.published.outputs.exists == 'false'
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -f ".ghostinit-release/ghostinit-$VERSION.tgz"
+          bun publish --access public --registry https://registry.npmjs.org/ ".ghostinit-release/ghostinit-$VERSION.tgz"
+
+      - name: Verify the published version
+        if: steps.gate.outputs.ready == 'true' && steps.published.outputs.exists == 'false'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            published="$(npm view ghostinit version 2>/dev/null || true)"
+            if [ "$published" = "$VERSION" ]; then
+              echo "npm now serves ghostinit@$VERSION"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "npm did not report ghostinit@$VERSION after publish" >&2
+          exit 1

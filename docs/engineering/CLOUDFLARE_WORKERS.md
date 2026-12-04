@@ -30,7 +30,7 @@ installed Worker gates.
 | TanStack Start | monorepo or single | none       | yes       | Native Cloudflare Vite Worker, database-free                                        |
 | either         | either             | PostgreSQL | no        | Generated adapter is process-oriented; request-scoped Hyperdrive is not implemented |
 
-The resolver also rejects Eve and server-side PDF on Cloudflare. Eve currently
+The resolver also rejects Agent and server-side PDF on Cloudflare. Agent currently
 needs a persistent Node.js sidecar. PDF admission/concurrency state is
 process-local and cannot enforce the production limit across isolates. Convex
 owns its native messaging, jobs, and storage primitives, so those combinations
@@ -173,7 +173,7 @@ path. It never prints the matched value. Public prefixes and publishable values
 are excluded from this sentinel. This is a release guard, not a secret-rotation
 mechanism.
 
-The build also enforces Bun `1.4.0` and a verified regular root `bun.lock`.
+The build also enforces Bun `1.4.5` and a verified regular root `bun.lock`.
 Generated CI audits the committed lock evidence before frozen installation;
 fresh `--no-install` output uses `bun run install:bootstrap` to resolve with
 lifecycle scripts disabled, compare npm publication age and canonical SHA-512

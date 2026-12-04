@@ -72,13 +72,18 @@ export function deadline<T>(promise: Promise<T>, milliseconds = 20_000): Promise
   });
 }
 
-export function launchPostgresLifecycle(entry: string, nodeArgs: string[] = []) {
+export function launchPostgresLifecycle(
+  entry: string,
+  nodeArgs: string[] = [],
+  extraEnv: NodeJS.ProcessEnv = {},
+) {
   const node = Bun.which("node");
   if (!node) throw new Error("Node is required for PostgreSQL lifecycle tests");
   const child: ChildProcessWithoutNullStreams = spawn(node, [...nodeArgs, entry], {
     stdio: ["pipe", "pipe", "pipe"],
     detached: false,
     windowsHide: true,
+    env: { ...process.env, ...extraEnv },
   });
   const messages: WorkerMessage[] = [];
   const events = new EventEmitter();

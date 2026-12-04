@@ -64,10 +64,10 @@ import { singleEnvFiles } from "../fragments/env.js";
 import { desktopFullSettingsRouteContent } from "../../../apps/fragments/identity-workspace/index.js";
 import { desktopAnalyticsFile } from "../../../apps/fragments/desktop-analytics.js";
 import {
-  desktopEveFiles,
-  eveProtocolAcceptanceFile,
-  eveProtocolFile,
-} from "../../../apps/fragments/eve/index.js";
+  desktopHarnessFiles,
+  harnessProtocolAcceptanceFile,
+  harnessProtocolFile,
+} from "../../../apps/fragments/harness/index.js";
 import { platformI18nFiles } from "../../../apps/fragments/platform-i18n.js";
 import { billingMoneyFile } from "../../../billing/ui/money.js";
 import { authOwnedEffectFile } from "../../../apps/fragments/auth-owned-effect.js";
@@ -110,22 +110,22 @@ export function buildDesktopFiles(
   projectName: string,
   runtime: "node" | "bun",
   _billing: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   secrets: RootSecrets,
   addons?: AddonInstallerMap,
 ): TemplateFile[] {
   const resolvedCapabilities = resolveDesktopCapabilities(addons, _billing);
   const isNone = hasAddon(addons, "database:none");
-  const hasEveClient =
-    (hasEve || hasAddon(addons, "eve")) &&
+  const hasHarnessClient =
+    (hasHarness || hasAddon(addons, "agent")) &&
     resolvedCapabilities.hasApi &&
     resolvedCapabilities.hasAuth &&
     !hasAddon(addons, "tanstack-start") &&
     !isNone;
   const capabilities = {
     ...resolvedCapabilities,
-    hasEve: hasEveClient,
+    hasHarness: hasHarnessClient,
     hasI18n: hasI18n || hasAddon(addons, "i18n"),
     // Single desktop is frontend-only until a remote backend host contract is
     // implemented; do not render dead Family C routes or navigation.
@@ -184,7 +184,7 @@ export function buildDesktopFiles(
         capabilities.hasAuth,
         "single",
         capabilities.hasI18n,
-        capabilities.hasEve,
+        capabilities.hasHarness,
         capabilities.hasApi,
         hasConvexAuth,
         hasConvexStorage,
@@ -199,7 +199,7 @@ export function buildDesktopFiles(
       desktopPreloadContent(
         capabilities.hasAuth,
         capabilities.hasI18n,
-        capabilities.hasEve,
+        capabilities.hasHarness,
         capabilities.hasAuth || capabilities.hasApi,
         hasConvexAuth,
         hasConvexStorage,
@@ -250,11 +250,11 @@ export function buildDesktopFiles(
   }
   if (capabilities.hasAnalytics) files.push(desktopAnalyticsFile("single"));
   if (capabilities.hasI18n) files.push(...platformI18nFiles("desktop", "single"));
-  if (capabilities.hasEve) {
+  if (capabilities.hasHarness) {
     files.push(
-      eveProtocolFile("desktop", "single"),
-      ...desktopEveFiles("single", capabilities.hasI18n),
-      eveProtocolAcceptanceFile("desktop", "single"),
+      harnessProtocolFile("desktop", "single"),
+      ...desktopHarnessFiles("single", capabilities.hasI18n),
+      harnessProtocolAcceptanceFile("desktop", "single"),
     );
   }
 

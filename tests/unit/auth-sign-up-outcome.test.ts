@@ -62,7 +62,9 @@ describe("generated web signup outcomes", () => {
         for (const router of ["next", "tanstack"] as const) {
           const { form, destinations } = formFor(router, data);
           await form.handleSubmit();
-          expect(destinations).toEqual([requireEmailVerification ? "/verify-email" : "/dashboard"]);
+          expect(destinations).toEqual([
+            requireEmailVerification ? "/auth/verify-email" : "/dashboard",
+          ]);
           expect(destinations[0]).not.toContain("actor@example.test");
           expect(destinations[0]).not.toContain("local-proof-password");
         }
@@ -74,7 +76,7 @@ describe("generated web signup outcomes", () => {
           for (const router of ["next", "tanstack"] as const) {
             const { form, destinations } = formFor(router, duplicateData);
             await form.handleSubmit();
-            expect(destinations).toEqual(["/verify-email"]);
+            expect(destinations).toEqual(["/auth/verify-email"]);
           }
         }
       } finally {

@@ -28,7 +28,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       api: true,
       email: true,
       analytics: true,
-      eve: true,
+      agent: true,
       i18n: true,
       pdf: true,
       messaging: true,
@@ -38,7 +38,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       jobs: true,
       jobsUserFacingApi: true,
       billing: ["chargily", globalProvider],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
       database,
       framework,
       apps: ["web"],
@@ -102,14 +102,17 @@ process.stdout.write(csp);
 
   describe("Next 16.3 TypeScript 7 and Cache Components", () => {
     for (const mode of ["monorepo", "single"] as const) {
-      for (const eve of [false, true]) {
+      for (const agent of [false, true]) {
         for (const i18n of [false, true]) {
-          test(`${mode} composes cacheComponents through eve=${eve}/i18n=${i18n}`, () => {
+          test(`${mode} composes cacheComponents through agent=${agent}/i18n=${i18n}`, () => {
             const files = generated({
               ...config(mode),
-              eve,
+              agent,
               i18n,
-              features: [...(eve ? (["eve"] as const) : []), ...(i18n ? (["i18n"] as const) : [])],
+              features: [
+                ...(agent ? (["agent"] as const) : []),
+                ...(i18n ? (["i18n"] as const) : []),
+              ],
             });
             const configPath = mode === "monorepo" ? "apps/web/next.config.ts" : "next.config.ts";
             const nextConfig = read(files, configPath);
@@ -128,7 +131,7 @@ process.stdout.write(csp);
       for (const mode of ["monorepo", "single"] as const) {
         const files = generated({
           ...config(mode),
-          eve: false,
+          agent: false,
           i18n: false,
           features: [],
         });
@@ -266,7 +269,7 @@ process.stdout.write(csp);
         expect(translations).toContain('import { connection } from "next/server"');
         expect(translations).toContain("await connection()");
 
-        const resetPassword = read(files, `${appRoot}/reset-password/page.tsx`);
+        const resetPassword = read(files, `${appRoot}/auth/reset-password/page.tsx`);
         expect(resetPassword).toContain("async function ResetPasswordContent");
         expect(resetPassword).toContain("const query = await searchParams;");
         expect(resetPassword).toContain(
@@ -279,7 +282,7 @@ process.stdout.write(csp);
         );
         expect(resetPasswordScreen).toContain('"use client"');
         expect(resetPasswordScreen).toContain("useResetPasswordForm(token, queryError)");
-        expect(read(files, `${appRoot}/forgot-password/page.tsx`)).toContain(
+        expect(read(files, `${appRoot}/auth/forgot-password/page.tsx`)).toContain(
           "<RequestLocalizedMetadataBoundary />",
         );
         expect(read(files, `${sourceRoot}/lib/request-localized-metadata.tsx`)).toContain(
@@ -306,18 +309,18 @@ process.stdout.write(csp);
     }
 
     for (const mode of ["monorepo", "single"] as const) {
-      test(`${mode} keeps locale runtime work streamed across Eve and analytics combinations`, () => {
-        for (const eve of [false, true]) {
+      test(`${mode} keeps locale runtime work streamed across Agent and analytics combinations`, () => {
+        for (const agent of [false, true]) {
           for (const analytics of [false, true]) {
             const files = generated({
               ...config(mode),
               analytics,
-              eve,
-              features: ["i18n", ...(eve ? (["eve"] as const) : [])],
+              agent,
+              features: ["i18n", ...(agent ? (["agent"] as const) : [])],
             });
             const appRoot = mode === "monorepo" ? "apps/web/src/app" : "src/app";
             const rootLayout = read(files, `${appRoot}/layout.tsx`);
-            expect(rootLayout, `${mode}/eve=${eve}/analytics=${analytics}`).toContain(
+            expect(rootLayout, `${mode}/agent=${agent}/analytics=${analytics}`).toContain(
               "async function LocalizedApp",
             );
             expect(rootLayout).toContain("<React.Suspense");
@@ -341,7 +344,7 @@ process.stdout.write(csp);
       const files = generated({
         ...config("monorepo"),
         i18n: false,
-        features: ["eve"],
+        features: ["agent"],
       });
       const rootLayout = read(files, "apps/web/src/app/layout.tsx");
       expect(rootLayout).not.toContain("connection()");

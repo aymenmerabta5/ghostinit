@@ -17,6 +17,7 @@ import {
   DEPENDENCY_SECURITY_RUNTIME_SHA256,
 } from "../../src/generation/embedded-dependency-security-runtime.js";
 import { dependencySecurityPolicy } from "../../src/templates/tooling/dependency-security-policy.js";
+import { selectedReleaseAgeExceptions } from "../../src/templates/tooling/dependency-audit-policy.js";
 import {
   dependencySecurityFiles,
   dependencySecurityLauncherContent,
@@ -26,10 +27,6 @@ import {
   dependencyAuditFiles,
   IMAGE_SIZE_PATCH_ADVISORIES,
   BRACES_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
   integrateDependencyAuditManifest,
 } from "../../src/templates/tooling/dependency-audit.js";
 
@@ -117,29 +114,34 @@ describe("standalone generated dependency security", () => {
       }
     }
     const expoPolicy = dependencySecurityPolicy(true, false, true);
-    expect(expoPolicy.auditScriptContent).toBe(dependencyAuditScriptContent(true, false, true));
+    expect(expoPolicy.auditScriptContent).toBe(
+      dependencyAuditScriptContent(
+        true,
+        false,
+        true,
+        selectedReleaseAgeExceptions({ expo: true, electron: false }),
+      ),
+    );
     expect(expoPolicy.patchedAdvisories).toEqual([
       ...IMAGE_SIZE_PATCH_ADVISORIES.map((id) => ({ package: "image-size", id })),
       ...BRACES_PATCH_ADVISORIES.map((id) => ({ package: "braces", id })),
-      ...NODE_FORGE_PATCH_ADVISORIES.map((id) => ({ package: "node-forge", id })),
     ]);
     expect(expoPolicy.protectedPackageVersions).toEqual({
       "image-size": "1.2.1",
       braces: "3.0.3",
-      "node-forge": NODE_FORGE_PATCH_KEY.slice("node-forge@".length),
     });
     const electronPolicy = dependencySecurityPolicy(false, false, false, true);
     expect(electronPolicy.auditScriptContent).toBe(
-      dependencyAuditScriptContent(false, false, false, true),
+      dependencyAuditScriptContent(
+        false,
+        false,
+        false,
+        selectedReleaseAgeExceptions({ expo: false, electron: true }),
+      ),
     );
-    expect(electronPolicy.patchedAdvisories).toEqual(
-      HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES.map((id) => ({
-        package: "http-cache-semantics",
-        id,
-      })),
-    );
+    expect(electronPolicy.patchedAdvisories).toEqual([]);
     expect(electronPolicy.protectedPackageVersions).toEqual({
-      "http-cache-semantics": HTTP_CACHE_SEMANTICS_PATCH_KEY.slice("http-cache-semantics@".length),
+      "http-cache-semantics": "4.3.0",
     });
   });
 

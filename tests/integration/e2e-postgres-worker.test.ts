@@ -274,7 +274,9 @@ export class PGLiteSocketServer {constructor(){this.server=createServer(socket=>
 `,
     );
   }
-  const raw = launchPostgresLifecycle(entry);
+  const raw = launchPostgresLifecycle(entry, [], {
+    GHOSTINIT_PG_WORKER_SHUTDOWN_TIMEOUT_MS: "10000",
+  });
   try {
     const ready = await raw.message("ready");
     const waitForWorkerExit = await observeWorkerExit(ready.pid);

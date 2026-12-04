@@ -32,8 +32,8 @@ import { useSurfaceTranslations } from "@/lib/translations";`;
     ? `<Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("forgotPassword.backHome")}</Link>`
     : `<Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("forgotPassword.backHome")}</Link>`;
   const footer = isTanstack
-    ? `<Link to="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.backSignIn")}</Link><Link to="/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.createAccount")}</Link>`
-    : `<Link href="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.backSignIn")}</Link><Link href="/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.createAccount")}</Link>`;
+    ? `<Link to="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.backSignIn")}</Link><Link to="/auth/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.createAccount")}</Link>`
+    : `<Link href="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.backSignIn")}</Link><Link href="/auth/sign-up" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("forgotPassword.createAccount")}</Link>`;
 
   return `${imports}
 
@@ -79,7 +79,7 @@ export function forgotPasswordPageContent(router: RouterType = "next"): string {
 export function forgotPasswordPage(router: RouterType = "next"): TemplateFile {
   const path =
     router === "tanstack"
-      ? "apps/web/src/routes/forgot-password.tsx"
-      : "apps/web/src/app/forgot-password/page.tsx";
+      ? "apps/web/src/routes/auth/forgot-password.tsx"
+      : "apps/web/src/app/auth/forgot-password/page.tsx";
   return file(path, forgotPasswordPageContent(router));
 }

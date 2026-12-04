@@ -39,7 +39,7 @@ function cloudflarePlan(
     withApi: false,
     withEmail: false,
     withAnalytics: false,
-    withEve: false,
+    withAgent: false,
     withI18n: true,
     withPdf: false,
     withMessaging: false,

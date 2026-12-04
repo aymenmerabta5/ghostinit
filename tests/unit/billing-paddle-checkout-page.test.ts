@@ -355,7 +355,7 @@ describe("Paddle transaction payment page", () => {
           const manifest = JSON.parse(output.read(`${output.root}package.json`)) as {
             dependencies: Record<string, string>;
           };
-          expect(manifest.dependencies["@paddle/paddle-js"]).toBe("1.6.5");
+          expect(manifest.dependencies["@paddle/paddle-js"]).toBe("1.6.6");
           const process = {
             env: {
               NODE_ENV: "production",

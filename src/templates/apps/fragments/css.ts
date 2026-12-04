@@ -217,15 +217,22 @@ ${uniwindVariantLayer}
 `;
 }
 
-export function standaloneWebGlobalCssContent(): string {
-  return `${tailwindImports}
+function harnessSourceLines(nodeModules: string | undefined): string {
+  if (!nodeModules) return "";
+  return `@source "${nodeModules}/streamdown/dist/*.js";
+@source "${nodeModules}/@streamdown/code/dist/*.js";
+`;
+}
 
+export function standaloneWebGlobalCssContent(nodeModules?: string): string {
+  return `${tailwindImports}
+${harnessSourceLines(nodeModules)}
 ${semanticThemeCssContent()}
 ${baseLayer}
 `;
 }
 
-export function globalCssContent(): string {
+export function globalCssContent(nodeModules?: string): string {
   return `@import "tailwindcss";
 @import "@fontsource-variable/geist/wght.css";
 @import "@fontsource-variable/geist-mono/wght.css";
@@ -234,7 +241,7 @@ export function globalCssContent(): string {
 @import "tw-animate-css";
 @custom-variant dark (&:is(.dark *));
 @custom-variant light (&:is(.light *));
-
+${harnessSourceLines(nodeModules)}
 ${baseLayer}
 `;
 }

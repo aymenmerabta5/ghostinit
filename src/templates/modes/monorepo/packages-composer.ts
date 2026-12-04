@@ -14,7 +14,7 @@ export function packagesComposerFiles(
   apps: readonly AppName[] = ["web"],
   hasNotifications = false,
   hasCache = false,
-  hasEve = false,
+  hasHarness = false,
   deploy: DeployTarget = "none",
 ): TemplateFile[] {
   const pkgRaw = genPackageFiles(
@@ -30,7 +30,7 @@ export function packagesComposerFiles(
     },
     hasNotifications,
     hasCache,
-    hasEve,
+    hasHarness,
   );
   const pkgFiltered = pkgRaw.filter(
     (f: TemplateFile) => !f.path.startsWith("packages/typescript-config/"),

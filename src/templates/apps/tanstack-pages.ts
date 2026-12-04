@@ -24,6 +24,7 @@ import {
 } from "./fragments/dashboard-tanstack.js";
 import { recoveryFiles } from "./fragments/recovery/index.js";
 import { settingsFiles } from "./fragments/settings/index.js";
+import { profileFeatureFiles, tanstackProfilePageContent } from "./fragments/profile/index.js";
 import { webIdentityWorkspaceFiles } from "./fragments/identity-workspace/index.js";
 import { billingFiles } from "./fragments/billing/index.js";
 import { tanstackAdminFiles } from "./fragments/admin/index.js";
@@ -39,7 +40,7 @@ export function tanstackPageFiles(
   hasI18n = false,
   hasBilling = true,
   selectedBilling: readonly BillingProviderName[] = BILLING_PROVIDERS,
-  hasEve = false,
+  hasHarness = false,
 ): TemplateFile[] {
   const hasAdminUi = hasAuth && hasApi && (isConvex || isPostgres);
   return [
@@ -49,7 +50,7 @@ export function tanstackPageFiles(
       hasAuth,
       hasApi,
       hasBilling,
-      hasEve,
+      hasHarness,
       database: isConvex ? "convex" : isPostgres ? "postgres" : "none",
     }),
     ...(hasAuth
@@ -61,6 +62,8 @@ export function tanstackPageFiles(
           ...recoveryFiles("tanstack", hasEmail),
           dashboardRoute(isConvex),
           ...tanstackDashboardFeatureFiles(hasBilling, hasAdminUi),
+          ...profileFeatureFiles("monorepo", "tanstack"),
+          file("apps/web/src/routes/profile.tsx", tanstackProfilePageContent(isConvex)),
           ...settingsFiles(
             "tanstack",
             isConvex,
@@ -112,11 +115,11 @@ function marketingFiles(options: MarketingOptions): TemplateFile[] {
 }
 
 function signInRoute(hasEmail = true): TemplateFile {
-  return file("apps/web/src/routes/sign-in.tsx", signInPageContent("tanstack", hasEmail));
+  return file("apps/web/src/routes/auth/sign-in.tsx", signInPageContent("tanstack", hasEmail));
 }
 
 function signUpRoute(): TemplateFile {
-  return file("apps/web/src/routes/sign-up.tsx", signUpPageContent("tanstack"));
+  return file("apps/web/src/routes/auth/sign-up.tsx", signUpPageContent("tanstack"));
 }
 
 function authFormComponents(hasEmail = true, hasPasskey = true): TemplateFile[] {

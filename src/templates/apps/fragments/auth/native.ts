@@ -100,8 +100,8 @@ export function useAuthNavigation() {
 ${
   hasEmail
     ? `    afterSignIn: (twoFactor: boolean) => router.replace(twoFactor ? "/2fa" : "/dashboard"),
-    afterSignUp: (hasSession: boolean) => router.replace(hasSession ? "/dashboard" : "/verify-email"),
-    afterPasswordReset: () => router.replace({ pathname: "/sign-in", params: { reset: "success" } }),`
+    afterSignUp: (hasSession: boolean) => router.replace(hasSession ? "/dashboard" : "/auth/verify-email"),
+    afterPasswordReset: () => router.replace({ pathname: "/auth/sign-in", params: { reset: "success" } }),`
     : ""
 }
   };
@@ -147,7 +147,7 @@ export function desktopAuthFeatureFiles(
   ]) {
     files.push(
       file(
-        `${sourceRoot}/routes/${path}.tsx`,
+        `${sourceRoot}/routes/${path === "2fa" ? "2fa" : `auth/${path}`}.tsx`,
         adaptNativeAuth(authRouteContent("tanstack", path!, screen!), "desktop", mode),
       ),
     );
@@ -155,7 +155,7 @@ export function desktopAuthFeatureFiles(
   if (hasEmail) {
     files.push(
       file(
-        `${sourceRoot}/routes/reset-password.tsx`,
+        `${sourceRoot}/routes/auth/reset-password.tsx`,
         adaptNativeAuth(resetPasswordPageContent("tanstack"), "desktop", mode),
       ),
     );
@@ -204,7 +204,7 @@ export function useTwoFactorSetup() {
   const session = useAuthSessionQuery();
   const enable = useAuthOwnedMutation(async (password: string) => {
     const result = await enableTwoFactor(password);
-    if (result.error || !result.data?.totpURI) throw new Error("Two-factor setup failed");
+    if (result.error || !result.data || result.data.method !== "totp") throw new Error("Two-factor setup failed");
     return result.data.totpURI;
   });
   const verify = useAuthOwnedMutation(async (code: string) => {
@@ -261,6 +261,14 @@ export function expoAuthFeatureFiles(
   const root = `${sourceRoot}/features/auth`;
   const files = nativeAuthWorkflowFiles("expo", mode, hasEmail, hasI18n);
   files.push(
+    file(
+      `${appRoot}/auth/_layout.tsx`,
+      `import { Stack } from "expo-router";
+export default function AuthLayout() {
+  return <Stack screenOptions={{ headerShown: false }} />;
+}
+`,
+    ),
     file(`${root}/components/auth-frame.tsx`, expoAuthFrameContent()),
     file(`${root}/components/sign-in-form.tsx`, expoCredentialFormContent("sign-in", hasEmail)),
     file(`${root}/components/sign-up-form.tsx`, expoCredentialFormContent("sign-up", hasEmail)),
@@ -279,7 +287,7 @@ export function ${name}Screen(): React.JSX.Element { const state = use${name}For
 `,
       ),
       file(
-        `${appRoot}/(auth)/${slug}.tsx`,
+        `${appRoot}/auth/${slug}.tsx`,
         `import { ${name}Screen } from "@/features/auth/${slug}-screen";\nexport default ${name}Screen;\n`,
       ),
     );
@@ -320,7 +328,7 @@ export function ForgotPasswordScreen(): React.JSX.Element { const state = useFor
 `,
       ),
       file(
-        `${appRoot}/(auth)/forgot-password.tsx`,
+        `${appRoot}/auth/forgot-password.tsx`,
         'import { ForgotPasswordScreen } from "@/features/auth/forgot-password-screen";\nexport default ForgotPasswordScreen;\n',
       ),
       file(
@@ -332,7 +340,7 @@ export function ResetPasswordScreen({ token, queryError }: { token: string; quer
 `,
       ),
       file(
-        `${appRoot}/(auth)/reset-password.tsx`,
+        `${appRoot}/auth/reset-password.tsx`,
         `import type * as React from "react";
 import { useLocalSearchParams } from "expo-router";
 import { ResetPasswordScreen } from "@/features/auth/reset-password-screen";
@@ -358,7 +366,7 @@ export function ${name}Screen(): React.JSX.Element { const state = useEmailFlowF
 `,
         ),
         file(
-          `${appRoot}/(auth)/${kind}.tsx`,
+          `${appRoot}/auth/${kind}.tsx`,
           `import { ${name}Screen } from "@/features/auth/${kind}-screen";\nexport default ${name}Screen;\n`,
         ),
       );

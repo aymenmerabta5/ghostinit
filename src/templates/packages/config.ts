@@ -49,12 +49,12 @@ export function configPackageFiles(
   },
   hasNotifications = false,
   hasCache = false,
-  hasEve = false,
+  hasHarness = false,
 ): TemplateFile[] {
   void framework;
   void audience;
   const isConvex = database === "convex";
-  const serverOptions = { database, hasEmail, hasCache, hasNotifications, hasEve } as const;
+  const serverOptions = { database, hasEmail, hasCache, hasNotifications, hasHarness } as const;
 
   return [
     file(

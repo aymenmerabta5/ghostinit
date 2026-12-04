@@ -47,7 +47,7 @@ Create/init options:
   --mode monorepo|single     Project structure mode (default: monorepo)
   --framework nextjs|tanstack-start     Frontend framework (default: nextjs)
   --billing <providers>      Billing: manual, chargily, and at most one of stripe|paddle|polar (comma-separated or repeatable; none disables)
-  --features <list>          Features: eve,i18n (deprecated alias for --with-eve/--with-i18n)
+  --features <list>          Features: agent,i18n (legacy eve token and --with-eve remain aliases)
   --database postgres|convex|none (default: postgres)
   --apps web,mobile,desktop|both|all Apps: web, mobile, desktop or combos (repeatable or comma-separated, default: web; both=web,mobile, all=web,mobile,desktop)
                               Single mobile/desktop is frontend-only; pair it with web in monorepo mode for backend capabilities
@@ -55,9 +55,9 @@ Create/init options:
   --cache redis|none         Cache: redis (Upstash) or none (default: none)
   --deploy vercel|fly|docker|cloudflare|none  Emit provider deployment config (default: none)
                                       Cloudflare web: Convex/none (Next via OpenNext, TanStack native)
-                                      PostgreSQL, Eve, and server-side PDF are unsupported on Cloudflare
+                                      PostgreSQL, Agent, and server-side PDF are unsupported on Cloudflare
   --stack nextjs|tanstack-start|expo|both  Stack shorthand for frontend (framework+apps)
-  --with-auth --with-api --with-email --with-analytics --with-cache --with-eve --with-i18n --with-pdf --with-messaging  Opt-in addons for custom preset
+  --with-auth --with-api --with-email --with-analytics --with-cache --with-agent --with-i18n --with-pdf --with-messaging  Opt-in addons for custom preset
   --with-storage          Actor-owned object storage (requires auth, API, database, web)
   --with-notifications    Authenticated notification inbox (requires auth, API, database)
   --feature-flags posthog|none  Remote feature flags (requires API; default: none)

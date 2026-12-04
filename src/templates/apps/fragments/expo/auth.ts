@@ -44,10 +44,10 @@ ${i18n.hookLine}
 `;
   }
   const recoveryLink = hasEmail
-    ? `<Link href="/forgot-password" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.forgotShort", "Forgot?")}</Text></Link>`
+    ? `<Link href="/auth/forgot-password" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.forgotShort", "Forgot?")}</Text></Link>`
     : "";
   const emailLinks = hasEmail
-    ? `<View className="flex-row justify-center gap-4"><Link href="/(auth)/magic-link" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.magicLink", "Magic link")}</Text></Link><Link href="/(auth)/verify-email" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.verifyEmail", "Verify email")}</Text></Link></View>`
+    ? `<View className="flex-row justify-center gap-4"><Link href="/auth/magic-link" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.magicLink", "Magic link")}</Text></Link><Link href="/auth/verify-email" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.verifyEmail", "Verify email")}</Text></Link></View>`
     : "";
   return `import * as React from "react";
 import { useState } from "react";
@@ -125,7 +125,7 @@ ${i18n.hookLine}
             ${emailLinks}
             <View className="flex-row justify-between mt-3">
               <Link href="/" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.backHome", "Back to home")}</Text></Link>
-              <Link href="/sign-up" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.createAccountLink", "Create account")}</Text></Link>
+              <Link href="/auth/sign-up" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signIn.createAccountLink", "Create account")}</Text></Link>
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-6">${i18n.child("signIn.securityNote", "Secure session powered by Better Auth.")}</Text>
           </View>
@@ -169,7 +169,7 @@ ${i18n.hookLine}
       <Text className="max-w-[32rem] text-center text-sm text-muted-foreground">${i18n.child("signUp.emailDisabled", "Password signup is unavailable. Continue with a configured OAuth provider.")}</Text>
       {error ? <Text accessibilityRole="alert" className="text-sm text-destructive">{error}</Text> : null}
       <View className="w-full max-w-[32rem] gap-3"><Button variant="outline" disabled={pending !== null} onPress={() => void signUpWithOAuth("google")}><Text>{pending === "google" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGoogle", "Continue with Google")}}</Text></Button><Button variant="outline" disabled={pending !== null} onPress={() => void signUpWithOAuth("github")}><Text>{pending === "github" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGitHub", "Continue with GitHub")}}</Text></Button></View>
-      <Link href="/sign-in" asChild><Text className="text-sm text-primary underline">${i18n.child("signUp.signInLink", "Sign in")}</Text></Link>
+      <Link href="/auth/sign-in" asChild><Text className="text-sm text-primary underline">${i18n.child("signUp.signInLink", "Sign in")}</Text></Link>
     </View>
   );
 }
@@ -250,7 +250,7 @@ ${i18n.hookLine}
             </View>
             <Button onPress={handleSignUp} disabled={pending || oauthPending !== null}>{pending ? <ActivityIndicator /> : <Text>${i18n.child("signUp.submit", "Create account")}</Text>}</Button>
             <View className="flex-row justify-center mt-3">
-              <Link href="/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signUp.signInPrompt", "Already have an account?")} ${i18n.child("signUp.signInLink", "Sign in")}</Text></Link>
+              <Link href="/auth/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("signUp.signInPrompt", "Already have an account?")} ${i18n.child("signUp.signInLink", "Sign in")}</Text></Link>
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-6">${i18n.child("signUp.securityNote", "Secure session powered by Better Auth.")}</Text>
           </View>
@@ -314,7 +314,7 @@ ${i18n.hookLine}
             </View>
             <Button onPress={handleVerify} disabled={pending}>{pending ? <ActivityIndicator /> : <Text>${i18n.child("twoFactor.submit", "Verify and continue")}</Text>}</Button>
             <View className="flex-row justify-between mt-3">
-              <Link href="/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("twoFactor.backSignIn", "Back to sign in")}</Text></Link>
+              <Link href="/auth/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("twoFactor.backSignIn", "Back to sign in")}</Text></Link>
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-6">${i18n.child("twoFactor.securityNote", "Secure two-factor authentication powered by Better Auth.")}</Text>
           </View>
@@ -351,7 +351,7 @@ ${i18n.hookLine}
     if (!email.includes("@")) { setError(${i18n.value("forgotPassword.invalidEmail", "Enter a valid email")}); return; }
     setPending(true);
     try {
-      const res = await identityClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
+      const res = await identityClient.requestPasswordReset({ email, redirectTo: "/auth/reset-password" });
       if (res.error) { setError(${i18n.value("forgotPassword.genericError", "Failed to send")}); return; }
       setStatus(${i18n.value("forgotPassword.successMessage", "If this email exists, check your inbox for the reset link.")});
     } catch { setError(${i18n.value("forgotPassword.genericError", "Failed to send")}); }
@@ -376,8 +376,8 @@ ${i18n.hookLine}
             </View>
             <Button onPress={handleSubmit} disabled={pending}>{pending ? <ActivityIndicator /> : <Text>${i18n.child("forgotPassword.submit", "Send reset link")}</Text>}</Button>
             <View className="flex-row justify-between mt-3">
-              <Link href="/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("forgotPassword.backSignIn", "Back to sign in")}</Text></Link>
-              <Link href="/sign-up" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("forgotPassword.createAccount", "Create account")}</Text></Link>
+              <Link href="/auth/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("forgotPassword.backSignIn", "Back to sign in")}</Text></Link>
+              <Link href="/auth/sign-up" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("forgotPassword.createAccount", "Create account")}</Text></Link>
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-6">${i18n.child("forgotPassword.successTitle", "Check your email")}</Text>
           </View>
@@ -429,7 +429,7 @@ ${i18n.hookLine}
     try {
       const res = await identityClient.resetPassword({ newPassword, token });
       if (res.error) { setError(${i18n.value("resetPassword.genericError", "Failed to reset")}); return; }
-      router.replace("/(auth)/sign-in?reset=success");
+      router.replace("/auth/sign-in?reset=success");
     } catch { setError(${i18n.value("resetPassword.genericError", "Failed to reset")}); }
     finally { setPending(false); }
   }
@@ -447,7 +447,7 @@ ${i18n.hookLine}
             {!token ? (
               <View className="gap-3">
                 <Text className="text-sm text-muted-foreground">${i18n.child("resetPassword.missingToken", "Missing reset token. Use the link from your email.")}</Text>
-                <Link href="/(auth)/forgot-password" asChild><Button><Text>${i18n.child("resetPassword.requestNewLink", "Request new link")}</Text></Button></Link>
+                <Link href="/auth/forgot-password" asChild><Button><Text>${i18n.child("resetPassword.requestNewLink", "Request new link")}</Text></Button></Link>
               </View>
             ) : (
               <View className="gap-5">
@@ -465,7 +465,7 @@ ${i18n.hookLine}
               </View>
             )}
             <View className="flex-row justify-center mt-3">
-              <Link href="/(auth)/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("resetPassword.backSignIn", "Back to sign in")}</Text></Link>
+              <Link href="/auth/sign-in" asChild><Text className="text-xs text-muted-foreground underline">${i18n.child("resetPassword.backSignIn", "Back to sign in")}</Text></Link>
             </View>
             <Text className="text-xs text-muted-foreground text-center mt-6">${i18n.child("resetPassword.invalidLinkDescription", "Request a new link if this one has expired.")}</Text>
           </View>

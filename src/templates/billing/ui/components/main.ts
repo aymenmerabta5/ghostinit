@@ -35,7 +35,7 @@ import type { BillingInitialData } from "@/features/billing/model";`
   const application = await createRequestApplicationForRequest(new Headers(await headers()));
   const me = await application.me();
   const principal = application.principal;
-  if (!me.user || !principal) redirect("/sign-in");
+  if (!me.user || !principal) redirect("/auth/sign-in");
   const scope = { userId: principal.identityUserId, sessionId: principal.sessionId, tenantId: principal.activeOrganizationId, teamId: principal.activeTeamId };
   const snapshot = await application.billing.subscriptions();
   const initialData = JSON.parse(JSON.stringify(snapshot)) as BillingInitialData;

@@ -7,7 +7,7 @@ import {
 import { routeFile } from "../../src/templates/apps/capability-clients/shared.js";
 import { singleTanstackBillingFeatureFiles } from "../../src/templates/modes/single/tanstack/pages/dashboard.js";
 import { pdfWebPageContent } from "../../src/templates/pdf/surfaces.js";
-import { tanstackEveAgentPageFile } from "../../src/templates/eve/security/page.js";
+import { tanstackHarnessAgentPageFile } from "../../src/templates/harness/security/page.js";
 import {
   messagingNextFiles,
   messagingTanstackFiles,
@@ -460,7 +460,7 @@ describe("generated TanStack authenticated Query boundary", () => {
 
     for (const source of [
       pdfWebPageContent("monorepo", "tanstack-start"),
-      tanstackEveAgentPageFile("monorepo").content,
+      tanstackHarnessAgentPageFile("monorepo").content,
     ]) {
       expect(source).toContain("requireProtectedRoute(context.queryClient)");
       expect(source).toContain("loader: ({ context }) => loadProtectedRoute(context)");

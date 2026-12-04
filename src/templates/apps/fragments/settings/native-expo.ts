@@ -71,7 +71,7 @@ export function SettingsScreen(): React.JSX.Element {
   const common = useSurfaceTranslations("common");
   if (identity.isPending) return <View className="flex-1 items-center justify-center"><ActivityIndicator /></View>;
   if (identity.error) return <View className="flex-1 items-center justify-center gap-3 p-6"><Alert accessibilityRole="alert" variant="destructive"><AlertTitle>{errors("genericTitle")}</AlertTitle><AlertDescription>{errors("genericDescription")}</AlertDescription></Alert><Button onPress={() => void identity.retry()}><Text>{common("retry")}</Text></Button></View>;
-  if (!identity.user) return <View className="flex-1 items-center justify-center gap-3 p-6"><Text className="text-2xl font-bold">{t("native.signInRequired")}</Text><Link href="/(auth)/sign-in" asChild><Button><Text>{t("native.signIn")}</Text></Button></Link></View>;
+  if (!identity.user) return <View className="flex-1 items-center justify-center gap-3 p-6"><Text className="text-2xl font-bold">{t("native.signInRequired")}</Text><Link href="/auth/sign-in" asChild><Button><Text>{t("native.signIn")}</Text></Button></Link></View>;
   return <SettingsPanels key={identity.user.id + ":" + identity.sessionId} user={identity.user} />;
 }
 function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
@@ -81,7 +81,7 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
     ${hasApi ? '<View className="flex-row flex-wrap gap-2"><Link href="/workspace" asChild><Button variant="outline"><Text>{t("native.organizations")}</Text></Button></Link>{user.role === "admin" || user.role === "superAdmin" ? <Link href="/admin" asChild><Button variant="outline"><Text>{t("admin")}</Text></Button></Link> : null}</View>' : ""}
     <ProfileSection key={user.id} user={user} />
     ${hasApi && hasEmail ? "<PasswordSection /><TwoFactorSection />" : ""}
-    ${hasEmail ? '<View className="flex-row gap-2"><Link href="/(auth)/forgot-password" asChild><Button variant="outline"><Text>{t("native.forgotPassword")}</Text></Button></Link><Link href="/2fa" asChild><Button variant="outline"><Text>{t("twoFactor.title")}</Text></Button></Link></View>' : ""}
+    ${hasEmail ? '<View className="flex-row gap-2"><Link href="/auth/forgot-password" asChild><Button variant="outline"><Text>{t("native.forgotPassword")}</Text></Button></Link><Link href="/2fa" asChild><Button variant="outline"><Text>{t("twoFactor.title")}</Text></Button></Link></View>' : ""}
     ${hasApi ? "<SessionsSection /><DangerZoneCard />" : ""}
   </View></ScrollView>;
 }

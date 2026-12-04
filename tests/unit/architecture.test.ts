@@ -69,7 +69,7 @@ describe("architecture checker fixtures", () => {
       `import * as React from "react"\nexport function Button(props: { label: string }) {\n  return <button>{props.label}</button>;\n}`,
     );
     fixture(
-      "apps/web/src/app/sign-in/page.tsx",
+      "apps/web/src/app/auth/sign-in/page.tsx",
       `import { SignInForm } from "../../components/SignInForm";\nexport default function Page() { return <SignInForm />; }`,
     );
     fixture(

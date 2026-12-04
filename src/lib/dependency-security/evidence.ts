@@ -56,8 +56,20 @@ export function parseSecurityLockEvidence(
     if (typeof release.integrity !== "string" || !SHA512.test(release.integrity))
       invalid("lock evidence has an invalid SHA512 integrity");
     const publishedAt = utcTimestamp(release.publishedAt, "release publication time");
-    if (Date.parse(auditedAt) - Date.parse(publishedAt) < policy.minimumReleaseAgeSeconds * 1000)
-      invalid("lock evidence contains a release younger than policy allows");
+    const auditedMilliseconds = Date.parse(auditedAt);
+    const publishedMilliseconds = Date.parse(publishedAt);
+    if (auditedMilliseconds - publishedMilliseconds < policy.minimumReleaseAgeSeconds * 1000) {
+      const exception = policy.releaseAgeExceptions.find(
+        (candidate) => candidate.package === name && candidate.version === release.version,
+      );
+      // An exact reviewed exception covers evidence written during its window.
+      // A release that has since matured stays valid after the exception expires.
+      const covered =
+        exception !== undefined &&
+        (Date.parse(exception.expiresAt) > auditedMilliseconds ||
+          publishedMilliseconds <= Date.now() - policy.minimumReleaseAgeSeconds * 1000);
+      if (!covered) invalid("lock evidence contains a release younger than policy allows");
+    }
     const protectedVersion = policy.protectedPackageVersions?.[name];
     if (protectedVersion !== undefined && protectedVersion !== release.version)
       invalid("lock evidence changed a protected package version");

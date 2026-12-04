@@ -130,7 +130,7 @@ export function getLayerFromFilePath(path: string): LayerInfo | null {
     /\/adapters\//.test(file) ||
     /\/packages\/(?:services|modules|billing|email|auth)\//.test(file) ||
     /\/src\/server\/(?:services|modules|billing|auth)\//.test(file) ||
-    /\/apps\/eve\/(?:agent|src)\//.test(file) ||
+    /\/apps\/harness\/(?:agent|src)\//.test(file) ||
     file.startsWith("/agent/")
   ) {
     return layer("Application");

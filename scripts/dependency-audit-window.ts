@@ -10,6 +10,27 @@ export interface PinAuditWindow {
   cutoffAt: string;
 }
 
+/**
+ * Exact release-age exception lookup. The exception only authorizes the named
+ * version and only until its expiry; an expired record remains an immutable
+ * pin but cannot bypass the normal age gate.
+ */
+export function releaseAgeGateSatisfied(
+  packageName: string,
+  version: string,
+  publishedMilliseconds: number,
+  cutoffMilliseconds: number,
+  nowMilliseconds = Date.now(),
+): boolean {
+  if (publishedMilliseconds <= cutoffMilliseconds) return true;
+  return supplyChain.releaseAgeExceptions.some(
+    (exception) =>
+      exception.package === packageName &&
+      exception.version === version &&
+      Date.parse(exception.expiresAt) > nowMilliseconds,
+  );
+}
+
 /** Incremental verification binds one exact release; it never changes lock/install policy. */
 export function exactPinAuditWindow(
   current: { scope: string; package: string; version: string },
@@ -36,7 +57,16 @@ export function exactPinAuditWindow(
       "Incremental dependency audit cutoff must preserve the full release-age policy.",
     );
   const publication = Date.parse(audit.publishedAt);
-  if (!Number.isFinite(publication) || publication > window.cutoffMilliseconds)
+  if (
+    !Number.isFinite(publication) ||
+    !releaseAgeGateSatisfied(
+      audit.package,
+      audit.version,
+      publication,
+      window.cutoffMilliseconds,
+      nowMilliseconds,
+    )
+  )
     throw new Error("Incremental dependency audit release does not meet the minimum age.");
   return window;
 }
@@ -126,7 +156,15 @@ export function exactLockedReleaseAuditWindow(
   const publication = Date.parse(recorded.publishedAt as string);
   if (!Number.isFinite(publication))
     throw new Error("Dependency evidence has an invalid locked-release publication time.");
-  if (publication > window.cutoffMilliseconds)
+  if (
+    !releaseAgeGateSatisfied(
+      current.package,
+      current.version,
+      publication,
+      window.cutoffMilliseconds,
+      nowMilliseconds,
+    )
+  )
     throw new Error(
       current.package +
         "@" +

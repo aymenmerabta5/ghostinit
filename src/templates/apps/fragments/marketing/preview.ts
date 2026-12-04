@@ -17,8 +17,8 @@ export function projectPreviewFragment(
       ? [{ path: layout === "single" ? "src/server/" : "packages/modules/", key: "server" }]
       : []),
     ...(options.database === "convex" ? [{ path: "convex/", key: "database" }] : []),
-    ...(options.hasEve
-      ? [{ path: layout === "single" ? "agent/" : "apps/eve/", key: "agent" }]
+    ...(options.hasHarness
+      ? [{ path: layout === "single" ? "agent/" : "apps/harness/", key: "agent" }]
       : []),
   ];
   const renderedRows = rows

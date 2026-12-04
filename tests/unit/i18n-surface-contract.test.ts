@@ -38,7 +38,7 @@ function generate(mode: Mode, framework: Framework, i18n: boolean, auth = true):
       api: auth,
       email: auth,
       analytics: false,
-      eve: false,
+      agent: false,
       i18n,
     }),
     { dryRun: false, validate: true },
@@ -73,10 +73,10 @@ function surfacePaths(mode: Mode, framework: Framework, surface: Surface): strin
     ? {
         marketing: [`${root}/app/page.tsx`, ...marketingComponents],
         auth: [
-          `${root}/app/sign-in/page.tsx`,
-          `${root}/app/sign-in/page.client.tsx`,
-          `${root}/app/sign-up/page.tsx`,
-          `${root}/app/sign-up/page.client.tsx`,
+          `${root}/app/auth/sign-in/page.tsx`,
+          `${root}/app/auth/sign-in/page.client.tsx`,
+          `${root}/app/auth/sign-up/page.tsx`,
+          `${root}/app/auth/sign-up/page.client.tsx`,
           `${root}/components/auth/sign-in-form.tsx`,
           `${root}/components/auth/sign-up-form.tsx`,
           `${root}/app/2fa/page.tsx`,
@@ -84,10 +84,10 @@ function surfacePaths(mode: Mode, framework: Framework, surface: Surface): strin
           `${root}/components/auth/two-factor-form.tsx`,
         ],
         recovery: [
-          `${root}/app/forgot-password/page.tsx`,
-          `${root}/app/forgot-password/page.client.tsx`,
-          `${root}/app/reset-password/page.tsx`,
-          `${root}/app/reset-password/page.client.tsx`,
+          `${root}/app/auth/forgot-password/page.tsx`,
+          `${root}/app/auth/forgot-password/page.client.tsx`,
+          `${root}/app/auth/reset-password/page.tsx`,
+          `${root}/app/auth/reset-password/page.client.tsx`,
           `${root}/components/auth/reset-password-form.tsx`,
         ],
         dashboard:
@@ -143,16 +143,16 @@ function surfacePaths(mode: Mode, framework: Framework, surface: Surface): strin
     : {
         marketing: [`${root}/routes/index.tsx`, ...marketingComponents],
         auth: [
-          `${root}/routes/sign-in.tsx`,
-          `${root}/routes/sign-up.tsx`,
+          `${root}/routes/auth/sign-in.tsx`,
+          `${root}/routes/auth/sign-up.tsx`,
           `${root}/components/auth/sign-in-form.tsx`,
           `${root}/components/auth/sign-up-form.tsx`,
           `${root}/routes/2fa.tsx`,
           `${root}/components/auth/two-factor-form.tsx`,
         ],
         recovery: [
-          `${root}/routes/forgot-password.tsx`,
-          `${root}/routes/reset-password.tsx`,
+          `${root}/routes/auth/forgot-password.tsx`,
+          `${root}/routes/auth/reset-password.tsx`,
           `${root}/components/auth/reset-password-form.tsx`,
         ],
         dashboard:
@@ -440,7 +440,9 @@ describe("generated locale control reachability", () => {
         ).toBe(false);
         expect(
           noAuthPaths.has(
-            framework === "nextjs" ? `${root}/app/sign-in/page.tsx` : `${root}/routes/sign-in.tsx`,
+            framework === "nextjs"
+              ? `${root}/app/auth/sign-in/page.tsx`
+              : `${root}/routes/auth/sign-in.tsx`,
           ),
         ).toBe(false);
       });

@@ -57,7 +57,7 @@ export function componentFiles(addonMap?: AddonMapInput): TemplateFile[] {
   const messaging = addonMap ? hasAddon(addonMap as AddonInstallerMap, "messaging") : false;
   const navigation: HeaderNavigationCapabilities = addonMap
     ? {
-        eve: hasAddon(addonMap as AddonInstallerMap, "eve"),
+        agent: hasAddon(addonMap as AddonInstallerMap, "agent"),
         notifications: hasAddon(addonMap as AddonInstallerMap, "notifications"),
         storage: hasAddon(addonMap as AddonInstallerMap, "storage"),
         featureFlags:

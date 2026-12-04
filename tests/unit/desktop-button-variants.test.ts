@@ -23,7 +23,7 @@ function generateDesktop(mode: Mode): TemplateFile[] {
       api: true,
       email: true,
       analytics: false,
-      eve: false,
+      agent: false,
       i18n: false,
       pdf: false,
       billing: [],

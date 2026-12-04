@@ -43,6 +43,16 @@ const billingSelectionSchema = z
     if (message !== undefined) context.addIssue({ code: "custom", message });
   });
 
+// V1 projects persisted `eve` in their state/config files. Accept the legacy
+// token on input and canonicalise it so reloading an existing project keeps
+// working while every emitted surface uses the `agent` capability id.
+const featureSelectionSchema = z
+  .array(z.enum([...availableFeatures, "eve"]))
+  .default([])
+  .transform((features) => [
+    ...new Set(features.map((feature) => (feature === "eve" ? "agent" : feature))),
+  ]);
+
 export const projectConfigSchema = z
   .object({
     name: z
@@ -63,7 +73,7 @@ export const projectConfigSchema = z
     api: z.boolean().optional(),
     email: z.boolean().optional(),
     analytics: z.boolean().optional(),
-    eve: z.boolean().optional(),
+    agent: z.boolean().optional(),
     i18n: z.boolean().optional(),
     pdf: z.boolean().optional(),
     messaging: z.boolean().optional(),
@@ -73,7 +83,7 @@ export const projectConfigSchema = z
     jobs: z.boolean().optional(),
     jobsUserFacingApi: z.boolean().optional(),
     billing: billingSelectionSchema.default([]),
-    features: z.array(z.enum(availableFeatures)).default([]),
+    features: featureSelectionSchema,
     database: z.enum(availableDatabases).default("postgres"),
     framework: z.enum(availableFrameworks).default("nextjs"),
     apps: z.array(z.enum(availableApps)).default(["web"]),
@@ -140,7 +150,7 @@ const desiredCapabilitiesSchema = z
     analytics: z.boolean().optional(),
     i18n: z.boolean().optional(),
     pdf: z.boolean().optional(),
-    eve: z.boolean().optional(),
+    agent: z.boolean().optional(),
     notifications: z.boolean().optional(),
     featureFlags: z
       .union([z.literal(false), z.object({ provider: z.literal("posthog") }).strict()])

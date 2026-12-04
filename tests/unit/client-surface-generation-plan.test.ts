@@ -41,7 +41,7 @@ describe("GenerationPlan client surface evidence", () => {
     });
 
     const webAuth = plan.files.find(
-      ({ physicalPath }) => physicalPath === "apps/web/src/app/sign-in/page.tsx",
+      ({ physicalPath }) => physicalPath === "apps/web/src/app/auth/sign-in/page.tsx",
     );
     expect(webAuth?.provenance).toMatchObject({
       capability: "auth",
@@ -279,7 +279,7 @@ describe("GenerationPlan client surface evidence", () => {
       const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
         desiredConfig: resolution.desiredConfig,
       });
-      for (const capability of ["notifications", "storage", "featureFlags", "jobs"] as const) {
+      for (const capability of ["notifications", "featureFlags", "jobs"] as const) {
         for (const app of resolution.resolvedConfig.apps) {
           const files = plan.files.filter(
             ({ provenance }) => provenance.capability === capability && provenance.appId === app.id,
@@ -290,12 +290,19 @@ describe("GenerationPlan client surface evidence", () => {
           );
         }
       }
+      for (const app of resolution.resolvedConfig.apps) {
+        const files = plan.files.filter(
+          ({ provenance }) => provenance.capability === "storage" && provenance.appId === app.id,
+        );
+        const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+        expect(artifacts, `${database}/storage/${app.id}`).toEqual(new Set());
+      }
     });
   }
 
-  test("proves PDF and Eve artifacts across a Next-hosted multi-app project", () => {
+  test("proves PDF and Agent artifacts across a Next-hosted multi-app project", () => {
     const resolution = resolveCreateConfig({
-      name: "pdf-eve-surfaces",
+      name: "pdf-agent-surfaces",
       runtime: "bun",
       mode: "monorepo",
       framework: "nextjs",
@@ -308,23 +315,36 @@ describe("GenerationPlan client surface evidence", () => {
       cache: "none",
       deploy: "none",
       withPdf: true,
-      withEve: true,
+      withAgent: true,
     });
     expect(resolution.ok).toBe(true);
     if (!resolution.ok) throw new Error(resolution.message);
     const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
       desiredConfig: resolution.desiredConfig,
     });
-    for (const capability of ["pdf", "eve"] as const) {
-      for (const app of resolution.resolvedConfig.apps) {
-        const files = plan.files.filter(
-          ({ provenance }) => provenance.capability === capability && provenance.appId === app.id,
-        );
-        const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
-        expect(artifacts, `${capability}/${app.id}`).toEqual(
-          new Set(["acceptance", "adapter", "route"]),
-        );
-      }
+    for (const app of resolution.resolvedConfig.apps) {
+      const files = plan.files.filter(
+        ({ provenance }) => provenance.capability === "agent" && provenance.appId === app.id,
+      );
+      const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+      expect(artifacts, `agent/${app.id}`).toEqual(new Set(["acceptance", "adapter", "route"]));
+    }
+    for (const app of resolution.resolvedConfig.apps) {
+      const files = plan.files.filter(
+        ({ provenance }) => provenance.capability === "pdf" && provenance.appId === app.id,
+      );
+      const artifacts = new Set(files.flatMap(({ provenance }) => provenance.artifacts));
+      expect(artifacts, `pdf/${app.id}`).toEqual(new Set());
+      expect(
+        files.some(
+          ({ physicalPath }) =>
+            physicalPath.endsWith("/app/pdf/page.tsx") ||
+            physicalPath === "apps/web/src/routes/pdf.tsx" ||
+            physicalPath === "apps/mobile/app/pdf.tsx" ||
+            physicalPath === "apps/desktop/src/renderer/routes/pdf.tsx",
+        ),
+        `pdf page/${app.id}`,
+      ).toBe(false);
     }
   });
 });

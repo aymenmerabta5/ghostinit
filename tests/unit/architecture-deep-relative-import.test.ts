@@ -84,7 +84,7 @@ describe("deep relative application imports", () => {
     );
   });
 
-  test("allows shallow, config, Eve, and cross-root relative imports", async () => {
+  test("allows shallow, config, Agent, and cross-root relative imports", async () => {
     packageFile(
       "apps/web/src/routes/admin/page.ts",
       'import { value } from "../../lib/value"; export { value };\n',
@@ -117,10 +117,10 @@ describe("deep relative application imports", () => {
     );
 
     packageFile(
-      "apps/eve/agent/a/b/c/task.ts",
+      "apps/harness/agent/a/b/c/task.ts",
       'import { value } from "../../../lib/value"; export { value };\n',
     );
-    file("apps/eve/agent/lib/value.ts");
+    file("apps/harness/agent/lib/value.ts");
     packageFile(
       "apps/mobile/app/a/b/c/page.ts",
       'import { value } from "../../../shared/value"; export { value };\n',

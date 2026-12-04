@@ -188,10 +188,10 @@ describe("Convex Better Auth email ownership", () => {
       { dryRun: true },
     );
     for (const path of [
-      "apps/mobile/app/(auth)/sign-in.tsx",
-      "apps/mobile/app/(auth)/sign-up.tsx",
-      "apps/desktop/src/renderer/routes/sign-in.tsx",
-      "apps/desktop/src/renderer/routes/sign-up.tsx",
+      "apps/mobile/app/auth/sign-in.tsx",
+      "apps/mobile/app/auth/sign-up.tsx",
+      "apps/desktop/src/renderer/routes/auth/sign-in.tsx",
+      "apps/desktop/src/renderer/routes/auth/sign-up.tsx",
     ]) {
       const source = read(files, path);
       expect(parseSync(path, source).errors, path).toEqual([]);

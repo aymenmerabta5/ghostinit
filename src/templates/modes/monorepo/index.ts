@@ -39,7 +39,7 @@ import { shellFiles } from "../../shell.js";
 import { toolingFiles } from "../../tooling.js";
 import { isDependencyAuditToolingFile } from "../../tooling/dependency-audit.js";
 import { integrateAdapterFiles } from "../../adapters/integration.js";
-import { integrateEveSecurityFiles } from "../../eve/security/index.js";
+import { integrateHarnessSecurityFiles } from "../../harness/security/index.js";
 import { capabilityClientFiles } from "../../apps/capability-clients/index.js";
 import { composeRequestLocalizedPages } from "../../apps/fragments/request-localized-page.js";
 
@@ -89,7 +89,7 @@ export function monorepoFiles(
       api: config.api,
       email: config.email,
       analytics: config.analytics,
-      eve: config.eve,
+      agent: config.agent,
       i18n: config.i18n,
       pdf: config.pdf,
       messaging: config.messaging,
@@ -99,10 +99,10 @@ export function monorepoFiles(
       jobs: config.jobs,
     });
 
-  const hasEve = Boolean(
-    hasAddon(addonMap, "eve") ||
-    (config.features ?? []).includes("eve" as FeatureName) ||
-    config.eve,
+  const hasHarness = Boolean(
+    hasAddon(addonMap, "agent") ||
+    (config.features ?? []).includes("agent" as FeatureName) ||
+    config.agent,
   );
   const hasI18n = Boolean(
     hasAddon(addonMap, "i18n") ||
@@ -160,7 +160,7 @@ export function monorepoFiles(
   const hasBilling = effectiveBilling.length > 0 || hasAddon(addonMap, "billing");
   const hasApi =
     requestedApi ||
-    (hasEve && requestedAuth) ||
+    (hasHarness && requestedAuth) ||
     hasBilling ||
     hasMessaging ||
     hasStorage ||
@@ -204,7 +204,7 @@ export function monorepoFiles(
       effectiveApps,
       hasNotifications,
       hasCache,
-      hasEve,
+      hasHarness,
       deploy,
     ),
     ...databaseComposerFiles(config.name, runtime, compositionAddons, effectiveDatabase),
@@ -241,7 +241,7 @@ export function monorepoFiles(
       config.name,
       runtime,
       compositionAddons,
-      hasEve,
+      hasHarness,
       hasI18n,
       effectiveFramework,
       hasEmail,
@@ -291,7 +291,7 @@ export function monorepoFiles(
   const enrichedAgents = agentsComposerFiles(
     config.name,
     effectiveBilling,
-    hasEve,
+    hasHarness,
     hasI18n,
     effectiveFramework,
     hasEmail,
@@ -337,7 +337,6 @@ export function monorepoFiles(
     );
     filteredFiles = filteredFiles.filter(
       (f) =>
-        !f.path.includes("apps/web/src/app/(auth)") &&
         !f.path.includes("apps/web/src/app/auth") &&
         !f.path.includes("sign-in") &&
         !f.path.includes("sign-up") &&
@@ -492,10 +491,10 @@ export function monorepoFiles(
     );
   }
 
-  filteredFiles = integrateEveSecurityFiles(filteredFiles, {
+  filteredFiles = integrateHarnessSecurityFiles(filteredFiles, {
     auth: hasAuth,
     database: effectiveDatabase,
-    eve: hasEve,
+    agent: hasHarness,
     framework: effectiveFramework,
     mode,
     web: hasWeb,

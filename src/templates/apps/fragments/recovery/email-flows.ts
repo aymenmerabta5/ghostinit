@@ -13,8 +13,8 @@ export function emailFlowViewContent(
       : 'import Link from "next/link";';
   const homeLink =
     router === "tanstack"
-      ? '<Link to="/sign-in">{t("emailFlow.backSignIn")}</Link>'
-      : '<Link href="/sign-in">{t("emailFlow.backSignIn")}</Link>';
+      ? '<Link to="/auth/sign-in">{t("emailFlow.backSignIn")}</Link>'
+      : '<Link href="/auth/sign-in">{t("emailFlow.backSignIn")}</Link>';
   const catalogKey = kind === "magic-link" ? "magicLink" : "verifyEmail";
   const successKey = kind === "magic-link" ? "magicLinkSuccess" : "verifyEmailSuccess";
   return `"use client";
@@ -52,7 +52,7 @@ export function emailFlowPageContent(
 }
 
 export function emailFlowFiles(router: RouterType = "next"): TemplateFile[] {
-  const base = router === "tanstack" ? "apps/web/src/routes" : "apps/web/src/app";
+  const base = router === "tanstack" ? "apps/web/src/routes/auth" : "apps/web/src/app/auth";
   return [
     file(
       router === "tanstack" ? `${base}/magic-link.tsx` : `${base}/magic-link/page.tsx`,

@@ -44,7 +44,7 @@ export function projectConfigToDesired(project: ProjectConfig): DesiredProjectCo
     project.storage === true ||
     project.cache === "redis" ||
     project.pdf === true ||
-    project.eve === true ||
+    project.agent === true ||
     project.notifications === true ||
     project.featureFlags === "posthog" ||
     project.jobs === true ||
@@ -80,7 +80,7 @@ export function projectConfigToDesired(project: ProjectConfig): DesiredProjectCo
       analytics,
       i18n: project.i18n === true || project.features.includes("i18n"),
       pdf: project.pdf === true,
-      eve: project.eve === true || project.features.includes("eve"),
+      agent: project.agent === true || project.features.includes("agent"),
       notifications: project.notifications === true,
       featureFlags: project.featureFlags === "posthog" ? { provider: "posthog" as const } : false,
       jobs: project.jobs === true ? { userFacingApi: project.jobsUserFacingApi ?? false } : false,
@@ -134,7 +134,7 @@ export function desiredToProjectConfig(
     api,
     email,
     analytics,
-    eve: resolvedCapabilities?.eve ?? capabilities.eve === true,
+    agent: resolvedCapabilities?.agent ?? capabilities.agent === true,
     i18n: resolvedCapabilities?.i18n ?? capabilities.i18n === true,
     pdf: resolvedCapabilities?.pdf ?? capabilities.pdf === true,
     messaging: resolvedCapabilities?.messaging ?? capabilities.messaging === true,

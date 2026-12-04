@@ -28,7 +28,7 @@ export interface ExpoCapabilities {
   hasBilling: boolean;
   hasAnalytics: boolean;
   hasEmail: boolean;
-  hasEve: boolean;
+  hasHarness: boolean;
   hasI18n: boolean;
   hasNotifications: boolean;
   hasMessaging: boolean;
@@ -46,8 +46,8 @@ function resolveHasFeature(input: ExpoFeatureInput = false, feature: string): bo
   return Boolean(rec[feature]?.inUse);
 }
 
-function resolveHasEve(input: ExpoFeatureInput = false): boolean {
-  return resolveHasFeature(input, "eve");
+function resolveHasHarness(input: ExpoFeatureInput = false): boolean {
+  return resolveHasFeature(input, "agent");
 }
 
 function resolveHasI18n(input: ExpoFeatureInput = false): boolean {
@@ -70,7 +70,7 @@ export function resolveExpoBillingProviders(
  */
 export function resolveExpoCapabilities(
   input: ExpoFeatureInput = false,
-  allowTanstackEve = false,
+  allowTanstackHarness = false,
 ): ExpoCapabilities {
   if (Array.isArray(input)) {
     return {
@@ -79,7 +79,7 @@ export function resolveExpoCapabilities(
       hasBilling: resolveExpoBillingProviders(input).length > 0,
       hasAnalytics: true,
       hasEmail: true,
-      hasEve: false,
+      hasHarness: false,
       hasI18n: false,
       hasNotifications: false,
       hasMessaging: false,
@@ -97,7 +97,7 @@ export function resolveExpoCapabilities(
       hasBilling: true,
       hasAnalytics: true,
       hasEmail: true,
-      hasEve: resolveHasEve(input),
+      hasHarness: resolveHasHarness(input),
       hasI18n: resolveHasI18n(input),
       hasNotifications: resolveHasFeature(input, "notifications"),
       hasMessaging: resolveHasFeature(input, "messaging"),
@@ -112,11 +112,11 @@ export function resolveExpoCapabilities(
   const hasBilling = resolveExpoBillingProviders(input).length > 0;
   const hasApi = hasAddon(input, "api") || hasBilling;
   const hasAuth = hasAddon(input, "auth") || hasBilling;
-  const hasEve =
-    hasAddon(input, "eve") &&
+  const hasHarness =
+    hasAddon(input, "agent") &&
     hasApi &&
     hasAuth &&
-    (allowTanstackEve || !hasAddon(input, "tanstack-start")) &&
+    (allowTanstackHarness || !hasAddon(input, "tanstack-start")) &&
     !hasAddon(input, "database:none");
 
   return {
@@ -125,7 +125,7 @@ export function resolveExpoCapabilities(
     hasBilling,
     hasAnalytics: hasAddon(input, "analytics"),
     hasEmail: hasAddon(input, "email"),
-    hasEve,
+    hasHarness,
     hasI18n: hasAddon(input, "i18n"),
     hasNotifications: hasAddon(input, "notifications"),
     hasMessaging: hasAddon(input, "messaging"),
@@ -159,18 +159,19 @@ export function uniwindTypesDtsSingle(): TemplateFile {
 
 export function expoCoreFiles(
   runtime: "node" | "bun" = "bun",
-  hasEveInput: ExpoFeatureInput = false,
+  hasHarnessInput: ExpoFeatureInput = false,
   hasI18nInput: ExpoFeatureInput = false,
 ): TemplateFile[] {
-  const hasEve = resolveHasEve(hasEveInput);
-  const hasI18n = resolveHasI18n(hasI18nInput ?? hasEveInput);
-  const effectiveHasI18n = typeof hasEveInput !== "boolean" ? resolveHasI18n(hasEveInput) : hasI18n;
+  const hasHarness = resolveHasHarness(hasHarnessInput);
+  const hasI18n = resolveHasI18n(hasI18nInput ?? hasHarnessInput);
+  const effectiveHasI18n =
+    typeof hasHarnessInput !== "boolean" ? resolveHasI18n(hasHarnessInput) : hasI18n;
   const capabilities = {
-    ...resolveExpoCapabilities(hasEveInput, true),
+    ...resolveExpoCapabilities(hasHarnessInput, true),
     hasI18n: effectiveHasI18n,
   };
   return [
-    webPackageMobile(runtime, hasEve, effectiveHasI18n, capabilities),
+    webPackageMobile(runtime, hasHarness, effectiveHasI18n, capabilities),
     appJson(capabilities),
     babelConfig(),
     metroConfig(),
@@ -206,7 +207,7 @@ describe("mobile app config", () => {
 
 export function webPackageMobile(
   runtime: "node" | "bun" = "bun",
-  _hasEve = false,
+  _hasHarness = false,
   _hasI18n = false,
   capabilities: ExpoCapabilities = {
     hasApi: true,
@@ -214,7 +215,7 @@ export function webPackageMobile(
     hasBilling: true,
     hasAnalytics: true,
     hasEmail: true,
-    hasEve: false,
+    hasHarness: false,
     hasI18n: false,
     hasNotifications: false,
     hasMessaging: false,

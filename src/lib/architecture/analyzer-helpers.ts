@@ -132,7 +132,7 @@ export function isServerOnlyImport(resolution: ResolvedImport): boolean {
     /(?:^|\/)src\/lib\/env\/server(?:-schema)?\.[cm]?[jt]s$/.test(target) ||
     /(?:^|\/)packages\/database(?:\/|$)/.test(target) ||
     /\/billing\/(?:src\/)?providers\//.test(target) ||
-    /(?:^|\/)apps\/eve\//.test(target) ||
+    /(?:^|\/)apps\/harness\//.test(target) ||
     /(?:^|\/)src\/(?:main|preload)\.[cm]?[jt]s$/.test(target)
   );
 }

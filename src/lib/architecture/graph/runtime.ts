@@ -88,7 +88,7 @@ function isServerPath(path: string): boolean {
   // The client function-reference protocol is parsed and its import edges remain checked.
   if (path === "convex/_generated/api.js") return false;
   return (
-    /(?:^|\/)(?:server|backend|convex|eve)(?:\/|$)/.test(path) ||
+    /(?:^|\/)(?:server|backend|convex|harness)(?:\/|$)/.test(path) ||
     /(?:^|\/)packages\/api(?:\/|$)/.test(path) ||
     /(?:^|\/)(?:app|routes)\/api(?:\/|$)/.test(path) ||
     /(?:^|\/)apps\/desktop\/src\/(?:main|preload)(?:\/|$)/.test(path) ||

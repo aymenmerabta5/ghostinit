@@ -10,7 +10,7 @@
 
 ### tanstack-start
 
-- Vite 7 + Nitro 3, file-based router `src/routes`, server functions `createServerFn`, `getRequestHeaders`, outputs `.output/** dist/**`, env `VITE_*` client, auth `tanstackStartCookies()` Better Auth plugin vs Next `nextCookies()`, same oRPC contract-first, same webhook `request.arrayBuffer()` standard Fetch API, web development defaults to port 3000; selected Eve runs as a private companion.
+- Vite 7 + Nitro 3, file-based router `src/routes`, server functions `createServerFn`, `getRequestHeaders`, outputs `.output/** dist/**`, env `VITE_*` client, auth `tanstackStartCookies()` Better Auth plugin vs Next `nextCookies()`, same oRPC contract-first, same webhook `request.arrayBuffer()` standard Fetch API, web development defaults to port 3000; selected Agent runs as a private companion.
 - Framework entrypoints are classified by their exact paths; their imports remain subject to applicable architecture and client/server boundary checks.
 
 Choose via:
@@ -107,22 +107,22 @@ GhostInit is preset-first with opt-in addons. `coreAddons` (lint, format, t3env,
 
 ### Presets
 
-- **saas** (default): Auth + DB (postgres) + API + Email + Analytics enabled. Billing/cache/eve/i18n optional via `--with-*`/`--billing`/`--cache`. Interactive: framework, database, billing, apps, eve/i18n. `ghostinit create my-app --yes` → saas. `ghostinit create my-app --preset saas --billing stripe --with-cache --with-eve --yes`
+- **saas** (default): Auth + DB (postgres) + API + Email + Analytics enabled. Billing/cache/agent/i18n optional via `--with-*`/`--billing`/`--cache`. Interactive: framework, database, billing, apps, agent/i18n. `ghostinit create my-app --yes` → saas. `ghostinit create my-app --preset saas --billing stripe --with-cache --with-agent --yes`
 - **frontend**: Minimal frontend only: `apps/web` (+ mobile when stack=expo/both) + `packages/ui` + `packages/config` + `tooling` + supporting contracts/kernel etc. (~134 files vs saas ~216). Database defaults to `none` (stub emits `packages/database` stub so `@repo/database` resolves), all addons disabled unless explicit `--with-*`. Interactive: mode + stack (nextjs|tanstack-start|expo|both) only. `ghostinit create my-app --preset frontend --stack nextjs --yes`
-- **custom**: Full control: all addons off by default (auth/api/email/analytics/cache/eve/i18n false, database none). Pick via `--with-auth --with-api --with-email --with-analytics --with-cache --with-eve --with-i18n` plus `--billing/--database/--framework/--apps`. Interactive: 7-toggle addon checklist (auth, api, email, analytics, cache/eve/i18n) + billing + framework + database + apps. `ghostinit create my-app --preset custom --with-auth --with-api --with-cache --cache redis --database postgres --yes`
+- **custom**: Full control: all addons off by default (auth/api/email/analytics/cache/agent/i18n false, database none). Pick via `--with-auth --with-api --with-email --with-analytics --with-cache --with-agent --with-i18n` plus `--billing/--database/--framework/--apps`. Interactive: 7-toggle addon checklist (auth, api, email, analytics, cache/agent/i18n) + billing + framework + database + apps. `ghostinit create my-app --preset custom --with-auth --with-api --with-cache --cache redis --database postgres --yes`
 
 Cache: `--cache redis` (alias `upstash`, `upstash-redis`) or `--with-cache` → catalog-pinned Upstash Redis over HTTP + memory fallback when `UPSTASH_REDIS_REST_URL=REPLACE_WITH_...`. Auth requires DB: `--with-auth` + `--database none` → validation error `Auth requires a database (postgres or convex)`.
 
 ### Addons
 
-#### eve
+#### agent
 
-Eve is an opt-in application capability. Exact Eve, AI SDK, and Vercel Connect versions come from `packages/versions`; selected outputs include the Eve runtime and framework integration. Contributor guidance is generated from the resolved project configuration for every project. Use `--with-eve`; the older `--features eve` alias remains supported.
+Agent is an opt-in application capability. Exact `eve`, AI SDK, and Vercel Connect versions come from `packages/versions`; selected outputs include the eve runtime and framework integration. Contributor guidance is generated from the resolved project configuration for every project. Use `--with-agent`; the older `--with-eve` and `--features eve` aliases remain supported.
 
 ```bash
-ghostinit create my-app --preset custom --with-eve --yes
-ghostinit create my-app --preset saas --with-eve --yes          # saas + eve
-ghostinit create my-app --features eve --yes                     # deprecated alias still works
+ghostinit create my-app --preset custom --with-agent --yes
+ghostinit create my-app --preset saas --with-agent --yes         # saas + agent
+ghostinit create my-app --features agent --yes
 ```
 
 #### i18n
@@ -137,13 +137,13 @@ ghostinit create my-app --features i18n --yes                    # alias
 Combo via addons:
 
 ```bash
-ghostinit create my-app --preset custom --with-eve --with-i18n --yes
-ghostinit create my-app --with-eve --with-i18n --yes             # custom implicitly or via saas with flags
+ghostinit create my-app --preset custom --with-agent --with-i18n --yes
+ghostinit create my-app --with-agent --with-i18n --yes           # custom implicitly or via saas with flags
 # alias combo still works:
-ghostinit create my-app --features eve,i18n --yes
+ghostinit create my-app --features agent,i18n --yes
 ```
 
-All addons optional, false default (except saas preset forces auth/api/email/analytics true). Parsed case-insensitive deduped via `parseFeaturesInput()` for alias and `parseCacheInput()` for cache. Unknown partially tolerated forward-compat (`eve,unknown` → `eve`), fully unknown (`unknownOnly`) throws ValidationError. Same for billing.
+All addons optional, false default (except saas preset forces auth/api/email/analytics true). Parsed case-insensitive deduped via `parseFeaturesInput()` for alias and `parseCacheInput()` for cache. Unknown partially tolerated forward-compat (`agent,unknown` → `agent`), fully unknown (`unknownOnly`) throws ValidationError. Same for billing.
 
 #### Other addons
 
@@ -169,16 +169,16 @@ ghostinit create my-app --mode single --apps mobile --preset frontend --database
 ## Combinations Examples
 
 - Algeria SaaS local: `chargily + postgres + nextjs + monorepo + apps web`
-- Algeria+Global dual: `chargily,stripe + postgres + nextjs + monorepo + eve + apps web`
-- Global open-source MoR: `polar + postgres + nextjs + eve + apps web`
-- Global plus Algeria/manual: `stripe,chargily,manual + postgres + nextjs + monorepo + eve,i18n + apps web`
+- Algeria+Global dual: `chargily,stripe + postgres + nextjs + monorepo + agent + apps web`
+- Global open-source MoR: `polar + postgres + nextjs + agent + apps web`
+- Global plus Algeria/manual: `stripe,chargily,manual + postgres + nextjs + monorepo + agent,i18n + apps web`
 - TanStack edge: `tanstack-start + postgres + stripe + monorepo + apps web`
 - Minimal: `none billing + postgres + nextjs + single + apps web` or `none + none DB + nextjs + single`
 - Mobile-only: `none database + preset frontend + apps mobile` → Expo SDK 57 without a backend; select monorepo `web,mobile` for server-backed capabilities
 - Both apps: `postgres + monorepo + apps both` → `apps/web + apps/mobile` shared backend port 3000
 - Both + TanStack web: `tanstack-start + postgres + monorepo + apps both`
 - Single mobile: `single + apps mobile + preset frontend` → flat Expo app.json + client-only `app/` and `src/`.
-- Cross-platform SaaS: `stripe + postgres + monorepo + apps both + eve`
+- Cross-platform SaaS: `stripe + postgres + monorepo + apps both + agent`
 
 Important blocked combos:
 
@@ -211,7 +211,7 @@ If you add new client var manually, add to turbo globalEnv too to invalidate cac
 - Need realtime sync → consider `convex` (or postgres + realtime addon later)
 - Algeria market → include `chargily` + `stripe` dual
 - Global SaaS → choose one of `stripe`, `paddle` or `polar`; optionally add `chargily` and/or `manual`
-- Need AI durable agents → `eve`
+- Need AI durable agents → `agent`
 - Need multi-language → `i18n`
 - Experiment quickly → `single + postgres + nextjs + none billing + apps web`
 - Mobile app needed → `apps mobile` alone or `apps both` for web+mobile monorepo

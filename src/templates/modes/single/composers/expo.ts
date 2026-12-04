@@ -18,7 +18,7 @@ import { identityPureClientFiles } from "../../../apps/fragments/auth/client-val
 import { platformSurfaceTranslationFiles } from "../../../apps/fragments/platform-surface-translations.js";
 import { nativeFormFieldFiles } from "../../../apps/fragments/native-form-fields.js";
 import { emailFiles } from "../../../email.js";
-import { eveFiles as genEveFiles } from "../../../eve.js";
+import { harnessFiles as genHarnessFiles } from "../../../harness.js";
 
 import { singlePackageJsonExpo } from "../package.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
@@ -38,10 +38,10 @@ import {
 } from "../../../apps/fragments/identity-workspace/index.js";
 import { expoAnalyticsFiles } from "../../../apps/fragments/expo/analytics.js";
 import {
-  eveProtocolAcceptanceFile,
-  eveProtocolFile,
-  expoEveFiles,
-} from "../../../apps/fragments/eve/index.js";
+  harnessProtocolAcceptanceFile,
+  harnessProtocolFile,
+  expoHarnessFiles,
+} from "../../../apps/fragments/harness/index.js";
 import { platformI18nFiles } from "../../../apps/fragments/platform-i18n.js";
 import { expoMarketingFiles } from "../../../apps/fragments/expo/marketing.js";
 import { expoAuthFeatureFiles } from "../../../apps/fragments/auth/native.js";
@@ -409,7 +409,7 @@ interface SingleExpoCapabilities {
   hasAnalytics: boolean;
   hasMessaging: boolean;
   hasStorage: boolean;
-  hasEve: boolean;
+  hasHarness: boolean;
   hasI18n: boolean;
   hasNotifications: boolean;
   hasFeatureFlags: boolean;
@@ -421,7 +421,7 @@ function singleExpoPackageContent(
   projectName: string,
   runtime: "node" | "bun",
   effectiveBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   capabilities: SingleExpoCapabilities,
 ): string {
@@ -430,7 +430,7 @@ function singleExpoPackageContent(
       projectName,
       runtime,
       effectiveBilling,
-      hasEve,
+      hasHarness,
       hasI18n,
       capabilities.isConvex,
       capabilities.isNone,
@@ -512,10 +512,10 @@ function singleMobileGlobalCssContent(): string {
 function singleHeaderContent(
   hasBilling: boolean,
   hasI18n: boolean,
-  hasEve: boolean,
+  hasHarness: boolean,
   hasPdf: boolean,
 ): string {
-  const content = expoHeaderContent(hasI18n, hasEve, hasPdf);
+  const content = expoHeaderContent(hasI18n, hasHarness, hasPdf);
   if (hasBilling) return content;
   const billingLabel = hasI18n ? '{t("billing")}' : "Billing";
   return content.replace(
@@ -533,7 +533,7 @@ export function buildExpoFiles(
   projectName: string,
   runtime: "node" | "bun",
   effectiveBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   secrets: RootSecrets,
   addonMap: AddonInstallerMap,
@@ -549,14 +549,14 @@ export function buildExpoFiles(
   // Single native mode has no generated or selected backend host. Its server-backed
   // Family C clients remain unreachable until a remote-host contract exists.
   const hasStorage = false;
-  const effectiveHasEve = hasEve || hasAddon(addonMap, "eve");
+  const effectiveHasHarness = hasHarness || hasAddon(addonMap, "agent");
   const effectiveHasI18n = hasI18n || hasAddon(addonMap, "i18n");
   const hasNotifications = false;
   const hasFeatureFlags = false;
   const hasJobs = false;
   const hasPdf = hasAddon(addonMap, "pdf");
-  const hasEveClient =
-    effectiveHasEve && hasApi && hasAuth && !hasAddon(addonMap, "tanstack-start") && !isNone;
+  const hasHarnessClient =
+    effectiveHasHarness && hasApi && hasAuth && !hasAddon(addonMap, "tanstack-start") && !isNone;
   const capabilities: SingleExpoCapabilities = {
     hasApi,
     hasAuth,
@@ -567,7 +567,7 @@ export function buildExpoFiles(
     hasAnalytics,
     hasMessaging,
     hasStorage,
-    hasEve: hasEveClient,
+    hasHarness: hasHarnessClient,
     hasI18n: effectiveHasI18n,
     hasNotifications,
     hasFeatureFlags,
@@ -583,7 +583,7 @@ export function buildExpoFiles(
         projectName,
         runtime,
         effectiveBilling,
-        effectiveHasEve,
+        effectiveHasHarness,
         effectiveHasI18n,
         capabilities,
       ),
@@ -682,11 +682,11 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     files.push(file("src/lib/query-auth-scope.ts", canonicalQueryAuthHookContent()));
   }
   if (hasAnalytics) files.push(...expoAnalyticsFiles("single"));
-  if (hasEveClient) {
+  if (hasHarnessClient) {
     files.push(
-      eveProtocolFile("expo", "single"),
-      ...expoEveFiles("single", effectiveHasI18n),
-      eveProtocolAcceptanceFile("expo", "single"),
+      harnessProtocolFile("expo", "single"),
+      ...expoHarnessFiles("single", effectiveHasI18n),
+      harnessProtocolAcceptanceFile("expo", "single"),
     );
   }
   if (effectiveHasI18n) files.push(...platformI18nFiles("expo", "single"));
@@ -713,7 +713,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     files.push(
       ...expoShellFeatureFiles(
         "src",
-        singleHeaderContent(hasBilling, effectiveHasI18n, hasEveClient, capabilities.hasPdf),
+        singleHeaderContent(hasBilling, effectiveHasI18n, hasHarnessClient, capabilities.hasPdf),
         effectiveHasI18n,
       ),
     );
@@ -823,7 +823,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
       framework: "nextjs",
       hasWeb: false,
       hasMobile: true,
-      hasEve: effectiveHasEve,
+      hasHarness: effectiveHasHarness,
     }),
   );
   files.push(
@@ -837,7 +837,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
         framework: "nextjs",
         hasWeb: false,
         hasMobile: true,
-        hasEve: effectiveHasEve,
+        hasHarness: effectiveHasHarness,
       },
       hasEmail,
     ),
@@ -860,13 +860,13 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     files.push(...emailFiles({ mode: "single", runtime, i18n: effectiveHasI18n }, runtime));
   }
 
-  if (effectiveHasEve) {
-    const eveRaw = genEveFiles(projectName, runtime, effectiveBilling);
-    const eveMapped = eveRaw.map((f) => ({
-      path: f.path.replace(/^apps\/eve\//, "agent/"),
+  if (effectiveHasHarness) {
+    const harnessRaw = genHarnessFiles(projectName, runtime, effectiveBilling);
+    const harnessMapped = harnessRaw.map((f) => ({
+      path: f.path.replace(/^apps\/harness\//, "agent/"),
       content: f.content,
     }));
-    const filtered = eveMapped.filter((f) => f.path !== "agent/tsconfig.json");
+    const filtered = harnessMapped.filter((f) => f.path !== "agent/tsconfig.json");
     filtered.push(
       file(
         "agent/tsconfig.json",

@@ -270,11 +270,11 @@ describe("single Next boundary contracts", () => {
   test("uses catalog-pinned Better Auth inferred contracts without type escapes", () => {
     const affectedPaths = [
       "src/components/ui/form.tsx",
-      "src/app/sign-in/page.tsx",
+      "src/app/auth/sign-in/page.tsx",
       "src/components/auth/sign-in-form.tsx",
       "src/components/auth/sign-up-form.tsx",
-      "src/app/forgot-password/page.tsx",
-      "src/app/reset-password/page.tsx",
+      "src/app/auth/forgot-password/page.tsx",
+      "src/app/auth/reset-password/page.tsx",
       "src/app/2fa/page.tsx",
       "src/features/settings/profile-card.tsx",
       "src/features/settings/two-factor-card.tsx",

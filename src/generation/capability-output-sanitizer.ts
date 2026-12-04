@@ -123,7 +123,7 @@ function keepFeatureFile(path: string, config: ResolvedProjectConfig): boolean {
   }
   if (
     !capabilities.messaging &&
-    !capabilities.eve &&
+    !capabilities.agent &&
     /^(?:apps\/web\/)?src\/components\/ui\/chat(?:\/.*)?\.tsx$/.test(path)
   ) {
     return false;

@@ -44,11 +44,12 @@ function webSurfacePaths(
   if (capability === "notifications") {
     return clientFeature("notifications", ["queries.ts", "mutations.ts"]);
   }
-  if (capability === "storage") return clientFeature("storage", ["mutations.ts"]);
   if (capability === "featureFlags") return clientFeature("feature-flags", ["queries.ts"]);
   if (capability === "jobs") return clientFeature("jobs", ["queries.ts", "mutations.ts"]);
   if (capability === "auth") {
-    const signIn = next ? `${root}src/app/sign-in/page.tsx` : `${root}src/routes/sign-in.tsx`;
+    const signIn = next
+      ? `${root}src/app/auth/sign-in/page.tsx`
+      : `${root}src/routes/auth/sign-in.tsx`;
     const settings = next ? `${root}src/app/settings/page.tsx` : `${root}src/routes/settings.tsx`;
     return {
       route: [signIn, ...(database === "postgres" ? [settings] : [])],
@@ -88,14 +89,7 @@ function webSurfacePaths(
       adapter: [`${root}src/lib/translations.ts`],
     };
   }
-  if (capability === "pdf") {
-    const route = next ? `${root}src/app/pdf/page.tsx` : `${root}src/routes/pdf.tsx`;
-    return {
-      route: [route],
-      adapter: root ? [route] : [`${root}src/hooks/usePdf.ts`],
-    };
-  }
-  if (capability === "eve") {
+  if (capability === "agent") {
     const page = next ? `${root}src/app/agent/page.tsx` : `${root}src/routes/agent.tsx`;
     return { route: [page], adapter: [page] };
   }
@@ -121,7 +115,6 @@ function nativeSurfacePaths(
   if (capability === "notifications") {
     return nativeFeature("notifications", ["queries.ts", "mutations.ts"]);
   }
-  if (capability === "storage") return nativeFeature("storage", ["mutations.ts"]);
   if (capability === "featureFlags") return nativeFeature("feature-flags", ["queries.ts"]);
   if (capability === "jobs") return nativeFeature("jobs", ["queries.ts", "mutations.ts"]);
   if (capability === "messaging" && database !== "none") {
@@ -149,13 +142,13 @@ function nativeSurfacePaths(
   }
   if (capability === "auth" && target === "expo") {
     return {
-      route: [`${root}app/(auth)/sign-in.tsx`],
+      route: [`${root}app/auth/sign-in.tsx`],
       adapter: [`${root}src/lib/auth-client.ts`],
     };
   }
   if (capability === "auth") {
     return {
-      route: [`${root}src/renderer/routes/sign-in.tsx`],
+      route: [`${root}src/renderer/routes/auth/sign-in.tsx`],
       adapter: [`${root}src/renderer/lib/auth.ts`],
     };
   }
@@ -174,16 +167,16 @@ function nativeSurfacePaths(
     const i18n = `${root}src/lib/i18n.tsx`;
     return { route: [i18n], adapter: [i18n] };
   }
-  if (capability === "eve" && target === "expo") {
+  if (capability === "agent" && target === "expo") {
     return {
       route: [`${root}app/agent.tsx`],
-      adapter: [`${root}src/lib/eve-client.ts`],
+      adapter: [`${root}src/lib/harness-client.ts`],
     };
   }
-  if (capability === "eve") {
+  if (capability === "agent") {
     return {
       route: [`${root}src/renderer/routes/agent.tsx`],
-      adapter: [`${root}src/renderer/lib/eve-client.ts`],
+      adapter: [`${root}src/renderer/lib/harness-client.ts`],
     };
   }
   if (capability === "i18n") {

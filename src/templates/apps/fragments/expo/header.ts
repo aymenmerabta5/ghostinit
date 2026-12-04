@@ -3,7 +3,7 @@ import { file, type TemplateFile } from "../../../shared.js";
  * Expo header + sign-out fragments - RNR + Uniwind className, no StyleSheet, no hardcoded hex
  */
 
-export function expoHeaderContent(hasI18n = false, hasEve = false, hasPdf = false): string {
+export function expoHeaderContent(hasI18n = false, hasHarness = false, _hasPdf = false): string {
   const i18nImport = hasI18n ? 'import { LocaleSwitcher, useTranslations } from "@/lib/i18n";' : "";
   const i18nHook = hasI18n ? '  const t = useTranslations("header");\n' : "";
   const label = (key: string, fallback: string): string => (hasI18n ? `{t("${key}")}` : fallback);
@@ -50,8 +50,8 @@ ${i18nHook}  const router = useRouter();
             <Button size="icon" variant="secondary" accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Open account settings"'}} onPress={() => router.push("/settings")}><Text className="text-[11px] font-bold">{initials}</Text></Button>
           ) : (
             <View className="flex-row gap-2">
-              <Link href="/sign-in" asChild><Button variant="outline" size="sm"><Text>${label("signIn", "Sign in")}</Text></Button></Link>
-              <Link href="/sign-up" asChild><Button size="sm"><Text>${label("signUp", "Sign up")}</Text></Button></Link>
+              <Link href="/auth/sign-in" asChild><Button variant="outline" size="sm"><Text>${label("signIn", "Sign in")}</Text></Button></Link>
+              <Link href="/auth/sign-up" asChild><Button size="sm"><Text>${label("signUp", "Sign up")}</Text></Button></Link>
             </View>
           )}
         </View>
@@ -59,8 +59,7 @@ ${i18nHook}  const router = useRouter();
       {isAuthed ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-4 pb-2">
           <Link href="/dashboard" asChild><Button variant="ghost" size="sm"><Text>${label("dashboard", "Dashboard")}</Text></Button></Link>
-          ${hasEve ? `<Link href="/agent" asChild><Button variant="ghost" size="sm"><Text>${label("agent", "Agent")}</Text></Button></Link>` : ""}
-          ${hasPdf ? `<Link href="/pdf" asChild><Button variant="ghost" size="sm"><Text>${label("pdf", "PDF")}</Text></Button></Link>` : ""}
+          ${hasHarness ? `<Link href="/agent" asChild><Button variant="ghost" size="sm"><Text>${label("agent", "Agent")}</Text></Button></Link>` : ""}
           <Link href="/billing" asChild><Button variant="ghost" size="sm"><Text>${label("billing", "Billing")}</Text></Button></Link>
           <Link href="/settings" asChild><Button variant="ghost" size="sm"><Text>${label("settings", "Settings")}</Text></Button></Link>
         </ScrollView>

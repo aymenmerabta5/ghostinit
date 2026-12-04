@@ -40,7 +40,7 @@ function generate(
       email: true,
       i18n,
       analytics: false,
-      eve: false,
+      agent: false,
       billing: [],
       features: [],
     }),

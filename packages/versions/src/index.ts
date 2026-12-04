@@ -9,25 +9,76 @@
  * Registry and compatibility checks are enforced by `bun run check:versions`.
  */
 
-export const ghostinitVersion = "0.1.0" as const;
+export const ghostinitVersion = "0.1.1" as const;
+
+export type ReleaseAgeExceptionTarget = "expo" | "electron";
+
+export interface ReleaseAgeException {
+  readonly package: string;
+  readonly version: string;
+  readonly appliesTo: readonly ReleaseAgeExceptionTarget[];
+  readonly advisories: readonly string[];
+  readonly reason: string;
+  /** After this instant the exception cannot bypass the release-age gate. */
+  readonly expiresAt: string;
+}
 
 export interface SupplyChainPolicy {
   readonly minimumReleaseAgeSeconds: number;
+  readonly releaseAgeExceptions: readonly ReleaseAgeException[];
 }
 
-/** Minimum npm package age accepted by generated and host installs. */
+/**
+ * Minimum npm package age accepted by generated and host installs.
+ *
+ * Release-age exceptions are exact `package@version` records. They exist only
+ * while a security-fixed release is still inside the seven-day window and no
+ * older patched release exists. The matching override pins the same exact
+ * version, and the generated auditor rejects every other resolved version, so
+ * the name-based Bun exclusion cannot smuggle in an unreviewed release.
+ * Expired exceptions remain immutable pins but no longer bypass the age gate.
+ */
 export const supplyChain = {
   minimumReleaseAgeSeconds: 604800,
+  releaseAgeExceptions: [
+    {
+      package: "cross-spawn",
+      version: "7.1.2",
+      appliesTo: ["expo", "electron"],
+      advisories: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh"],
+      reason:
+        "The first patched 7.x release is still inside the seven-day window; 8.0.0 is ESM-only and outside the Node floor.",
+      expiresAt: "2026-12-19T00:00:00.000Z",
+    },
+    {
+      package: "tar",
+      version: "8.0.2",
+      appliesTo: ["electron"],
+      advisories: [
+        "GHSA-7c32-79xj-j3jp",
+        "GHSA-25mm-r35j-6hgm",
+        "GHSA-wpwg-r92p-fjjh",
+        "GHSA-rgjp-p5j7-w36x",
+        "GHSA-qv2w-fc3h-pm27",
+        "GHSA-p96f-8xj2-g85p",
+        "GHSA-mpg7-vg3p-wc3m",
+        "GHSA-mhqm-9wj8-w7r4",
+      ],
+      reason:
+        "tar 7.x has no patched release for the current extraction advisories; electron-builder 26.18.1 builds successfully with tar 8.0.2.",
+      expiresAt: "2026-12-19T00:00:00.000Z",
+    },
+  ],
 } as const satisfies SupplyChainPolicy;
 
 export const runtime = {
-  bun: "1.4.0",
+  bun: "1.4.5",
   node: "24.19.0", // LTS target; do not replace with the current non-LTS Node line
   // Match the selected Node LTS line even though DefinitelyTyped's latest tag follows Node 26.
   "@types/node": "24.19.1",
   // Bun toolchain declarations. Generated manifests emit `^${runtime.bun}`;
-  // the reviewed 1.4.0 line is held to match the pinned Bun toolchain.
-  "bun-types": "1.4.0",
+  // the reviewed 1.4.5 line is held to match the pinned Bun toolchain.
+  "bun-types": "1.4.5",
   "server-only": "0.0.1",
 } as const;
 
@@ -36,9 +87,9 @@ export const typescript = {
 } as const;
 
 export const nextStack = {
-  next: "16.3.8",
-  react: "19.3.0",
-  "react-dom": "19.3.0",
+  next: "16.4.6",
+  react: "19.3.1",
+  "react-dom": "19.3.1",
   "@types/react": "19.3.0",
   "@types/react-dom": "19.3.0",
 } as const;
@@ -51,7 +102,7 @@ export const expoReact = {
 } as const;
 
 export const database = {
-  "drizzle-orm": "0.45.3",
+  "drizzle-orm": "0.45.4",
   "drizzle-kit": "0.31.11",
   pg: "8.23.1",
   "@types/pg": "8.23.1",
@@ -64,30 +115,39 @@ export const convex = {
   // NONE of those exist in 0.8.7 — that mismatch made every Convex project fail
   // at module load, and `convex deploy` fail on a missing `/auth-config` subpath.
   //
-  // @convex-dev/better-auth@0.12.5 peers on convex ^1.25.0 and
-  // better-auth >=1.6.11 <1.7.0 (we pin the latest compatible 1.6.x). convex 1.23.0 additionally
-  // lacked the `compareValues` export the component imports at module top level.
-  convex: "1.46.0",
-  "@convex-dev/better-auth": "0.12.5",
+  // @convex-dev/better-auth@0.13.1 peers on convex ^1.25.0 and
+  // better-auth >=1.7.25 <1.8.0. The 0.12.x line cannot take the 1.7 auth
+  // group, and the 1.6 auth line is affected by the GHSA-965c-763c-88jm,
+  // GHSA-r4xp-prcw-77qf, and GHSA-q84f-53jg-9ppm advisories, so both move
+  // together. 0.13.1 keeps the 0.12 export surface used by the templates.
+  convex: "1.51.0",
+  "@convex-dev/better-auth": "0.13.1",
 } as const;
 
 export const auth = {
-  "better-auth": "1.6.33",
-  "@better-auth/core": "1.6.33",
+  // 1.7.29 is the registry latest but is younger than the seven-day release
+  // age policy; 1.7.28 is the newest eligible release and already carries the
+  // 1.7.7 security fixes for the advisories above.
+  "better-auth": "1.7.28",
+  "@better-auth/core": "1.7.28",
   // Passkeys moved to a dedicated official package in Better Auth 1.6.
   // Keep this exact pin aligned with better-auth so their plugin types agree.
-  "@better-auth/passkey": "1.6.33",
+  "@better-auth/passkey": "1.7.28",
   // Expo client plugin — must track the better-auth version above.
-  "@better-auth/expo": "1.6.33",
+  "@better-auth/expo": "1.7.28",
 } as const;
 
 export const orpc = {
-  "@orpc/server": "1.15.4",
-  "@orpc/contract": "1.15.4",
-  "@orpc/client": "1.15.4",
-  "@orpc/openapi": "1.15.4",
-  "@orpc/react-query": "1.15.4",
-  "@orpc/zod": "1.15.4",
+  "@orpc/server": "1.16.5",
+  "@orpc/contract": "1.16.5",
+  // Held: the only published stable 2.0.0 is a 2024 accidental release marked
+  // deprecated, and oRPC v2 itself is beta-only (2.0.0-beta.54). v2 also
+  // changes the wire format, so a migration must upgrade every client and
+  // server together. See evidence hold `orpc-v2-beta-only`.
+  "@orpc/client": "1.16.5",
+  "@orpc/openapi": "1.16.5",
+  "@orpc/react-query": "1.16.5",
+  "@orpc/zod": "1.16.5",
   // NOTE: @orpc/next is intentionally omitted. Its latest 1.14.11 release is
   // deprecated as an accidental v2 publish and points to an unpublished
   // 1.14.12. GhostInit uses RPCHandler route handlers directly and keeps
@@ -95,7 +155,7 @@ export const orpc = {
 } as const;
 
 export const validation = {
-  zod: "4.6.5",
+  zod: "4.6.7",
   "@t3-oss/env-nextjs": "0.13.11",
   // env-core is used for TanStack Start, where the public prefix is VITE_ rather
   // than the NEXT_PUBLIC_ that env-nextjs hardcodes.
@@ -103,12 +163,12 @@ export const validation = {
 } as const;
 
 export const tanstack = {
-  "@tanstack/react-query": "5.104.1",
+  "@tanstack/react-query": "5.108.4",
   "@tanstack/react-form": "1.33.5",
   // Keep every package that owns QueryClient types on the React Query line.
   // Mismatched private fields make QueryClient nominally incompatible.
-  "@tanstack/query-async-storage-persister": "5.104.1",
-  "@tanstack/query-persist-client-core": "5.104.1",
+  "@tanstack/query-async-storage-persister": "5.108.4",
+  "@tanstack/query-persist-client-core": "5.108.4",
 } as const;
 
 export const tanstackStart = {
@@ -126,10 +186,10 @@ export const tanstackStart = {
   // Vite 8 and carries the maintained h3 line. Its config and WebSocket runtime
   // APIs differ from 3.0.0, so keep this pin coupled to the generated Nitro
   // config/runtime compatibility tests.
-  vite: "7.3.6",
+  vite: "7.3.7",
   "@vitejs/plugin-react": "5.2.0",
   nitro: "3.0.260610-beta",
-  "@tailwindcss/vite": "4.3.3",
+  "@tailwindcss/vite": "4.3.5",
   "vite-tsconfig-paths": "6.1.1",
 } as const;
 
@@ -138,38 +198,41 @@ export const tanstackStart = {
  * admitted by the repository's seven-day release-age snapshot.
  */
 export const cloudflare = {
+  // Held on the OpenNext line whose packager range the reviewed Windows
+  // copyTracedFiles patch covers. 1.20.18 requires @opennextjs/aws 4.2.0, so
+  // moving there needs a rebased patch plus a fresh Worker runtime gate.
   "@opennextjs/cloudflare": "1.20.8",
   // Pinned by the reviewed Windows copyTracedFiles patch (see
   // OPENNEXT_AWS_WINDOWS_PATCH_* in src/templates/root/cloudflare.ts); rebase
   // the patch before moving off this release.
   "@opennextjs/aws": "4.1.0",
-  "@cloudflare/vite-plugin": "1.62.5",
+  "@cloudflare/vite-plugin": "1.70.1",
   // GHSA-rgj7-g3m4-5g8c: Miniflare's exact 0.35.2 pin needs the patched decoder.
   sharp: "0.35.5",
   dotenv: "17.4.2",
-  wrangler: "4.147.0",
+  wrangler: "4.168.0",
 } as const;
 
 export const styling = {
-  tailwindcss: "4.3.3",
-  "@tailwindcss/postcss": "4.3.3",
-  postcss: "8.5.28",
-  autoprefixer: "10.6.1", // only used if legacy pipeline required
+  tailwindcss: "4.3.5",
+  "@tailwindcss/postcss": "4.3.5",
+  postcss: "8.5.33",
+  autoprefixer: "10.7.0", // only used if legacy pipeline required
 } as const;
 
 export const ui = {
   "@fontsource-variable/geist": "5.3.0",
   "@fontsource-variable/geist-mono": "5.3.0",
   "@fontsource-variable/noto-sans-arabic": "5.3.0",
-  shadcn: "4.21.1",
-  "@base-ui/react": "1.8.0",
-  "lucide-react": "1.51.0",
+  shadcn: "4.23.0",
+  "@base-ui/react": "1.9.0",
+  "lucide-react": "1.79.0",
   clsx: "2.1.1",
-  "tailwind-merge": "3.7.0",
+  "tailwind-merge": "3.7.1",
   "class-variance-authority": "0.7.1",
   sonner: "2.0.8",
-  recharts: "3.10.1",
-  "react-is": "19.3.0",
+  recharts: "3.11.1",
+  "react-is": "19.3.1",
   "@types/react-is": "19.3.0",
   "next-themes": "0.4.6",
 } as const;
@@ -178,20 +241,20 @@ export const tooling = {
   // NOTE: no `biome` entry. This toolchain uses oxlint + oxfmt; the old
   // `biome: "2.5.3"` pin referenced the unscoped `biome` package on npm, which is
   // an unrelated project (Biome ships as @biomejs/biome), and nothing consumed it.
-  oxlint: "1.86.0",
-  oxfmt: "0.71.0",
-  turbo: "2.11.7",
+  oxlint: "1.95.0",
+  oxfmt: "0.80.0",
+  turbo: "2.11.13",
   husky: "9.1.7",
   // oxc-parser is breaking-change-prone (AST shape changes across minor).
   // Pin to exact version, no ^. Parser extraction in src/lib/architecture/parsers/imports.ts
   // must tolerate shape changes via defensive checks; only that file needs update on bump.
-  "oxc-parser": "0.152.0",
+  "oxc-parser": "0.160.0",
 } as const;
 
 export const testing = {
   "@electric-sql/pglite": "0.5.8",
   "@electric-sql/pglite-socket": "0.2.10",
-  playwright: "1.63.0",
+  playwright: "1.65.1",
 } as const;
 
 export const eve = {
@@ -199,16 +262,19 @@ export const eve = {
   // API (SandboxDefinition, justbash/vercel factories). Later 0.7x minors
   // restructured the sandbox exports; migrate deliberately, not by bump.
   eve: "0.44.4",
-  ai: "7.0.79",
-  "just-bash": "3.4.2",
-  "@vercel/connect": "1.0.0",
+  ai: "7.0.181",
+  // eve 0.44 peers just-bash ^3.1.0, so the 3.6 line stays inside its range.
+  "just-bash": "3.6.1",
+  // Agent transcript Markdown: streaming-safe GFM with Shiki code blocks.
+  streamdown: "2.8.1",
+  "@streamdown/code": "2.0.1",
 } as const;
 
 export const billing = {
   stripe: "22.6.2",
   "@chargily/chargily-pay": "2.1.0",
-  "@paddle/paddle-node-sdk": "3.10.0",
-  "@paddle/paddle-js": "1.6.5",
+  "@paddle/paddle-node-sdk": "3.12.0",
+  "@paddle/paddle-js": "1.6.6",
   "@polar-sh/sdk": "0.49.0",
   "@polar-sh/nextjs": "0.9.6",
 } as const;
@@ -218,39 +284,41 @@ export const analytics = {
   // (posthog-js 1.233.2, posthog-node 4.20.1), so `bun install` failed in every
   // generated project. Every replacement below is registry-validated; Node 5's
   // native-fetch/GZip transport requires the generated analytics runtime gate.
-  "posthog-js": "1.435.8",
+  "posthog-js": "1.454.2",
   "posthog-node": "5.55.0",
-  "posthog-react-native": "4.78.4",
+  "posthog-react-native": "4.87.2",
 } as const;
 
 export const email = {
-  resend: "6.32.0",
+  resend: "6.39.0",
   // React Email 6 consolidates components, rendering, and Tailwind exports.
   // The former components/tailwind packages are deprecated on npm.
-  "react-email": "6.11.0",
+  "react-email": "6.11.16",
 } as const;
 
 export const cache = {
-  "@upstash/redis": "1.39.0",
+  "@upstash/redis": "1.41.1",
 } as const;
 
 export const electron = {
-  electron: "44.5.1",
-  "electron-vite": "5.0.0",
-  // npm's `latest` tag lags at 26.15.3; `v26` is the maintained stable line.
-  "electron-builder": "26.17.0",
-  "electron-updater": "6.8.10",
-  "electron-store": "11.0.2",
+  // electron-vite 6 peers vite ^6 || ^7 || ^8, so it stays compatible with the
+  // Vite 7 line the TanStack Start app is validated on.
+  electron: "45.4.1",
+  "electron-vite": "6.0.0",
+  // npm's `latest` tag lags at 26.18.0; `v26` is the maintained stable line.
+  "electron-builder": "26.18.1",
+  "electron-updater": "6.8.12",
+  "electron-store": "12.0.0",
 } as const;
 
 export const i18n = {
-  "next-intl": "4.14.9",
+  "next-intl": "4.16.1",
 } as const;
 
 export const pdf = {
-  "@react-pdf/renderer": "4.9.0",
+  "@react-pdf/renderer": "4.9.1",
   "dejavu-fonts-ttf": "2.37.3",
-  pdfkit: "0.20.2",
+  pdfkit: "0.21.0",
   qrcode: "1.5.4",
   "@types/qrcode": "1.5.6",
 } as const;
@@ -258,7 +326,7 @@ export const pdf = {
 export const interactive = {
   // Must match the host package.json. Clack 1.x is ESM-only; the CLI loads it
   // lazily through a native dynamic import.
-  "@clack/prompts": "1.8.1",
+  "@clack/prompts": "1.9.0",
 } as const;
 
 export const postgresDocker = {
@@ -292,7 +360,7 @@ export const expo = {
   "react-native-safe-area-context": "5.7.0",
   "react-native-screens": "4.26.2",
   "react-native-gesture-handler": "2.32.0",
-  "react-native-web": "0.21.3",
+  "react-native-web": "0.21.4",
   "babel-preset-expo": "57.0.8",
 } as const;
 
@@ -305,19 +373,19 @@ export const worklets = {
 } as const;
 
 export const uniwind = {
-  uniwind: "1.12.1",
+  uniwind: "1.14.0",
   "tailwind-variants": "3.3.1",
   "tw-animate-css": "1.4.0",
 } as const;
 
 export const realtime = {
-  ws: "8.22.0",
+  ws: "8.23.0",
   "@types/ws": "8.18.2",
-  crossws: "0.4.12",
+  crossws: "0.4.17",
 } as const;
 
 export const storage = {
-  "@aws-sdk/client-s3": "3.1146.0",
+  "@aws-sdk/client-s3": "3.1176.0",
 } as const;
 
 /**
@@ -325,16 +393,23 @@ export const storage = {
  *
  * eve 0.44.4 exact-pins undici 8.9.0, which carries HIGH advisories with no
  * eligible upgrade path for the direct range. The flat undici override pins
- * every copy to the reviewed 8.10.2 line. http-cache-semantics floats on a
- * caret range, so without a floor a fresh resolution silently unbinds the
- * reviewed 4.2.0 patch; its override pins the reviewed release.
+ * every copy to the reviewed 8.13.1 line. http-cache-semantics floats on a
+ * caret range in the Electron toolchain, so its override pins the reviewed
+ * 4.3.0 release. That release carries upstream's status/Vary fixes; the 4.2.0
+ * advisory was withdrawn and needs no generated patch.
  * Deliberately outside `catalog`: these are override declarations, not
  * direct dependencies, and are audited as their own scopes. Flat (not
  * nested) overrides keep Bun on the v1/v2 lockfile the audit gates parse.
  */
 export const dependencyOverrides = {
-  undici: "8.10.2",
-  "http-cache-semantics": "4.2.0",
+  undici: "8.13.1",
+  // expo-router 57 pins query-string 7, which pins decode-uri-component
+  // ^0.2.2. 0.5.1 carries the advisory fix and keeps query-string's API.
+  "decode-uri-component": "0.5.1",
+  "http-cache-semantics": "4.3.0",
+  // convex 1.51.0 exact-pins the vulnerable ws 8.21.0 for its local backend.
+  // 8.23.0 is the reviewed release that carries GHSA-37g9-w4hg-h9qr's fix.
+  ws: "8.23.0",
 } as const;
 
 export const catalog = {

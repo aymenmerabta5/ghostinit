@@ -60,7 +60,7 @@ and invoice statuses use the existing EN/FR/AR catalog families, and passkey dat
 use the active locale. Feature-flag JSON keeps left-to-right punctuation within
 an RTL interface. Composed native button labels inherit the button variant's
 semantic text style, including primary and destructive foregrounds.
-User-authored reviewer notes, notification text, and Eve messages use automatic
+User-authored reviewer notes, notification text, and Agent messages use automatic
 text direction at their DOM boundaries so mixed-language punctuation remains
 part of the text. Native text keeps its platform-specific rendering contract.
 

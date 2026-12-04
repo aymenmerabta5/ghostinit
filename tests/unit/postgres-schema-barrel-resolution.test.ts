@@ -27,7 +27,7 @@ function maximalPostgres(mode: Mode, framework: Framework) {
       pdf: true,
       cache: "redis",
       apps: ["web"],
-      features: ["eve", "i18n"],
+      features: ["agent", "i18n"],
     }),
     { dryRun: true },
   );

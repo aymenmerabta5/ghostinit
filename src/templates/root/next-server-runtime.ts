@@ -40,7 +40,7 @@ const outputFile = join(outputDirectory, artifactName);
 const backendDirectories = [
   "src/server", "apps/web/src/server",
   ...["billing", "database", "email", "modules", "services", "storage", "pdf", "cache", "realtime", "workflows"].map((name) => "packages/" + name + "/src"),
-  ...["adapters", "composition", "eve", "procedures", "server", "workers"].map((name) => "packages/api/src/" + name),
+  ...["adapters", "composition", "agent", "procedures", "server", "workers"].map((name) => "packages/api/src/" + name),
   "packages/analytics/src/server",
 ].map((path) => resolve(projectRoot, path));
 const privateFiles = [

@@ -30,7 +30,7 @@ export interface SingleAgentDocsOptions {
 
 function enabledCapabilities(
   selectedBilling: readonly BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail: boolean,
   options: SingleAgentDocsOptions,
@@ -42,7 +42,7 @@ function enabledCapabilities(
     hasEmail ? "email" : undefined,
     options.analytics === true ? "analytics" : undefined,
     hasI18n ? "i18n" : undefined,
-    hasEve ? "eve" : undefined,
+    hasHarness ? "agent" : undefined,
     options.messaging === true ? "messaging" : undefined,
     options.storage === true ? "storage" : undefined,
     options.notifications === true ? "notifications" : undefined,
@@ -61,7 +61,7 @@ function databaseDescription(database: DatabaseProvider): string {
 export function buildAgentsMdContent(
   projectName: string,
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail = true,
   framework: FrameworkName = "nextjs",
@@ -81,11 +81,11 @@ export function buildAgentsMdContent(
   const hasApi = options.api ?? true;
   const hasLocalBackend = hasWeb;
   const documentedEmail = hasEmail && hasLocalBackend;
-  const documentedEve = hasEve && hasLocalBackend;
+  const documentedHarness = hasHarness && hasLocalBackend;
   const hasAdmin = hasWeb && hasAuth && hasApi && database !== "none";
   const capabilities = enabledCapabilities(
     selectedBilling,
-    documentedEve,
+    documentedHarness,
     hasI18n,
     documentedEmail,
     hasLocalBackend
@@ -95,7 +95,7 @@ export function buildAgentsMdContent(
   const isTanstack = framework === "tanstack-start";
   const usesCustomNextServer =
     hasWeb && !isTanstack && database === "postgres" && options.messaging === true;
-  const nextDevCommand = documentedEve
+  const nextDevCommand = documentedHarness
     ? "bun scripts/start-development.mjs"
     : usesCustomNextServer
       ? customNextServerCommand(runtime, "dev")
@@ -141,7 +141,7 @@ export function buildAgentsMdContent(
     "",
     "- Mode: single package with no root workspaces; any emitted backend source is colocated in this repository.",
     `- Package manager: Bun ${v.runtime.bun} (\`packageManager: bun@${v.runtime.bun}\`). Do not use npm, pnpm, or Yarn.`,
-    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no exclusions.`,
+    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no unreviewed exclusions.`,
     `- Backend execution target: ${runtime === "bun" ? `Bun ${v.runtime.bun}` : `Node ${v.runtime.node}`}. Installation and repository scripts still use Bun.`,
     `- Frontend apps: ${apps.join(", ")}.`,
     `- Web framework: ${hasWeb ? frameworkLabel : "not emitted because the web app is disabled"}.`,
@@ -213,7 +213,7 @@ export function buildAgentsMdContent(
   if (documentedEmail) {
     lines.push("- `src/server/email`: typed React email delivery boundary.");
   }
-  if (documentedEve) lines.push("- `agent/`: generated Eve durable-agent application.");
+  if (documentedHarness) lines.push("- `agent/`: generated Harness durable-agent application.");
   if (hasLocalBackend) {
     lines.push(
       "- `src/server/services`: capability use cases and ports.",
@@ -298,11 +298,11 @@ export function buildAgentsMdContent(
             : "- i18n uses the generated next-intl request/config/navigation boundary with non-prefixed application routes.",
     );
   }
-  if (documentedEve) {
+  if (documentedHarness) {
     lines.push(
       isTanstack || !hasWeb
-        ? "- The project root is the Eve application root and `agent/` is its authored surface. No web-framework mounting adapter is generated for this target; `bun run eve:dev` and `bun run eve:start` operate the standalone backend."
-        : "- The project root is the Eve application root and `agent/` is its authored surface. Next.js mounts the routes with `withEve(config)`; root `dev`/`start` own the integrated lifecycle, while `eve:dev`/`eve:start` are explicit backend diagnostics.",
+        ? "- The project root is the Harness application root and `agent/` is its authored surface. No web-framework mounting adapter is generated for this target; `bun run harness:dev` and `bun run harness:start` operate the standalone backend."
+        : "- The project root is the Harness application root and `agent/` is its authored surface. Next.js mounts the routes with `withEve(config)`; root `dev`/`start` own the integrated lifecycle, while `harness:dev`/`harness:start` are explicit backend diagnostics.",
     );
   }
   if (selectedBilling.length === 0) {

@@ -25,7 +25,9 @@ import { webIdentityWorkspaceFiles } from "./fragments/identity-workspace/index.
 import { adminFiles } from "./fragments/admin/index.js";
 import { recoveryFiles } from "./fragments/recovery/index.js";
 import { agentFiles } from "./fragments/agent/index.js";
-import { resolveHasEve, type FeatureInput } from "./fragments/features.js";
+import { profileFeatureFiles, nextProfilePageContent } from "./fragments/profile/index.js";
+import { nextRouteLoadingFiles } from "./fragments/system/route-loading.js";
+import { resolveHasHarness, type FeatureInput } from "./fragments/features.js";
 import { hasAddon, type AddonInstallerMap } from "../../lib/addons.js";
 import {
   manifestFileContent,
@@ -36,37 +38,37 @@ import {
 } from "./fragments/seo.js";
 import { nextInstrumentationContent } from "./fragments/instrumentation.js";
 
-export function pageFiles(addonsOrHasEve: FeatureInput = false): TemplateFile[] {
-  const hasEve = resolveHasEve(addonsOrHasEve);
+export function pageFiles(addonsOrHasHarness: FeatureInput = false): TemplateFile[] {
+  const hasHarness = resolveHasHarness(addonsOrHasHarness);
   const hasEmail =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "email")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "email")
       : true;
   const isConvex =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "convex")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "convex")
       : false;
   const isPostgres =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "postgres")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "postgres")
       : true;
   const hasAuth =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "auth")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "auth")
       : true;
   const hasApi =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "api")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "api")
       : true;
   const hasI18n =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "i18n")
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "i18n")
       : false;
   const hasBilling =
-    typeof addonsOrHasEve === "object" && !Array.isArray(addonsOrHasEve)
-      ? hasAddon(addonsOrHasEve as AddonInstallerMap, "billing") ||
+    typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
+      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "billing") ||
         (["stripe", "chargily", "paddle", "polar", "manual"] as const).some((provider) =>
-          hasAddon(addonsOrHasEve as AddonInstallerMap, provider),
+          hasAddon(addonsOrHasHarness as AddonInstallerMap, provider),
         )
       : true;
   const hasAdminUi = hasAuth && hasApi && (isConvex || isPostgres);
@@ -88,7 +90,7 @@ export function pageFiles(addonsOrHasEve: FeatureInput = false): TemplateFile[] 
       hasAuth,
       hasApi,
       hasBilling,
-      hasEve,
+      hasHarness,
       database: isConvex ? "convex" : isPostgres ? "postgres" : "none",
     }),
     ...(hasAuth
@@ -100,6 +102,15 @@ export function pageFiles(addonsOrHasEve: FeatureInput = false): TemplateFile[] 
           ...(hasEmail ? [twoFactorPage()] : []),
           dashboardPage(isConvex),
           ...nextDashboardFeatureFiles(hasBilling, hasAdminUi),
+          ...profileFeatureFiles("monorepo", "next"),
+          file("apps/web/src/app/profile/page.tsx", nextProfilePageContent(isConvex)),
+          ...nextRouteLoadingFiles("apps/web/src", {
+            auth: true,
+            email: hasEmail,
+            billing: hasBilling,
+            admin: hasAdminUi,
+            agent: hasHarness,
+          }),
           ...settingsFiles(
             "next",
             isConvex,
@@ -114,7 +125,7 @@ export function pageFiles(addonsOrHasEve: FeatureInput = false): TemplateFile[] 
           ...recoveryFiles("next", hasEmail),
         ]
       : []),
-    ...(hasEve ? agentFiles() : []),
+    ...(hasHarness ? agentFiles() : []),
     ...(hasAdminUi ? adminFiles(isConvex, hasI18n) : []),
   ];
 }
@@ -162,10 +173,10 @@ function marketingFiles(options: MarketingOptions): TemplateFile[] {
   ];
 }
 function signInPage(hasEmail = true): TemplateFile {
-  return file("apps/web/src/app/sign-in/page.tsx", signInPageContent("next", hasEmail));
+  return file("apps/web/src/app/auth/sign-in/page.tsx", signInPageContent("next", hasEmail));
 }
 function signUpPage(): TemplateFile {
-  return file("apps/web/src/app/sign-up/page.tsx", signUpPageContent("next"));
+  return file("apps/web/src/app/auth/sign-up/page.tsx", signUpPageContent("next"));
 }
 function authFormComponents(hasEmail = true, hasPasskey = true): TemplateFile[] {
   return authFeatureFiles({ router: "next", hasEmail, hasPasskey });

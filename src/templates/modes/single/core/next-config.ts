@@ -11,7 +11,7 @@ import {
 } from "../../../tooling/next-config.js";
 
 export function singleNextConfigContent({
-  hasEve = false,
+  hasHarness = false,
   hasI18n = false,
   hasPdf = false,
   hasCloudflare = false,
@@ -26,18 +26,18 @@ export function singleNextConfigContent({
     ...(hasCloudflare
       ? ["import { initOpenNextCloudflareForDev } from '@opennextjs/cloudflare';"]
       : []),
-    ...(hasEve ? ["import { withEve, type EveNextConfigFunction } from 'eve/next';"] : []),
+    ...(hasHarness ? ["import { withEve, type EveNextConfigFunction } from 'eve/next';"] : []),
     ...(hasI18n ? ["import createNextIntlPlugin from 'next-intl/plugin';"] : []),
   ];
   const intlSetup = hasI18n
     ? ["const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');", ""]
     : [];
-  const exportLines = hasEve
+  const exportLines = hasHarness
     ? [
-        "// The Next project root is also the Eve application root; withEve discovers agent/.",
+        "// The Next project root is also the Harness application root; withEve discovers agent/.",
         `const withEveConfig = withEve(${hasI18n ? "withNextIntl(config)" : "config"});`,
         "",
-        "// Eve returns a Next config function, so resolve it before normalizing fields.",
+        "// withEve returns a Next config function, so resolve it before normalizing fields.",
         "const nextConfig: EveNextConfigFunction<NextConfig> = async (phase, context) => {",
         "  const resolved = await withEveConfig(phase, context);",
         "  const experimental = resolved.experimental;",

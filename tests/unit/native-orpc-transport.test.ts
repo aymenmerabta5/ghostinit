@@ -33,7 +33,7 @@ function config(mode: "monorepo" | "single", apps: ProjectConfig["apps"]): Proje
     api: true,
     email: false,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     messaging: false,

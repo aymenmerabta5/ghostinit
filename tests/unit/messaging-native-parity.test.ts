@@ -25,7 +25,7 @@ function generate(mode: Mode, database: Database, app: NativeApp): TemplateFile[
     api: true,
     email: false,
     analytics: false,
-    eve: false,
+    agent: false,
     i18n: false,
     pdf: false,
     billing: [],

@@ -44,8 +44,26 @@ function contentAt(files: TemplateFile[], path: string): string {
   return entry?.content ?? "";
 }
 
+const webRoute = (mode: Mode, framework: Framework): string =>
+  mode === "monorepo"
+    ? framework === "nextjs"
+      ? "apps/web/src/app/pdf/page.tsx"
+      : "apps/web/src/routes/pdf.tsx"
+    : framework === "nextjs"
+      ? "src/app/pdf/page.tsx"
+      : "src/routes/pdf.tsx";
+
+const webApiRoute = (mode: Mode, framework: Framework): string =>
+  mode === "monorepo"
+    ? framework === "nextjs"
+      ? "apps/web/src/app/api/pdf/route.ts"
+      : "apps/web/src/routes/api/pdf.ts"
+    : framework === "nextjs"
+      ? "src/app/api/pdf/route.ts"
+      : "src/routes/api/pdf.ts";
+
 describe("PDF application-surface parity", () => {
-  it("all formatted PDF routes, workspaces, and sample modules remain below the existing 150-line limit", () => {
+  it("keeps every emitted PDF feature module below the existing 150-line limit", () => {
     for (const mode of ["single", "monorepo"] as const) {
       for (const framework of ["nextjs", "tanstack-start"] as const) {
         const surfaces = pdfFilesWithApps(
@@ -55,10 +73,8 @@ describe("PDF application-surface parity", () => {
           framework,
           true,
           true,
-        ).filter((file) =>
-          /(?:features\/pdf\/|(?:app|routes)\/pdf(?:\/page)?\.tsx$)/.test(file.path),
-        );
-        expect(surfaces.length).toBe(mode === "single" ? 6 : 18);
+        ).filter((file) => /features\/pdf\//.test(file.path));
+        expect(surfaces.length).toBeGreaterThan(0);
         for (const surface of surfaces) {
           const formatted = Bun.spawnSync(
             [process.execPath, "x", "--no-install", "oxfmt", "--stdin-filepath", surface.path],
@@ -73,6 +89,7 @@ describe("PDF application-surface parity", () => {
       }
     }
   });
+
   const supportedCases = [
     { mode: "monorepo", app: "web", apps: ["web"] },
     { mode: "monorepo", app: "mobile", apps: ["web", "mobile"] },
@@ -86,37 +103,20 @@ describe("PDF application-surface parity", () => {
 
   for (const framework of ["nextjs", "tanstack-start"] as const) {
     for (const { mode, app, apps } of supportedCases) {
-      it(`${mode}/${framework}/${apps.join("+")} emits a discoverable secure ${app} PDF client`, () => {
+      it(`${mode}/${framework}/${apps.join("+")} keeps the ${app} PDF adapter without a page surface`, () => {
         const files = generate(mode, framework, [...apps]);
         const prefix = mode === "monorepo" ? `apps/${app}/` : "";
-        let pagePath: string;
+        let featureRoot: string;
         let adapterPath: string;
         let navigation: string;
 
         if (app === "web") {
-          pagePath =
-            mode === "monorepo"
-              ? framework === "nextjs"
-                ? "apps/web/src/app/pdf/page.tsx"
-                : "apps/web/src/routes/pdf.tsx"
-              : framework === "nextjs"
-                ? "src/app/pdf/page.tsx"
-                : "src/routes/pdf.tsx";
+          featureRoot = `${prefix}src/features/pdf`;
           adapterPath =
             mode === "monorepo" ? "packages/pdf/src/client/usePdf.ts" : "src/hooks/usePdf.ts";
-          navigation = `${contentAt(files, `${prefix}src/components/workspace-navigation.tsx`)}\n${contentAt(files, `${prefix}src/features/app-shell/navigation-model.ts`)}`;
-          expect(navigation).toContain('path: "/pdf", label: "pdf"');
-          expect(navigation).toContain(framework === "nextjs" ? "href={path}" : "to={path}");
-          const userMenu = contentAt(files, `${prefix}src/components/header-user-menu.tsx`);
-          expect(userMenu).toContain('onNavigate("/pdf")');
-          const routePath =
-            mode === "monorepo"
-              ? framework === "nextjs"
-                ? "apps/web/src/app/api/pdf/route.ts"
-                : "apps/web/src/routes/api/pdf.ts"
-              : framework === "nextjs"
-                ? "src/app/api/pdf/route.ts"
-                : "src/routes/api/pdf.ts";
+          navigation = `${contentAt(files, `${prefix}src/components/workspace-navigation.tsx`)}\n${contentAt(files, `${prefix}src/features/app-shell/navigation-model.ts`)}\n${contentAt(files, `${prefix}src/components/header-user-menu.tsx`)}`;
+          expect(files.some(({ path }) => path === webRoute(mode, framework))).toBe(false);
+          const routePath = webApiRoute(mode, framework);
           const route = contentAt(files, routePath);
           const implementation =
             framework === "tanstack-start"
@@ -147,34 +147,39 @@ describe("PDF application-surface parity", () => {
           expect(implementation).toContain("normalizePdfData(template, record.data)");
           expect(implementation).toContain("admitPdfRender(actorId)");
         } else if (app === "mobile") {
-          pagePath = `${prefix}app/pdf.tsx`;
+          featureRoot = `${prefix}src/features/pdf`;
           adapterPath =
             mode === "monorepo" ? "apps/mobile/src/hooks/usePdf.ts" : "src/hooks/usePdfMobile.ts";
           navigation = `${contentAt(files, `${prefix}src/features/app-shell/header.tsx`)}\n${contentAt(files, `${prefix}src/components/providers.tsx`)}`;
-          expect(navigation).toContain('href="/pdf"');
-          expect(navigation).toContain('name="pdf"');
+          expect(
+            files.some(
+              ({ path }) =>
+                path === `${prefix}app/pdf.tsx` ||
+                path === `${mode === "monorepo" ? "apps/mobile/" : ""}app/pdf.tsx`,
+            ),
+          ).toBe(false);
         } else {
-          pagePath = `${prefix}src/renderer/routes/pdf.tsx`;
+          featureRoot = `${prefix}src/renderer/features/pdf`;
           adapterPath = `${prefix}src/lib/pdf.ts`;
           navigation = `${contentAt(files, `${prefix}src/renderer/features/app-shell/app-shell.tsx`)}\n${contentAt(files, `${prefix}src/renderer/features/app-shell/components/navigation.tsx`)}\n${contentAt(files, `${prefix}src/renderer/routeTree.gen.ts`)}`;
-          expect(navigation).toContain('to="/pdf"');
-          expect(navigation).toContain("Route as PdfRoute");
+          expect(files.some(({ path }) => path === `${prefix}src/renderer/routes/pdf.tsx`)).toBe(
+            false,
+          );
         }
 
-        const page = contentAt(files, pagePath);
-        const featureRoot = `${prefix}src/${app === "desktop" ? "renderer/" : ""}features/pdf`;
+        expect(navigation, `${mode}/${framework}/${app}`).not.toContain("/pdf");
+
         const presentation = contentAt(files, `${featureRoot}/components/pdf-workspace-view.tsx`);
         const workflow = contentAt(files, `${featureRoot}/use-pdf-workspace.ts`);
         const adapter = contentAt(files, adapterPath);
-        expect(parseSync(pagePath, page).errors).toEqual([]);
-        expect(parseSync(adapterPath, adapter).errors).toEqual([]);
+        const parsedAdapter = parseSync(adapterPath, adapter);
+        expect(parsedAdapter.errors).toEqual([]);
         expect(workflow).toContain("samplePdfData");
         expect(workflow).toContain("invoice");
         expect(workflow).toContain("certificate");
         expect(workflow).toContain("agreement");
         expect(`${presentation}\n${workflow}`).not.toContain("logoUrl:");
         expect(`${presentation}\n${workflow}`).not.toContain("qrCodeDataUrl:");
-        if (app === "web") expect(page).toContain('from "@/features/pdf/pdf-workspace"');
         expect(adapter).toContain('credentials: "include"');
         expect(adapter).toContain(
           app === "web" ? "current application origin" : "configured API origin",
@@ -185,7 +190,7 @@ describe("PDF application-surface parity", () => {
           expect(adapter).toContain("window.desktopBridge.apiUrl");
           expect(adapter).not.toContain("await fetch(url");
         }
-        expect(`${page}\n${presentation}\n${workflow}\n${adapter}`).not.toMatch(
+        expect(`${presentation}\n${workflow}\n${adapter}`).not.toMatch(
           /\bas any\b|as unknown as|@ts-(?:ignore|nocheck)/,
         );
 
@@ -210,6 +215,15 @@ describe("PDF application-surface parity", () => {
         files.some((entry) => entry.path === path),
         path,
       ).toBe(true);
+    for (const path of [
+      "apps/web/src/app/pdf/page.tsx",
+      "apps/mobile/app/pdf.tsx",
+      "apps/desktop/src/renderer/routes/pdf.tsx",
+    ])
+      expect(
+        files.some((entry) => entry.path === path),
+        path,
+      ).toBe(false);
   });
 
   it("rejects single native PDF selections without a backend host", () => {

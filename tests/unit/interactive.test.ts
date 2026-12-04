@@ -109,12 +109,12 @@ describe("parseCreateArgs billing", () => {
 
 describe("parseCreateArgs features", () => {
   it("parses comma-separated features", () => {
-    const result = parseCreateArgs({ features: "eve,i18n" });
-    expect(result.features.sort()).toEqual(["eve", "i18n"]);
+    const result = parseCreateArgs({ features: "agent,i18n" });
+    expect(result.features.sort()).toEqual(["agent", "i18n"]);
   });
 
   it("parses single feature", () => {
-    expect(parseCreateArgs({ features: "eve" }).features).toEqual(["eve"]);
+    expect(parseCreateArgs({ features: "agent" }).features).toEqual(["agent"]);
   });
 
   it("parses none and empty as empty", () => {
@@ -125,9 +125,9 @@ describe("parseCreateArgs features", () => {
 
   it("handles repeat flags combined", () => {
     const result = parseCreateArgs({
-      features: ["eve", "i18n"] as unknown as string,
+      features: ["agent", "i18n"] as unknown as string,
     });
-    expect(result.features.sort()).toEqual(["eve", "i18n"]);
+    expect(result.features.sort()).toEqual(["agent", "i18n"]);
   });
 });
 
@@ -200,11 +200,11 @@ describe("normalizeFeaturesSelection", () => {
   });
 
   it("parses eve", () => {
-    expect(normalizeFeaturesSelection(["eve"])).toEqual(["eve"]);
+    expect(normalizeFeaturesSelection(["eve"])).toEqual(["agent"]);
   });
 
   it("parses multiple", () => {
-    expect(normalizeFeaturesSelection(["eve", "i18n"]).sort()).toEqual(["eve", "i18n"]);
+    expect(normalizeFeaturesSelection(["eve", "i18n"]).sort()).toEqual(["agent", "i18n"]);
   });
 });
 

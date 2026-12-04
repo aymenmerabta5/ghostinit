@@ -17,7 +17,7 @@ export { buildAgentsMdContent } from "./agents-content.js";
 export function updatedAgentsMd(
   projectName: string,
   selectedBilling: BillingProviderName[],
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   hasEmail = true,
   framework: FrameworkName = "nextjs",
@@ -26,7 +26,7 @@ export function updatedAgentsMd(
   const content = buildAgentsMdContent(
     projectName,
     selectedBilling,
-    hasEve,
+    hasHarness,
     hasI18n,
     hasEmail,
     framework,
@@ -60,7 +60,7 @@ export function gitignoreSingle(): TemplateFile {
 
 export interface SingleReadmeOptions {
   framework?: FrameworkName;
-  hasEve?: boolean;
+  hasHarness?: boolean;
   apps?: readonly AppName[];
   database?: DatabaseProvider;
   deploy?: DeployTarget;
@@ -94,7 +94,7 @@ export function readmeSingle(
         "",
         "This target does not generate a backend host, database adapter, provider SDK, webhook, or remote-backend selection contract. Use monorepo mode with `--apps web," +
           nativeApp +
-          "` when auth, API, billing, messaging, storage, PDF, Eve, notifications, remote feature flags, jobs, or other server-backed capabilities are required.",
+          "` when auth, API, billing, messaging, storage, PDF, Agent, notifications, remote feature flags, jobs, or other server-backed capabilities are required.",
         "",
         "## Getting Started",
         "",
@@ -126,24 +126,24 @@ export function readmeSingle(
   const applicationPaths = isTanstack
     ? "`src/routes/` UI, `src/server/` backend capabilities, and `src/components/ui/` shared primitives"
     : "`src/app/` UI, `src/server/` backend capabilities, and `src/components/ui/` shared primitives";
-  const eveDescription = !options.hasEve
+  const harnessDescription = !options.hasHarness
     ? []
     : isTanstack
       ? [
           "",
-          "## Eve",
+          "## Harness",
           "",
-          "The project root is the Eve application root and `agent/` contains the authored durable-agent surface. This TanStack Start output does not generate a framework mounting adapter; run Eve as a standalone backend and configure clients with its host when needed.",
+          "The project root is the Harness application root and `agent/` contains the authored durable-agent surface. TanStack Start mounts the authenticated application facade at `/api/agent`; the standalone Harness backend stays private.",
           "",
-          "Use `bun run eve:dev` and `bun run eve:start` for the standalone Eve process. The TanStack Start web process remains a separate host.",
+          "Use `bun run harness:dev` and `bun run harness:start` for the standalone Harness process. The TanStack Start web process remains a separate host.",
         ]
       : [
           "",
-          "## Eve",
+          "## Harness",
           "",
-          "The project root is the Eve application root and `agent/` contains the authored durable-agent surface. `next.config.ts` uses `withEve(config)`, which discovers `agent/` and exposes the Eve HTTP routes on the Next.js origin while Eve remains a separate backend runtime.",
+          "The project root is the Harness application root and `agent/` contains the authored durable-agent surface. `next.config.ts` uses `withEve(config)`, which discovers `agent/` and exposes the Harness HTTP routes on the Next.js origin while Harness remains a separate backend runtime.",
           "",
-          "`bun run dev` and `bun run start` own the integrated Next.js and Eve lifecycle. Use `bun run eve:dev` or `bun run eve:start` only for explicit backend diagnostics. Outside Vercel, `bun run build` builds Eve before Next.js; Vercel lets `withEve` build its generated service.",
+          "`bun run dev` and `bun run start` own the integrated Next.js and Harness lifecycle. Use `bun run harness:dev` or `bun run harness:start` only for explicit backend diagnostics. Outside Vercel, `bun run build` builds Harness before Next.js; Vercel lets `withEve` build its generated service.",
         ];
   return file(
     "README.md",
@@ -183,7 +183,7 @@ export function readmeSingle(
         : [
             "Email/password signup, sign-in, verification, magic-link, and reset are disabled because the email capability is not selected. Configure Google or GitHub OAuth credentials, or regenerate with email enabled.",
           ]),
-      ...eveDescription,
+      ...harnessDescription,
       "",
       ...dependencySecurityReadmeLines(),
       ...(billing.length > 0

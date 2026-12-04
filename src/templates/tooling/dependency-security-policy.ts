@@ -1,16 +1,13 @@
 import type { DependencySecurityPolicy } from "../../lib/dependency-security/runtime-types.js";
-import { runtime, supplyChain } from "../versions.js";
+import { dependencyOverrides, runtime, supplyChain } from "../versions.js";
 import { OPENNEXT_AWS_WINDOWS_PATCH_VERSION } from "../root/cloudflare.js";
 import {
   BRACES_PATCH_ADVISORIES,
   BRACES_PATCH_KEY,
-  HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES,
-  HTTP_CACHE_SEMANTICS_PATCH_KEY,
-  NODE_FORGE_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_KEY,
   dependencyAuditScriptContent,
   IMAGE_SIZE_PATCH_ADVISORIES,
   IMAGE_SIZE_PATCH_KEY,
+  selectedReleaseAgeExceptions,
 } from "./dependency-audit-policy.js";
 
 /** The host and generated runner receive the compiler's exact reviewed audit policy. */
@@ -20,14 +17,19 @@ export function dependencySecurityPolicy(
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
 ): DependencySecurityPolicy {
+  const releaseAgeExceptions = selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  });
   return {
     expectedBunVersion: runtime.bun,
     minimumReleaseAgeSeconds: supplyChain.minimumReleaseAgeSeconds,
+    releaseAgeExceptions,
     auditScriptContent: dependencyAuditScriptContent(
       hasImageSizePatch,
       hasOpenNextPatch,
       hasExpoToolchainPatches,
-      hasElectronToolchainPatches,
+      releaseAgeExceptions,
     ),
     patchedAdvisories: [
       ...(hasImageSizePatch
@@ -35,15 +37,6 @@ export function dependencySecurityPolicy(
         : []),
       ...(hasExpoToolchainPatches
         ? BRACES_PATCH_ADVISORIES.map((id) => ({ package: "braces", id }))
-        : []),
-      ...(hasExpoToolchainPatches
-        ? NODE_FORGE_PATCH_ADVISORIES.map((id) => ({ package: "node-forge", id }))
-        : []),
-      ...(hasElectronToolchainPatches
-        ? HTTP_CACHE_SEMANTICS_PATCH_ADVISORIES.map((id) => ({
-            package: "http-cache-semantics",
-            id,
-          }))
         : []),
     ],
     protectedPackageVersions: {
@@ -54,15 +47,10 @@ export function dependencySecurityPolicy(
       ...(hasExpoToolchainPatches
         ? {
             braces: BRACES_PATCH_KEY.slice("braces@".length),
-            "node-forge": NODE_FORGE_PATCH_KEY.slice("node-forge@".length),
           }
         : {}),
       ...(hasElectronToolchainPatches
-        ? {
-            "http-cache-semantics": HTTP_CACHE_SEMANTICS_PATCH_KEY.slice(
-              "http-cache-semantics@".length,
-            ),
-          }
+        ? { "http-cache-semantics": dependencyOverrides["http-cache-semantics"] }
         : {}),
     },
   };

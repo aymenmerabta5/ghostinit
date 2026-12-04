@@ -164,12 +164,12 @@ const capabilityDeployBindings = [
     deployTargets: ["none", "fly", "docker"],
   },
   {
-    capability: "eve",
+    capability: "agent",
     database: "postgres",
     deployTargets: ["none", "vercel", "fly", "docker"],
   },
   {
-    capability: "eve",
+    capability: "agent",
     database: "convex",
     deployTargets: ["none", "vercel", "fly", "docker"],
   },
@@ -438,13 +438,10 @@ const capabilities = [
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
     acceptanceOperationIds: ["storage.authorized-read.v1", "storage.authorized-write.v1"],
-    clientSurfaceRequired: true,
-    clientBindings: clientBindings(
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-      supportedClientSurface(["storage.authorized-read.v1", "storage.authorized-write.v1"]),
-    ),
+    // Object storage is a backend contract here. Generated apps keep the client
+    // helpers (including messaging attachments) but expose no storage route.
+    clientSurfaceRequired: false,
+    clientBindings: noClientBindings(),
   },
   {
     id: "cache",
@@ -493,17 +490,14 @@ const capabilities = [
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
     acceptanceOperationIds: ["pdf.render.v1"],
-    clientSurfaceRequired: true,
-    clientBindings: clientBindings(
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-      supportedClientSurface(["pdf.render.v1"]),
-    ),
+    // PDF rendering stays available through the package and the authenticated
+    // API route. Generated apps expose no /pdf page.
+    clientSurfaceRequired: false,
+    clientBindings: noClientBindings(),
   },
   {
-    id: "eve",
-    description: "Server-hosted Eve agents exposed through typed transport.",
+    id: "agent",
+    description: "Server-hosted Agent agents exposed through typed transport.",
     requirements: [
       { kind: "capability", capability: "auth" },
       { kind: "capability", capability: "transport" },
@@ -511,13 +505,13 @@ const capabilities = [
       { kind: "persistence" },
       { kind: "target-binding", subject: "backend-host", targets: SERVER_APP_TARGETS },
     ],
-    acceptanceOperationIds: ["eve.invoke.v1"],
+    acceptanceOperationIds: ["agent.invoke.v1"],
     clientSurfaceRequired: true,
     clientBindings: clientBindings(
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
-      supportedClientSurface(["eve.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
+      supportedClientSurface(["agent.invoke.v1"]),
     ),
   },
   {

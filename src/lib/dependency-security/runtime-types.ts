@@ -8,6 +8,12 @@ import type { SupervisedCommandInput, SupervisedCommandResult } from "../process
 export interface DependencySecurityPolicy {
   readonly expectedBunVersion: string;
   readonly minimumReleaseAgeSeconds: number;
+  /** Exact release-age exceptions accepted in the project's Bun install profile. */
+  readonly releaseAgeExceptions: readonly {
+    readonly package: string;
+    readonly version: string;
+    readonly expiresAt: string;
+  }[];
   /** Canonical standalone auditor supplied by the compiler/CLI, never project code. */
   readonly auditScriptContent: string;
   readonly patchedAdvisories: readonly { readonly package: string; readonly id: string }[];

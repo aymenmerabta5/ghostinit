@@ -8,8 +8,8 @@
  *
  *   - Convex webhook routes imported `../../../convex/_generated/api` from a file
  *     seven directories deep, so the specifier resolved into the app tree.
- *   - The eve agent page (which imports `eve/react`) shipped into monorepo projects
- *     that never enabled the eve feature.
+ *   - The Agent page (which imports `eve/react`) shipped into monorepo projects
+ *     that never enabled the Agent capability.
  *   - The PostHog proxy emitted Next.js route handlers into TanStack Start apps.
  *   - apps/web imported provider SDKs it never declared.
  *
@@ -74,7 +74,7 @@ const CORNER_DEFINITIONS: Corner[] = [
   },
   {
     label: "monorepo/next/postgres/no-billing+features",
-    config: cfg({ features: ["eve", "i18n"] }),
+    config: cfg({ features: ["agent", "i18n"] }),
   },
   { label: "monorepo/next/none/no-billing", config: cfg({ database: "none" }) },
   {
@@ -246,32 +246,43 @@ describe("generation matrix — structural invariants across every mode/framewor
         expect(files.length).toBeGreaterThan(10);
       });
 
-      it("pins the eve undici override exactly when Eve is enabled", () => {
+      it("pins the eve undici override exactly when Agent is enabled", () => {
         const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
           overrides?: Record<string, string>;
         };
-        if (config.features?.includes("eve")) {
+        if (config.features?.includes("agent")) {
           expect(manifest.overrides?.["undici"]).toBe(dependencyOverrides["undici"]);
         } else {
           expect(manifest.overrides?.["undici"]).toBeUndefined();
         }
       });
 
-      it("pins the http-cache-semantics patch exactly when desktop is enabled", () => {
+      it("floors decode-uri-component exactly when mobile is enabled", () => {
+        const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
+          overrides?: Record<string, string>;
+        };
+        if (config.apps?.includes("mobile")) {
+          expect(manifest.overrides?.["decode-uri-component"]).toBe(
+            dependencyOverrides["decode-uri-component"],
+          );
+        } else {
+          expect(manifest.overrides?.["decode-uri-component"]).toBeUndefined();
+        }
+      });
+
+      it("floors http-cache-semantics exactly when desktop is enabled", () => {
         const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
           patchedDependencies?: Record<string, string>;
           overrides?: Record<string, string>;
         };
         const files = new Map(byPath);
+        expect(files.has("patches/http-cache-semantics@4.3.0.patch")).toBe(false);
+        expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();
         if (config.apps?.includes("desktop")) {
-          expect(manifest.patchedDependencies?.["http-cache-semantics@4.2.0"]).toBe(
-            "patches/http-cache-semantics@4.2.0.patch",
+          expect(manifest.overrides?.["http-cache-semantics"]).toBe(
+            dependencyOverrides["http-cache-semantics"],
           );
-          expect(files.has("patches/http-cache-semantics@4.2.0.patch")).toBe(true);
-          expect(manifest.overrides?.["http-cache-semantics"]).toBe("4.2.0");
         } else {
-          expect(manifest.patchedDependencies?.["http-cache-semantics@4.2.0"]).toBeUndefined();
-          expect(files.has("patches/http-cache-semantics@4.2.0.patch")).toBe(false);
           expect(manifest.overrides?.["http-cache-semantics"]).toBeUndefined();
         }
       });
@@ -330,14 +341,14 @@ describe("generation matrix — structural invariants across every mode/framewor
         expect(unresolved).toEqual([]);
       });
 
-      it("does not import the eve SDK unless the eve feature is enabled", () => {
-        const hasEve = config.features.includes("eve");
-        const eveImporters = files
+      it("does not import the eve SDK unless the Agent capability is enabled", () => {
+        const hasHarness = config.features.includes("agent");
+        const harnessImporters = files
           .filter((f) => CODE_EXT.test(f.path))
           .filter((f) => importsOf(f.content).some((s) => s === "eve" || s.startsWith("eve/")))
           .map((f) => f.path);
-        if (!hasEve) {
-          expect(eveImporters).toEqual([]);
+        if (!hasHarness) {
+          expect(harnessImporters).toEqual([]);
         }
       });
 

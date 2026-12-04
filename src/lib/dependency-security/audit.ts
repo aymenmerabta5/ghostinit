@@ -13,6 +13,7 @@ import { ADVISORY_ID, invalid, list, packageName, parseJson, record } from "./va
 export interface AuditManifestEdit {
   readonly file: string;
   readonly catalog: string | null;
+  readonly override: string | null;
   readonly key: string;
   readonly from: string;
   readonly to: string;
@@ -39,7 +40,7 @@ function version(value: unknown): string {
 }
 
 function manifestEdit(value: unknown, name: string, to: string): AuditManifestEdit {
-  const item = record(value, "manifest edit", ["file", "catalog", "key", "from", "to"]);
+  const item = record(value, "manifest edit", ["file", "catalog", "override", "key", "from", "to"]);
   if (typeof item.file !== "string" || !isSecurityManifestPath(item.file))
     invalid("fix report has an unsafe manifest path");
   if (
@@ -50,6 +51,12 @@ function manifestEdit(value: unknown, name: string, to: string): AuditManifestEd
   )
     invalid("fix report has an invalid catalog");
   if (
+    item.override !== null &&
+    (typeof item.override !== "string" ||
+      ["__proto__", "constructor", "prototype"].includes(item.override))
+  )
+    invalid("fix report has an invalid override");
+  if (
     item.key !== name ||
     typeof item.from !== "string" ||
     !securityRangeBase(item.from) ||
@@ -57,7 +64,14 @@ function manifestEdit(value: unknown, name: string, to: string): AuditManifestEd
     securityRangeBase(item.to) !== to
   )
     invalid("fix report has an inconsistent manifest declaration");
-  return { file: item.file, catalog: item.catalog, key: name, from: item.from, to: item.to };
+  return {
+    file: item.file,
+    catalog: item.catalog,
+    override: item.override,
+    key: name,
+    from: item.from,
+    to: item.to,
+  };
 }
 
 export function parseAuditFixReport(source: string, dryRun: boolean): AuditFixReport {
@@ -129,13 +143,20 @@ export function parseAuditFixReport(source: string, dryRun: boolean): AuditFixRe
     if (typeof item.downgrade !== "boolean" || typeof item.latestFixes !== "boolean")
       invalid("invalid blocked fix flags");
     for (const value of list(item.blockers, "blockers")) {
-      const blocker = record(value, "blocker", ["dependent", "range", "bundled"]);
+      const blocker = record(value, "blocker", ["dependent", "range", "bundled"], ["override"]);
       if (
         typeof blocker.dependent !== "string" ||
         typeof blocker.range !== "string" ||
         typeof blocker.bundled !== "boolean"
       )
         invalid("invalid dependency range blocker");
+      if (
+        blocker.override !== undefined &&
+        blocker.override !== null &&
+        (typeof blocker.override !== "string" ||
+          ["__proto__", "constructor", "prototype"].includes(blocker.override))
+      )
+        invalid("invalid dependency range blocker override");
     }
     return name;
   });

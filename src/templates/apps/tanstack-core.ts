@@ -31,8 +31,8 @@ function resolveHasFeature(input: FeatureInput = false, feature: string): boolea
   return Boolean(rec[feature]?.inUse);
 }
 
-function resolveHasEve(input: FeatureInput = false): boolean {
-  return resolveHasFeature(input, "eve");
+function resolveHasHarness(input: FeatureInput = false): boolean {
+  return resolveHasFeature(input, "agent");
 }
 
 function resolveHasI18n(input: FeatureInput = false): boolean {
@@ -40,14 +40,14 @@ function resolveHasI18n(input: FeatureInput = false): boolean {
 }
 
 function resolveAddonMapTanstack(
-  hasEveInput: FeatureInput = false,
+  hasHarnessInput: FeatureInput = false,
   explicit?: AddonInstallerMap | Record<string, { inUse?: boolean }>,
 ): AddonInstallerMap | undefined {
   if (explicit) return explicit as AddonInstallerMap;
-  if (typeof hasEveInput === "object" && !Array.isArray(hasEveInput)) {
-    const rec = hasEveInput as Record<string, unknown>;
-    if ("convex" in rec || "postgres" in rec || "eve" in rec || "i18n" in rec) {
-      return hasEveInput as AddonInstallerMap;
+  if (typeof hasHarnessInput === "object" && !Array.isArray(hasHarnessInput)) {
+    const rec = hasHarnessInput as Record<string, unknown>;
+    if ("convex" in rec || "postgres" in rec || "agent" in rec || "i18n" in rec) {
+      return hasHarnessInput as AddonInstallerMap;
     }
   }
   return undefined;
@@ -55,14 +55,15 @@ function resolveAddonMapTanstack(
 
 export function tanstackCoreFiles(
   runtime: "node" | "bun" = "bun",
-  hasEveInput: FeatureInput = false,
+  hasHarnessInput: FeatureInput = false,
   hasI18nInput: FeatureInput = false,
   addonMapExplicit?: AddonInstallerMap | Record<string, { inUse?: boolean }>,
 ): TemplateFile[] {
-  const hasEve = resolveHasEve(hasEveInput);
-  const hasI18n = resolveHasI18n(hasI18nInput ?? hasEveInput);
-  const effectiveHasI18n = typeof hasEveInput !== "boolean" ? resolveHasI18n(hasEveInput) : hasI18n;
-  const addonMap = resolveAddonMapTanstack(hasEveInput, addonMapExplicit);
+  const hasHarness = resolveHasHarness(hasHarnessInput);
+  const hasI18n = resolveHasI18n(hasI18nInput ?? hasHarnessInput);
+  const effectiveHasI18n =
+    typeof hasHarnessInput !== "boolean" ? resolveHasI18n(hasHarnessInput) : hasI18n;
+  const addonMap = resolveAddonMapTanstack(hasHarnessInput, addonMapExplicit);
   const hasEmail = addonMap ? hasAddon(addonMap, "email") : true;
   const hasPostgres = addonMap ? hasAddon(addonMap, "postgres") : true;
   const hasConvex = addonMap ? hasAddon(addonMap, "convex") : false;
@@ -77,8 +78,8 @@ export function tanstackCoreFiles(
         ? "node-server"
         : "bun";
   return [
-    webPackageTanstack(runtime, hasEve, effectiveHasI18n, "tanstack-start", addonMap, hasEmail),
-    viteConfig(hasEve, effectiveHasI18n, hasWebSocketMessaging, hasPostgres, hasCloudflare),
+    webPackageTanstack(runtime, hasHarness, effectiveHasI18n, "tanstack-start", addonMap, hasEmail),
+    viteConfig(hasHarness, effectiveHasI18n, hasWebSocketMessaging, hasPostgres, hasCloudflare),
     ...(hasCloudflare
       ? []
       : [
@@ -90,7 +91,7 @@ export function tanstackCoreFiles(
           ),
         ]),
     routerFile(),
-    globalCss(),
+    globalCss(hasHarness),
     postcssConfig(),
 
     // NOTE: apps/web/tsconfig.json is deliberately NOT emitted here.
@@ -109,7 +110,7 @@ export function tanstackCoreFiles(
 
 function webPackageTanstack(
   runtime: "node" | "bun",
-  hasEve = false,
+  hasHarness = false,
   _hasI18n = false,
   _framework: string = "tanstack-start",
   addonMap?: AddonInstallerMap | Record<string, { inUse?: boolean }>,
@@ -201,7 +202,13 @@ function webPackageTanstack(
               pdfkit: `^${v.pdf.pdfkit}`,
             }
           : {}),
-        ...(hasEve ? { eve: `^${v.eve.eve}` } : {}),
+        ...(hasHarness
+          ? {
+              eve: `^${v.eve.eve}`,
+              streamdown: `^${v.eve.streamdown}`,
+              "@streamdown/code": `^${v.eve["@streamdown/code"]}`,
+            }
+          : {}),
         ...(addonMap && hasAddon(addonMap as AddonInstallerMap, "convex")
           ? {
               convex: `^${v.convex.convex}`,
@@ -266,7 +273,7 @@ function webPackageTanstack(
 }
 
 function viteConfig(
-  _hasEve = false,
+  _hasHarness = false,
   _hasI18n = false,
   hasWebSocketMessaging = false,
   hasPostgres = true,
@@ -388,8 +395,11 @@ declare module '@tanstack/react-router' {
   );
 }
 
-function globalCss(): TemplateFile {
-  return file("apps/web/src/styles/app.css", globalCssContent());
+function globalCss(hasHarness = false): TemplateFile {
+  return file(
+    "apps/web/src/styles/app.css",
+    globalCssContent(hasHarness ? "../../../../node_modules" : undefined),
+  );
 }
 
 function postcssConfig(): TemplateFile {

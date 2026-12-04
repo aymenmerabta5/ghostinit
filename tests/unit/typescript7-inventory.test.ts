@@ -82,7 +82,7 @@ test("TypeScript 7.0.2 obligations are enumerated and point to real sources", ()
         "src/templates/apps/tanstack-core.ts",
         "src/templates/apps/expo-core.ts",
         "src/templates/apps/desktop/package.ts",
-        "src/templates/eve/package.ts",
+        "src/templates/harness/package.ts",
         "src/templates/database/convex.ts",
         "src/templates/database/convex/config.ts",
         "tests/integration/convex-codegen-runtime.test.ts",

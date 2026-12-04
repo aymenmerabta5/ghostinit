@@ -83,7 +83,7 @@ function casesFor(router: Router): SizeCase[] {
     hasAuth: true,
     hasApi: true,
     hasBilling: true,
-    hasEve: true,
+    hasHarness: true,
     database: "postgres",
   } as const;
   return [
@@ -94,7 +94,13 @@ function casesFor(router: Router): SizeCase[] {
       hasAdminNavigation: true,
       hasPdf: true,
       hasMessaging: true,
-      navigation: { eve: true, notifications: true, storage: true, featureFlags: true, jobs: true },
+      navigation: {
+        agent: true,
+        notifications: true,
+        storage: true,
+        featureFlags: true,
+        jobs: true,
+      },
     }).map(({ path, content }): SizeCase => ({
       name: `${router}-${path}`,
       source: content,

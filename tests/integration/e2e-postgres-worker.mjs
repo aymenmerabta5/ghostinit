@@ -1,4 +1,13 @@
-const SHUTDOWN_TIMEOUT_MS = 10_000;
+import { writeSync } from "node:fs";
+
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 30_000;
+const configuredShutdownTimeout = Number(process.env.GHOSTINIT_PG_WORKER_SHUTDOWN_TIMEOUT_MS);
+const SHUTDOWN_TIMEOUT_MS =
+  Number.isSafeInteger(configuredShutdownTimeout) &&
+  configuredShutdownTimeout >= 1 &&
+  configuredShutdownTimeout <= 120_000
+    ? configuredShutdownTimeout
+    : DEFAULT_SHUTDOWN_TIMEOUT_MS;
 const MAX_COMMAND_BYTES = 1_024;
 let stopping = false;
 let failure;
@@ -16,10 +25,9 @@ function requestStop(error) {
   if (stopping) return;
   stopping = true;
   shutdownTimer = setTimeout(() => {
-    process.stderr.write("PostgreSQL worker cleanup deadline exceeded\n");
+    writeSync(2, "PostgreSQL worker cleanup deadline exceeded\n");
     process.exit(1);
   }, SHUTDOWN_TIMEOUT_MS);
-  shutdownTimer.unref();
   resolveStop();
 }
 

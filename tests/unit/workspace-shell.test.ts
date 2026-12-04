@@ -9,6 +9,7 @@ import { elements, generatedFormHarness, textContent } from "../helpers/generate
 const icons = Object.fromEntries(
   [
     "LayoutDashboard",
+    "UserRound",
     "Bot",
     "MessageSquare",
     "Bell",
@@ -29,10 +30,10 @@ const authenticated = (admin = false) => ({
 });
 const publicPaths = [
   "/",
-  "/sign-in",
-  "/sign-up",
-  "/forgot-password",
-  "/reset-password",
+  "/auth/sign-in",
+  "/auth/sign-up",
+  "/auth/forgot-password",
+  "/auth/reset-password",
   "/2fa",
   "/custom-page",
   "/workspace",
@@ -50,7 +51,7 @@ function files(router: "next" | "tanstack", all = true) {
     hasAdminNavigation: all,
     hasPdf: all,
     hasMessaging: all,
-    navigation: { eve: all, notifications: all, storage: all, featureFlags: all, jobs: all },
+    navigation: { agent: all, notifications: all, storage: all, featureFlags: all, jobs: all },
   });
   return (name: string) =>
     [...output]
@@ -112,14 +113,13 @@ describe("workspace shell identity and navigation", () => {
           .map((element) => element.props.href ?? element.props.to);
       expect(destinations(authenticated())).toEqual([
         "/dashboard",
+        "/profile",
         ...(router === "next" ? ["/agent"] : []),
         "/messages",
         "/notifications",
-        "/storage",
         "/feature-flags",
         "/jobs",
         "/billing",
-        "/pdf",
         "/settings",
       ]);
       expect(destinations(authenticated(true))).toContain(
@@ -156,6 +156,7 @@ describe("workspace shell identity and navigation", () => {
       ).filter((element) => element.type === "Link");
       expect(links.map((element) => element.props.href ?? element.props.to)).toEqual([
         "/dashboard",
+        "/profile",
         "/settings",
       ]);
     });

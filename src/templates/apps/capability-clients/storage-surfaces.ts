@@ -7,7 +7,6 @@ import {
 import {
   enabledTargets,
   featureRoot,
-  routeFile,
   type CapabilityClientOptions,
   type ClientTarget,
 } from "./shared.js";
@@ -162,7 +161,6 @@ export function storageClientFiles(options: CapabilityClientOptions): TemplateFi
       file(`${base}/use-storage-workspace.ts`, workflowContent(options, target)),
       file(`${base}/components/storage-workspace.tsx`, presentationContent(options, target)),
       file(`${base}/page.tsx`, screenContent()),
-      routeFile(options, target, "storage", "StoragePage", "storage"),
     ];
   });
 }

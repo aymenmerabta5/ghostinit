@@ -7,8 +7,8 @@ import { notificationWorkspaceContent } from "../../src/templates/apps/capabilit
 import type { CapabilityClientOptions } from "../../src/templates/apps/capability-clients/shared.js";
 import { notificationsLibFiles } from "../../src/templates/apps/fragments/lib/notifications.js";
 import { agentComponentFiles } from "../../src/templates/apps/fragments/agent/components.js";
-import { desktopEveFiles } from "../../src/templates/apps/fragments/eve/desktop.js";
-import { expoEveFiles } from "../../src/templates/apps/fragments/eve/expo.js";
+import { desktopHarnessFiles } from "../../src/templates/apps/fragments/harness/desktop.js";
+import { expoHarnessFiles } from "../../src/templates/apps/fragments/harness/expo.js";
 import {
   elements,
   generatedFormHarness,
@@ -85,9 +85,15 @@ function assertPlainText(tree: unknown, value: string): void {
     expect(node.type).not.toBe("script");
   }
 }
-function render(source: string, name: string, props: unknown): unknown {
+function render(
+  source: string,
+  name: string,
+  props: unknown,
+  extra: Record<string, unknown> = {},
+): unknown {
   return generatedFormHarness(source, [name], {
     ...primitives,
+    ...extra,
     useSurfaceLocale: () => "ar",
     useTranslations: () => (key: string) => key,
     formatManualAmount: (minor: number) => "DZD " + String(minor),
@@ -286,8 +292,16 @@ describe("user-authored free-text direction boundaries", () => {
     });
 
   for (const mode of ["single", "monorepo"] as const)
-    test("web Eve message paragraphs " + mode, () => {
-      const source = emitted(agentComponentFiles(mode), "/components/agent-transcript.tsx");
+    test("web Agent transcript routes text through the Markdown boundary " + mode, () => {
+      const files = agentComponentFiles(mode);
+      const transcript = emitted(files, "/components/agent-transcript.tsx");
+      const markdown = emitted(files, "/components/agent-markdown.tsx");
+      const markdownBindings = {
+        AgentMarkdown: "AgentMarkdown",
+        Streamdown: "Streamdown",
+        cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
+        code: {},
+      };
       for (const text of samples)
         for (const role of ["user", "assistant"]) {
           const message = Object.freeze({
@@ -299,9 +313,12 @@ describe("user-authored free-text direction boundaries", () => {
             ],
           });
           const props = { messages: [message], streaming: true };
-          const tree = render(source, "AgentTranscript", props);
-          assertAutomatic(tree, "p", text);
-          assertPlainText(tree, text);
+          const tree = render(transcript, "AgentTranscript", props, markdownBindings);
+          const boundary = elements(tree).find(
+            (node) => node.type === "AgentMarkdown" && node.props.text === text,
+          )!;
+          expect(boundary, "markdown boundary").toBeDefined();
+          expect(boundary.props.streaming).toBe(role !== "user");
           expect(literal(tree)).not.toContain("PRIVATE TOOL PAYLOAD");
           expect(exact(tree, "MessageHeader", role).props.dir).toBeUndefined();
           const item = elements(tree).find(
@@ -311,16 +328,27 @@ describe("user-authored free-text direction boundaries", () => {
           expect(elements(tree).some((node) => node.type === "Marker")).toBe(true);
           const log = elements(tree).find((node) => node.type === "MessageScrollerContent")!;
           expect(log.props).toMatchObject({ role: "log", "aria-live": "polite" });
-          expect(() =>
-            assertAutomatic(render(stripAuto(source), "AgentTranscript", props), "p", text),
-          ).toThrow();
+
+          const rendered = render(
+            markdown,
+            "AgentMarkdown",
+            { text, streaming: role !== "user" },
+            markdownBindings,
+          );
+          const stream = elements(rendered).find((node) => node.type === "Streamdown")!;
+          expect(stream, "Streamdown").toBeDefined();
+          expect(stream.props.dir).toBe("auto");
+          expect(stream.children).toEqual([text]);
+          expect(stream.props.mode).toBe(role === "user" ? "static" : "streaming");
+          assertPlainText(rendered, text);
+          expect(() => assertAutomatic(rendered, "p", text)).toThrow();
         }
     });
 
   for (const mode of ["single", "monorepo"] as const)
     for (const i18n of [false, true])
-      test("desktop Eve message boundary " + mode + i18n, () => {
-        const source = emitted(desktopEveFiles(mode, i18n), "/components/agent-view.tsx");
+      test("desktop Agent message boundary " + mode + i18n, () => {
+        const source = emitted(desktopHarnessFiles(mode, i18n), "/components/agent-view.tsx");
         for (const text of samples)
           for (const role of ["user", "assistant"]) {
             const props = {
@@ -349,8 +377,8 @@ describe("user-authored free-text direction boundaries", () => {
       const note = notificationProps("Native notification.");
       const notification = render(source, "NotificationsWorkspace", note.props);
       expect(exact(notification, "CardDescription", note.item.body).props.dir).toBeUndefined();
-      const eve = emitted(expoEveFiles(mode, true), "/components/agent-view.tsx");
-      const transcript = render(eve, "AgentView", {
+      const expoAgent = emitted(expoHarnessFiles(mode, true), "/components/agent-view.tsx");
+      const transcript = render(expoAgent, "AgentView", {
         isPending: false,
         isAuthenticated: true,
         messages: [{ id: 1, role: "assistant", text: "Native message." }],

@@ -95,14 +95,14 @@ real installation evidence. See the
 
 ```bash
 rm -rf /tmp/gi-test && mkdir /tmp/gi-test
-bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --features eve,i18n --framework nextjs
+bunx ghostinit create demo --yes --no-install --cwd /tmp/gi-test --billing stripe,chargily --features agent,i18n --framework nextjs
 cd /tmp/gi-test/demo
 cat turbo.json | grep globalEnv -A 80 | head -100    # billing vars present
 cat bunfig.toml                                      # hoist=true
 ls packages/ packages/billing/src/providers/         # stripe + chargily present
 bun run install:bootstrap && bun run typecheck && bun run lint:all
 # variants
-bunx ghostinit create demo2 --yes --no-install --cwd /tmp/gi-test --mode monorepo --framework tanstack-start --database postgres --billing manual,chargily,stripe --features eve
+bunx ghostinit create demo2 --yes --no-install --cwd /tmp/gi-test --mode monorepo --framework tanstack-start --database postgres --billing manual,chargily,stripe --features agent
 bunx ghostinit create demo3 --yes --no-install --cwd /tmp/gi-test --mode single --database postgres --billing stripe
 ```
 
@@ -116,7 +116,7 @@ Checklist after generation:
 - Architecture checker passes on generated: `ghostinit check` inside generated or via built CLI
 - `.env.example` and filtered `.env.local` retain vendor-issued billing credential placeholders for chosen providers; only self-issued secrets are minted. Client variables include only the selected app audiences.
 - Cloudflare output contains `.dev.vars` instead of runtime `.env.local`, the
-  correct OpenNext/native Vite adapter, and no unsupported PostgreSQL/Eve/PDF
+  correct OpenNext/native Vite adapter, and no unsupported PostgreSQL/Agent/PDF
   profile; `bun run test:workers` proves the built Worker and runtime health
 
 ## Version Sync Check

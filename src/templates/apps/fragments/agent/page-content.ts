@@ -10,7 +10,7 @@ import { loadProtectedRoute, requireProtectedRoute } from "@/lib/protected-route
 
 export const Route = createFileRoute("/agent")({
   beforeLoad: ({ context }) => requireProtectedRoute(context.queryClient),
-  // Eve output is a user-triggered stream; only the authenticated session is preloadable.
+  // Agent output is a user-triggered stream; only the authenticated session is preloadable.
   loader: ({ context }) => loadProtectedRoute(context),
   component: AgentPage,
 });

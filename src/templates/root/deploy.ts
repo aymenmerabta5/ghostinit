@@ -23,10 +23,10 @@ import {
   vercelDeploymentGuideContent,
 } from "./deploy-guides.js";
 import {
-  eveWorkflowDataPath,
-  hasHostedWebEve,
-  integratedEveLifecycleFiles,
-} from "./eve-lifecycle.js";
+  harnessWorkflowDataPath,
+  hasHostedWebHarness,
+  integratedHarnessLifecycleFiles,
+} from "./harness-lifecycle.js";
 import { cloudflareDeploymentFiles } from "./cloudflare.js";
 import { nextServerRuntimeContent } from "./next-server-runtime.js";
 
@@ -45,7 +45,7 @@ export interface DeploymentProfile {
   api?: boolean;
   auth?: boolean;
   pdf?: boolean;
-  eve?: boolean;
+  agent?: boolean;
 }
 
 const DEFAULT_DEPLOYMENT_PROFILE: DeploymentProfile = {
@@ -63,7 +63,7 @@ const DEFAULT_DEPLOYMENT_PROFILE: DeploymentProfile = {
   api: true,
   auth: true,
   pdf: false,
-  eve: false,
+  agent: false,
 };
 
 function deploymentProfile(profile?: Partial<DeploymentProfile>): DeploymentProfile {
@@ -95,7 +95,7 @@ function packageRunner(): "bun" {
 }
 
 function productionWebScript(profile: DeploymentProfile): "start" | "start:web" {
-  return hasPersistentPostgresJobs(profile) || hasHostedWebEve(profile) ? "start:web" : "start";
+  return hasPersistentPostgresJobs(profile) || hasHostedWebHarness(profile) ? "start:web" : "start";
 }
 
 const VERCEL_BUN_RUNTIME_SELECTORS: Readonly<Record<string, string>> = {
@@ -145,13 +145,13 @@ function deploymentBuildCommand(profile: DeploymentProfile): string {
 }
 
 function deploymentBuildScriptContent(projectName: string, profile: DeploymentProfile): string {
-  const evePackageName = `${projectName}-eve`;
+  const harnessPackageName = `${projectName}-harness`;
   return `import { spawnSync } from "node:child_process";
 
 const EXPECTED_BUN_VERSION = ${JSON.stringify(v.runtime.bun)};
 const FRAMEWORK = ${JSON.stringify(profile.framework)};
-const HAS_HOSTED_EVE = ${hasHostedWebEve(profile)};
-const EVE_PACKAGE_NAME = ${JSON.stringify(evePackageName)};
+const HAS_HOSTED_HARNESS = ${hasHostedWebHarness(profile)};
+const HARNESS_PACKAGE_NAME = ${JSON.stringify(harnessPackageName)};
 
 if (typeof Bun === "undefined" || Bun.version !== EXPECTED_BUN_VERSION) {
   throw new Error(
@@ -172,16 +172,16 @@ function run(args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// Next/withEve owns its service build on Vercel. Every other hosted Eve
+// Next/withEve owns its service build on Vercel. Every other hosted Agent
 // topology needs the standalone agent artifact before the web build starts.
-if (HAS_HOSTED_EVE && (!process.env.VERCEL || FRAMEWORK === "tanstack-start")) {
-  run(["x", "--no-install", "turbo", "run", "build", "--filter=" + EVE_PACKAGE_NAME]);
+if (HAS_HOSTED_HARNESS && (!process.env.VERCEL || FRAMEWORK === "tanstack-start")) {
+  run(["x", "--no-install", "turbo", "run", "build", "--filter=" + HARNESS_PACKAGE_NAME]);
 }
 
 // Deploying the web host must never package sibling Expo/Electron clients.
 // The trailing ellipsis includes the web package's complete dependency closure.
 const filters = ["--filter=web..."];
-if (HAS_HOSTED_EVE) filters.push("--filter=!" + EVE_PACKAGE_NAME);
+if (HAS_HOSTED_HARNESS) filters.push("--filter=!" + HARNESS_PACKAGE_NAME);
 run(["x", "--no-install", "turbo", "run", "build", ...filters]);
 `;
 }
@@ -315,7 +315,7 @@ function dockerProductionInstallInstruction(
           "web...",
           ...(hasPersistentPostgresJobs(profile) ? ["@repo/jobs-runtime..."] : []),
           ...(hasPersistentPostgresStorage(profile) ? ["@repo/api..."] : []),
-          ...(hasHostedWebEve(profile) ? [`${projectName}-eve...`] : []),
+          ...(hasHostedWebHarness(profile) ? [`${projectName}-harness...`] : []),
         ]
       : [];
   const filterArguments = filters
@@ -342,7 +342,7 @@ function dockerfileContent(
   const supervised =
     hasPersistentPostgresJobs(profile) ||
     hasPersistentPostgresStorage(profile) ||
-    hasHostedWebEve(profile);
+    hasHostedWebHarness(profile);
   const runtimeUser = "1000:1000";
   const webApplicationRoot = profile.mode === "single" ? "/app" : "/app/apps/web";
   const writablePaths = [
@@ -354,10 +354,10 @@ function dockerfileContent(
         ]
       : []),
     ...(hasPersistentPostgresStorage(profile) ? ["/app/data/uploads"] : []),
-    ...(hasHostedWebEve(profile)
+    ...(hasHostedWebHarness(profile)
       ? [
-          eveWorkflowDataPath(profile).replace(/\/\.workflow-data$/, ""),
-          eveWorkflowDataPath(profile),
+          harnessWorkflowDataPath(profile).replace(/\/\.workflow-data$/, ""),
+          harnessWorkflowDataPath(profile),
         ]
       : []),
   ];
@@ -365,7 +365,9 @@ function dockerfileContent(
     writablePaths.length > 0
       ? `RUN mkdir -p ${writablePaths.join(" ")} && chown -R ${runtimeUser} ${writablePaths.join(" ")}\n`
       : "";
-  const eveRuntimeEnv = hasHostedWebEve(profile) ? "ENV EVE_NEXT_PRODUCTION_PORT=4274\n" : "";
+  const harnessRuntimeEnv = hasHostedWebHarness(profile)
+    ? "ENV EVE_NEXT_PRODUCTION_PORT=4274\n"
+    : "";
   const storageRuntimeEnv = hasPersistentPostgresStorage(profile)
     ? "ENV UPLOADS_DIR=/app/data/uploads\n"
     : "";
@@ -386,7 +388,7 @@ function dockerfileContent(
     : 'CMD ["bun", "run", "start"]';
   const lockfileGuard = `RUN bun ${DEPLOY_LOCKFILE_GUARD_PATH}`;
   const lockAudit = "RUN bun run audit:lock";
-  if (runtime === "node" || hasHostedWebEve(profile)) {
+  if (runtime === "node" || hasHostedWebHarness(profile)) {
     return `# syntax=docker/dockerfile:1
 FROM oven/bun:${v.runtime.bun} AS bun-runtime
 
@@ -421,7 +423,7 @@ STOPSIGNAL SIGTERM
 # Storage-enabled profiles supervise their cleanup worker in this image.
 ENV STORAGE_DRIVER=s3
 COPY --from=base --chown=${runtimeUser} /app ./
-${pdfReplicaInvariant}${writableSetup}${eveRuntimeEnv}${storageRuntimeEnv}USER ${runtimeUser}
+${pdfReplicaInvariant}${writableSetup}${harnessRuntimeEnv}${storageRuntimeEnv}USER ${runtimeUser}
 EXPOSE 3000
 ${dockerHealthcheckInstruction()}
 ${command}
@@ -458,7 +460,7 @@ STOPSIGNAL SIGTERM
 # Storage-enabled profiles supervise their cleanup worker in this image.
 ENV STORAGE_DRIVER=s3
 COPY --from=base --chown=${runtimeUser} /app ./
-${pdfReplicaInvariant}${writableSetup}${eveRuntimeEnv}${storageRuntimeEnv}USER ${runtimeUser}
+${pdfReplicaInvariant}${writableSetup}${harnessRuntimeEnv}${storageRuntimeEnv}USER ${runtimeUser}
 EXPOSE 3000
 ${dockerHealthcheckInstruction()}
 ${command}
@@ -507,14 +509,14 @@ function flyTomlContent(projectName: string, profile: DeploymentProfile): string
   const sanitized = projectName.replace(/[^a-z0-9-]/g, "-").toLowerCase();
   const runner = packageRunner();
   const hasWeb = profile.apps.includes("web");
-  const hostedEve = hasHostedWebEve(profile);
-  const keepsEveSchedulesWarm = hostedEve;
+  const hostedHarness = hasHostedWebHarness(profile);
+  const keepsHarnessSchedulesWarm = hostedHarness;
   const pdfMachineLimit = profile.pdf
     ? `  # PDF admission is process-local; keep the application at one machine until a shared adapter is configured.
   max_machines_running = 1
 `
     : "";
-  const processes = hostedEve
+  const processes = hostedHarness
     ? [`  app = "${runner} run start:production"`]
     : [
         ...(hasWeb ? [`  app = "${runner} run ${productionWebScript(profile)}"`] : []),
@@ -524,7 +526,7 @@ function flyTomlContent(projectName: string, profile: DeploymentProfile): string
           : []),
       ];
   const processGroups =
-    hostedEve || processes.length > (hasWeb ? 1 : 0)
+    hostedHarness || processes.length > (hasWeb ? 1 : 0)
       ? `\n[processes]\n${processes.join("\n")}\n`
       : "";
   const webService = hasWeb
@@ -532,9 +534,9 @@ function flyTomlContent(projectName: string, profile: DeploymentProfile): string
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = ${keepsEveSchedulesWarm ? "false" : "true"}
+  auto_stop_machines = ${keepsHarnessSchedulesWarm ? "false" : "true"}
   auto_start_machines = true
-  min_machines_running = ${keepsEveSchedulesWarm ? "1" : "0"}
+  min_machines_running = ${keepsHarnessSchedulesWarm ? "1" : "0"}
 ${pdfMachineLimit}  processes = ["app"]
 
 [http_service.concurrency]
@@ -551,16 +553,16 @@ ${pdfMachineLimit}  processes = ["app"]
   timeout = "5s"
 `
     : "";
-  const eveMount = hostedEve
+  const harnessMount = hostedHarness
     ? `
 [[mounts]]
-  source = "eve_workflow_data"
-  destination = "${eveWorkflowDataPath(profile)}"
+  source = "harness_workflow_data"
+  destination = "${harnessWorkflowDataPath(profile)}"
   initial_size = "1gb"
   processes = ["app"]
 `
     : "";
-  const eveEnvironment = hostedEve ? '  EVE_NEXT_PRODUCTION_PORT = "4274"\n' : "";
+  const harnessEnvironment = hostedHarness ? '  EVE_NEXT_PRODUCTION_PORT = "4274"\n' : "";
   return `app = "${sanitized}"
 primary_region = "iad"
 kill_signal = "SIGTERM"
@@ -572,12 +574,12 @@ ${processGroups}
 [env]
   NODE_ENV = "production"
   PORT = "3000"
-${eveEnvironment}  # Fly Volumes are machine-local, not shared across scaled processes. Default
+${harnessEnvironment}  # Fly Volumes are machine-local, not shared across scaled processes. Default
   # to S3/Tigris so storage fails closed without a bucket. Configure
   # STORAGE_BUCKET and credentials with fly secrets before enabling storage.
   # Storage-enabled profiles schedule the cleanup worker as a separate process.
   STORAGE_DRIVER = "s3"
-${eveMount}${webService}
+${harnessMount}${webService}
 `;
 }
 
@@ -606,7 +608,7 @@ function vercelJsonContent(runtime: "node" | "bun", profile: DeploymentProfile):
 function productionScripts(profile: DeploymentProfile): string[] {
   return [
     ...(profile.apps.includes("web") ? [productionWebScript(profile)] : []),
-    ...(hasHostedWebEve(profile) ? ["start:eve"] : []),
+    ...(hasHostedWebHarness(profile) ? ["start:harness"] : []),
     ...(hasPersistentPostgresJobs(profile) ? ["jobs:start"] : []),
     ...(hasPersistentPostgresStorage(profile) ? ["storage:cleanup-worker"] : []),
   ];
@@ -631,20 +633,20 @@ export function deployFiles(
   const supportFiles = usesCustomNextServer(profile)
     ? [file("scripts/start-next-server.mjs", nextServerRuntimeContent(profile.mode, profile.pdf))]
     : [];
-  const eveLifecycleFiles = integratedEveLifecycleFiles(projectName, profile);
+  const harnessLifecycleFiles = integratedHarnessLifecycleFiles(projectName, profile);
   const productionFiles =
     hasPersistentPostgresJobs(profile) ||
     hasPersistentPostgresStorage(profile) ||
-    hasHostedWebEve(profile)
+    hasHostedWebHarness(profile)
       ? [
           file(
             "scripts/start-production.mjs",
             productionProcessSupervisorContent(
               productionScripts(profile),
-              hasHostedWebEve(profile)
+              hasHostedWebHarness(profile)
                 ? {
-                    hostedEve: {
-                      eveScript: "start:eve",
+                    hostedHarness: {
+                      harnessScript: "start:harness",
                       webScript: productionWebScript(profile),
                     },
                   }
@@ -663,9 +665,9 @@ export function deployFiles(
     deploy === "docker" || deploy === "fly"
       ? [file(DEPLOY_WEB_RUNTIME_GUARD_PATH, webRuntimeDependencyGuardContent())]
       : [];
-  const workflowPath = hasHostedWebEve(profile) ? eveWorkflowDataPath(profile) : undefined;
+  const workflowPath = hasHostedWebHarness(profile) ? harnessWorkflowDataPath(profile) : undefined;
   const requiresSingleReplica = profile.pdf === true || workflowPath !== undefined;
-  if (deploy === "none") return [...supportFiles, ...eveLifecycleFiles, ...productionFiles];
+  if (deploy === "none") return [...supportFiles, ...harnessLifecycleFiles, ...productionFiles];
   if (deploy === "cloudflare") {
     return [
       ...lockfileGuardFiles,
@@ -676,7 +678,7 @@ export function deployFiles(
   if (deploy === "docker") {
     return [
       ...supportFiles,
-      ...eveLifecycleFiles,
+      ...harnessLifecycleFiles,
       ...productionFiles,
       ...buildFiles,
       ...lockfileGuardFiles,
@@ -699,7 +701,7 @@ export function deployFiles(
   if (deploy === "fly") {
     return [
       ...supportFiles,
-      ...eveLifecycleFiles,
+      ...harnessLifecycleFiles,
       ...productionFiles,
       ...buildFiles,
       ...lockfileGuardFiles,
@@ -717,7 +719,7 @@ export function deployFiles(
   if (deploy === "vercel") {
     return [
       ...supportFiles,
-      ...eveLifecycleFiles,
+      ...harnessLifecycleFiles,
       ...buildFiles,
       ...lockfileGuardFiles,
       file("vercel.json", vercelJsonContent(runtime, profile)),
@@ -731,5 +733,5 @@ export function deployFiles(
         : []),
     ];
   }
-  return [...supportFiles, ...eveLifecycleFiles, ...productionFiles];
+  return [...supportFiles, ...harnessLifecycleFiles, ...productionFiles];
 }

@@ -4,7 +4,7 @@ import {
   emailFiles as genEmailFiles,
   i18nFiles as genI18nFiles,
 } from "./core-services-aggregator.js";
-import { eveFiles as genEveFiles } from "./eve-aggregator.js";
+import { harnessFiles as genHarnessFiles } from "./harness-aggregator.js";
 import type { AddonInstallerMap, BillingProviderName, FrameworkName } from "../../../lib/addons.js";
 
 type Runtime = "node" | "bun";
@@ -13,7 +13,7 @@ export function servicesComposerFiles(
   projectName: string,
   runtime: Runtime,
   addons: AddonInstallerMap,
-  hasEve: boolean,
+  hasHarness: boolean,
   hasI18n: boolean,
   framework: FrameworkName = "nextjs",
   hasEmail = true,
@@ -25,8 +25,8 @@ export function servicesComposerFiles(
     out.push(...genEmailFiles({ mode: "monorepo", runtime, i18n: hasI18n }, runtime));
   }
   if (hasI18n) out.push(...genI18nFiles(runtime, addons, framework));
-  if (hasEve) {
-    out.push(...genEveFiles(projectName, runtime, selectedBilling));
+  if (hasHarness) {
+    out.push(...genHarnessFiles(projectName, runtime, selectedBilling));
   }
   return out;
 }

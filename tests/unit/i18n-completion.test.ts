@@ -28,7 +28,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
         api: true,
         email: true,
         analytics: true,
-        eve: true,
+        agent: true,
         i18n: true,
         pdf: true,
         billing: ["chargily", globalProvider],

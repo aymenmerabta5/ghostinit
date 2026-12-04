@@ -13,8 +13,8 @@ export function signUpFormContent(router: RouterType, hasEmail = true): string {
       ? 'import { Link } from "@tanstack/react-router";'
       : 'import Link from "next/link";';
     const signInLink = isTanstack
-      ? '<Link to="/sign-in" className="text-muted-foreground underline">{t("signUp.signInLink")}</Link>'
-      : '<Link href="/sign-in" className="text-muted-foreground underline">{t("signUp.signInLink")}</Link>';
+      ? '<Link to="/auth/sign-in" className="text-muted-foreground underline">{t("signUp.signInLink")}</Link>'
+      : '<Link href="/auth/sign-in" className="text-muted-foreground underline">{t("signUp.signInLink")}</Link>';
     return `"use client";
 
 import type * as React from "react";
@@ -48,8 +48,8 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
     ? 'import { Link } from "@tanstack/react-router";'
     : `import Link from "next/link";`;
   const signInLink = isTanstack
-    ? `<Link to="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signUp.signInPrompt")} {t("signUp.signInLink")}</Link>`
-    : `<Link href="/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signUp.signInPrompt")} {t("signUp.signInLink")}</Link>`;
+    ? `<Link to="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signUp.signInPrompt")} {t("signUp.signInLink")}</Link>`
+    : `<Link href="/auth/sign-in" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t("signUp.signInPrompt")} {t("signUp.signInLink")}</Link>`;
 
   return `"use client";
 

@@ -22,8 +22,8 @@ import { Button } from '@/components/ui/button';`
     : "";
   const authActions = hasAuth
     ? `        <View className="flex-row flex-wrap gap-3 mt-2">
-          <Link href="/(auth)/sign-up" asChild><Button><Text>${i18n.child("ctaSignUp", "Sign up")}</Text></Button></Link>
-          <Link href="/(auth)/sign-in" asChild><Button variant="outline"><Text>${i18n.child("ctaSignIn", "Sign in")}</Text></Button></Link>
+          <Link href="/auth/sign-up" asChild><Button><Text>${i18n.child("ctaSignUp", "Sign up")}</Text></Button></Link>
+          <Link href="/auth/sign-in" asChild><Button variant="outline"><Text>${i18n.child("ctaSignIn", "Sign in")}</Text></Button></Link>
         </View>`
     : "";
   const integrationCards = [

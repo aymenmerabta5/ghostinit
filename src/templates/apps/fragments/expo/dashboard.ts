@@ -47,7 +47,7 @@ ${navigationHook}
       <View className="flex-1 bg-background items-center justify-center p-6 gap-3">
         <Text className="text-xl font-bold">${i18n.child("unauthenticatedTitle", "Not signed in")}</Text>
         <Text className="text-sm text-muted-foreground">${i18n.child("unauthenticatedDescription", "Please sign in to access dashboard.")}</Text>
-        <View className="mt-4"><Link href="/sign-in" asChild><Button><Text>${i18n.child("signIn", "Sign in")}</Text></Button></Link></View>
+        <View className="mt-4"><Link href="/auth/sign-in" asChild><Button><Text>${i18n.child("signIn", "Sign in")}</Text></Button></Link></View>
       </View>
     );
   }

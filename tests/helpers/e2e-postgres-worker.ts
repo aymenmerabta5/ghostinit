@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
 const READY_TIMEOUT_MS = 60_000;
-const CLOSE_TIMEOUT_MS = 15_000;
+const CLOSE_TIMEOUT_MS = 40_000;
 const KILL_TIMEOUT_MS = 5_000;
 const MAX_MESSAGE_BYTES = 4_096;
 const MAX_STDERR_BYTES = 32_768;

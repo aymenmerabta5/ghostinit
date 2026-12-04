@@ -34,19 +34,19 @@ describe("V2 desired config compatibility projection", () => {
     expect(legacy.jobs).toBe(true);
   });
 
-  test("preserves TanStack Eve after its client binding was behaviorally verified", () => {
+  test("preserves TanStack Agent after its client binding was behaviorally verified", () => {
     const desired: DesiredProjectConfig = {
       $schema: PROJECT_CONFIG_SCHEMA_URI,
       schemaVersion: 2,
-      name: "tanstack-eve-client",
+      name: "tanstack-agent-client",
       mode: "monorepo",
       packageManager: { name: "bun", version: runtime.bun },
       apps: [{ id: "web", target: "tanstack-start", deploy: "none" }],
       backend: { hostApp: "web", executionRuntime: "bun", database: "postgres" },
-      capabilities: { eve: true },
+      capabilities: { agent: true },
     };
     const resolved = resolveDesiredProjectConfig(desired);
-    expect(resolved.enabledCapabilities).toEqual(["auth", "eve", "transport"]);
+    expect(resolved.enabledCapabilities).toEqual(["agent", "auth", "transport"]);
     expect(resolved.apps).toEqual([{ id: "web", target: "tanstack-start", deploy: "none" }]);
   });
 

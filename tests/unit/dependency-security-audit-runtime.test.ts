@@ -48,7 +48,14 @@ describe("strict Bun security reports", () => {
     for (const file of ["package.json", "packages/consumer/package.json"]) {
       const edits = declarationPlan(
         { [file]: { dependencies: { "vulnerable-child": "1.0.0" } } },
-        { file, catalog: null, key: "vulnerable-child", from: "1.0.0", to: "1.0.1" },
+        {
+          file,
+          catalog: null,
+          override: null,
+          key: "vulnerable-child",
+          from: "1.0.0",
+          to: "1.0.1",
+        },
       );
       expect(edits[0].field).toEqual(["dependencies", "vulnerable-child"]);
       expect(edits[0].manifestPath).toBe(file);
@@ -59,6 +66,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "default",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -71,6 +79,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "app",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -87,6 +96,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "default",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -106,6 +116,7 @@ describe("strict Bun security reports", () => {
         {
           file: "package.json",
           catalog: "app",
+          override: null,
           key: "vulnerable-child",
           from: "1.0.0",
           to: "1.0.1",
@@ -153,10 +164,47 @@ describe("strict Bun security reports", () => {
     }
   });
 
+  it("accepts blocker records with and without Bun's override field", () => {
+    const report = testFixReport();
+    const blocked = {
+      name: "vulnerable-child",
+      from: "1.0.0",
+      to: "1.0.1",
+      downgrade: false,
+      latestFixes: false,
+      blockers: [
+        {
+          dependent: "vulnerable-child@1.0.0",
+          range: "1.0.0",
+          bundled: false,
+        },
+      ],
+    };
+    const parseBlocked = (value: unknown): readonly string[] =>
+      parseAuditFixReport(JSON.stringify({ ...report, blocked: [value] }), false).blockedPackages;
+    expect(parseBlocked(blocked)).toEqual(["vulnerable-child"]);
+    expect(
+      parseBlocked({
+        ...blocked,
+        blockers: [{ ...blocked.blockers[0], override: "vulnerable-child" }],
+      }),
+    ).toEqual(["vulnerable-child"]);
+    expect(
+      parseBlocked({
+        ...blocked,
+        blockers: [{ ...blocked.blockers[0], override: null }],
+      }),
+    ).toEqual(["vulnerable-child"]);
+    expect(() =>
+      parseBlocked({ ...blocked, blockers: [{ ...blocked.blockers[0], override: 42 }] }),
+    ).toThrow("override");
+  });
+
   it("rejects ambiguous, stale, foreign-workspace, escaping and incompatible edits", () => {
     const edit = {
       file: "package.json",
       catalog: null,
+      override: null,
       key: "vulnerable-child",
       from: "1.0.0",
       to: "1.0.1",

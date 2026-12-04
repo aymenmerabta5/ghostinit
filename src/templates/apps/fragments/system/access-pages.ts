@@ -82,7 +82,7 @@ function UnauthorizedPage(): React.JSX.Element {
           <CardDescription className="max-w-[60ch]">{t("unauthorized.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link to="/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>{t("unauthorized.signIn")}</Button>
+          <Button render={<Link to="/auth/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>{t("unauthorized.signIn")}</Button>
         </CardContent>
       </Card>
     </main>
@@ -106,7 +106,7 @@ async function UnauthorizedContent(): Promise<React.JSX.Element> {
           <CardDescription className="max-w-[60ch]">{t("unauthorized.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link href="/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>
+          <Button render={<Link href="/auth/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>
             {t("unauthorized.signIn")}
           </Button>
         </CardContent>
