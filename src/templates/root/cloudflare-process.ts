@@ -266,7 +266,15 @@ async function terminateSupervisedProcessTree(child, completion, signal = "SIGTE
     }
   } else {
     const signalGroup = (nextSignal) => {
-      try { process.kill(-pid, nextSignal); } catch (error) { if (error?.code !== "ESRCH") throw error; }
+      try { process.kill(-pid, nextSignal); }
+      catch (error) {
+        if (error?.code === "ESRCH") return;
+        // Darwin reports EPERM instead of ESRCH when a group becomes zombie-only
+        // between inspection and signaling. A fresh scan proving no live member
+        // remains certifies the atomic disappearance; live members stay fail-closed.
+        if (error?.code === "EPERM" && !posixProcessGroupExists(pid, deadline)) return;
+        throw error;
+      }
     };
     if (posixProcessGroupExists(pid, deadline)) signalGroup(signal);
     if (!(await withinProcessDeadline(waitForCondition(() => !posixProcessGroupExists(pid, deadline) && childHasExited(child), remainingProcessBudget(deadline, 2_000)), deadline))) signalGroup("SIGKILL");

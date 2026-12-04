@@ -51,7 +51,10 @@ function generatedProcessGroupProtocol(
   };
 }
 
-function cloudflareGroupProtocol(table: string, rejectInspection = false) {
+function cloudflareGroupProtocol(table: string | readonly string[], rejectInspection = false) {
+  const tables = Array.isArray(table) ? [...table] : null;
+  const nextTable = () =>
+    tables ? (tables.length > 1 ? tables.shift()! : tables[0]!) : (table as string);
   const signals: number[] = [];
   const protocol = new Function(
     "process",
@@ -67,7 +70,7 @@ function cloudflareGroupProtocol(table: string, rejectInspection = false) {
         throw errno("EPERM");
       },
     },
-    () => ({ error: null, status: rejectInspection ? 1 : 0, signal: null, stdout: table }),
+    () => ({ error: null, status: rejectInspection ? 1 : 0, signal: null, stdout: nextTable() }),
     () => true,
   ) as {
     exists(pid: number): boolean;
@@ -93,6 +96,12 @@ describe("Cloudflare macOS process state inspection", () => {
     await expect(
       protocol.terminate({ pid: 900, exitCode: 0, signalCode: null }, Promise.resolve()),
     ).rejects.toThrow("EPERM");
+    expect(protocol.signals).toEqual([-900]);
+  });
+
+  test("a group that becomes zombie-only after EPERM is certified as gone", async () => {
+    const protocol = cloudflareGroupProtocol(["  901  900 ?s\n", "  902  900 Z+\n"]);
+    await protocol.terminate({ pid: 900, exitCode: 0, signalCode: null }, Promise.resolve());
     expect(protocol.signals).toEqual([-900]);
   });
 
