@@ -63,6 +63,17 @@ function inferOwner(path: string): FileOwner {
   return "root";
 }
 
+/**
+ * Local environment files are user-owned secrets, not generated artifacts.
+ * Cloudflare projects emit `.dev.vars` instead of `.env.local`, so classify by
+ * shape rather than by a single deploy-target filename. `.env.example` stays
+ * generator-owned because it carries the reviewed placeholder set.
+ */
+function isLocalEnvironmentFile(path: string): boolean {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return name === ".dev.vars" || (name.startsWith(".env.") && name !== ".env.example");
+}
+
 function inferLifecycle(path: string): FileLifecycle {
   if (path === PROJECT_CONFIG_FILE || path.startsWith(".ghostinit/")) return "generator-owned";
   if (
@@ -73,7 +84,7 @@ function inferLifecycle(path: string): FileLifecycle {
   )
     return "structured-merge";
   if (
-    path === ".env.local" ||
+    isLocalEnvironmentFile(path) ||
     path.endsWith("README.md") ||
     path.endsWith("AGENTS.md") ||
     path.endsWith("CLAUDE.md") ||

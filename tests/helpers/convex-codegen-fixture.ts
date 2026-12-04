@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import {
   auth,
   convex,
+  dependencyOverrides,
   runtime,
   typescript,
   validation,
@@ -170,6 +171,9 @@ export async function prepareCodegenFixture(root: string): Promise<CodegenFixtur
         zod: validation.zod,
       },
       devDependencies: { typescript: typescript.typescript, "@types/node": runtime["@types/node"] },
+      // convex 1.51.0 exact-pins the vulnerable ws 8.21.0; the fixture must
+      // carry the same reviewed override as a generated Convex project.
+      overrides: { ws: dependencyOverrides.ws },
     }),
   );
   await transaction.write("bunfig.toml", minimumReleaseAgeBunfigContent());

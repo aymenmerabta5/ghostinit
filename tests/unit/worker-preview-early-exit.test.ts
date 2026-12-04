@@ -13,6 +13,7 @@ import { destroyFixture, type RuntimeFixture } from "../helpers/cloudflare-runti
 import {
   captureWindowsProcessIdentity,
   isCapturedWindowsProcessLive,
+  resolveWindowsSystemExecutable,
   terminateProcessTree,
   type WindowsProcessRecord,
 } from "../helpers/process-tree.js";
@@ -34,7 +35,11 @@ async function finiteExit(record: WindowsProcessRecord): Promise<void> {
   }
 }
 
-async function fixture(mode: "known" | "late", exitCode: number): Promise<RuntimeFixture> {
+async function fixture(
+  mode: "known" | "late",
+  exitCode: number,
+  descendantLifetimeMs = 10_000,
+): Promise<RuntimeFixture> {
   const root = createTemporaryWorkspace("ghostinit-cloudflare-preview-failure-");
   const tx = new FsTransaction(root);
   await tx.write(".dev.vars", "SERVER_SECRET=original-preview-value\n");
@@ -43,7 +48,7 @@ async function fixture(mode: "known" | "late", exitCode: number): Promise<Runtim
     `import { writeFileSync } from "node:fs";
 writeFileSync(".leaf-ready", String(process.pid));
 setInterval(() => writeFileSync(".heartbeat", String(Date.now())), 50);
-setTimeout(() => process.exit(0), 10_000);
+setTimeout(() => process.exit(0), ${descendantLifetimeMs});
 `,
   );
   await tx.write(
@@ -52,7 +57,7 @@ setTimeout(() => process.exit(0), 10_000);
 import { writeFileSync } from "node:fs";
 spawn(process.execPath, ["leaf.mjs"], { detached: true, stdio: ["ignore", "inherit", "inherit"], windowsHide: true }).unref();
 writeFileSync(".branch-ready", String(process.pid));
-setTimeout(() => process.exit(0), 10_000);
+setTimeout(() => process.exit(0), ${descendantLifetimeMs});
 `,
   );
   await tx.write(
@@ -182,7 +187,9 @@ describe.skipIf(process.platform !== "win32")("Worker unexpected Windows preview
   });
 
   test("a reused captured PID never authorizes termination of its new process identity", async () => {
-    const target = await fixture("known", 1);
+    // Keep the fixture descendants alive well past the slowest parallel-load
+    // PowerShell inspection; this test proves identity refusal, not lifetime.
+    const target = await fixture("known", 1, 120_000);
     const child = startPreview(target);
     let descendants: WindowsProcessRecord[] = [];
     try {
@@ -195,7 +202,19 @@ describe.skipIf(process.platform !== "win32")("Worker unexpected Windows preview
       child.stdin!.write("exit\n");
       await waitUntil(() => child.exitCode !== null);
       releaseWorkerPreviewHandles(child);
-      await Promise.all([...descendants, ...(await descendantIdentities(target))].map(finiteExit));
+      const remaining = await descendantIdentities(target);
+      for (const record of remaining) {
+        spawnSync(
+          resolveWindowsSystemExecutable("taskkill"),
+          ["/PID", String(record.pid), "/T", "/F"],
+          {
+            encoding: "utf8",
+            stdio: "ignore",
+            windowsHide: true,
+          },
+        );
+      }
+      await Promise.all(remaining.map(finiteExit));
       destroyFixture(target);
     }
   });

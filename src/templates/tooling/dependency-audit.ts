@@ -54,10 +54,12 @@ export function dependencyAuditFiles(
   hasOpenNextPatch = false,
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
+  hasCloudflareDeploy = false,
 ): TemplateFile[] {
   const releaseAgeExceptions = selectedReleaseAgeExceptions({
     expo: hasExpoToolchainPatches,
     electron: hasElectronToolchainPatches,
+    cloudflare: hasCloudflareDeploy,
   });
   return [
     ...dependencySecurityFiles(
@@ -65,6 +67,7 @@ export function dependencyAuditFiles(
       hasOpenNextPatch,
       hasExpoToolchainPatches,
       hasElectronToolchainPatches,
+      hasCloudflareDeploy,
     ),
     file(
       "scripts/audit-dependencies.ts",
@@ -94,6 +97,7 @@ export function integrateDependencyAuditManifest(
   hasHarnessUndiciOverride = false,
   hasElectronToolchainPatches = false,
   hasConvexDatabase = false,
+  hasCloudflareDeploy = false,
 ): TemplateFile {
   if (packageFile.path !== "package.json") {
     throw new Error("Dependency audit integration requires the root package.json");
@@ -180,15 +184,17 @@ export function integrateDependencyAuditManifest(
   for (const exception of selectedReleaseAgeExceptions({
     expo: hasExpoToolchainPatches,
     electron: hasElectronToolchainPatches,
+    cloudflare: hasCloudflareDeploy,
   })) {
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       [exception.package]: exception.version,
     };
   }
-  if (hasConvexDatabase) {
-    // convex 1.51.0 exact-pins ws 8.21.0; the reviewed override only moves it
-    // to the advisory-fixed release on the same major line.
+  if (hasConvexDatabase || hasCloudflareDeploy) {
+    // convex 1.51.0 and miniflare exact-pin the vulnerable ws 8.21.0; the
+    // reviewed override only moves it to the advisory-fixed release on the
+    // same major line.
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       ws: dependencyOverrides.ws,

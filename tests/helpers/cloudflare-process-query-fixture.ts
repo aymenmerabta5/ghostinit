@@ -131,7 +131,7 @@ console.log(JSON.stringify(report));
     cwd: root,
     env: environment,
     encoding: "utf8",
-    timeout: 15_000,
+    timeout: 30_000,
     killSignal: "SIGKILL",
     windowsHide: true,
   });

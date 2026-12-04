@@ -62,14 +62,14 @@ describe("reviewed OpenNext Windows patch trust root", () => {
     const patch = generatedContent(plan, OPENNEXT_AWS_WINDOWS_PATCH_PATH);
     const audit = generatedContent(plan, "scripts/audit-dependencies.ts");
 
-    expect(OPENNEXT_AWS_WINDOWS_PATCH_VERSION).toBe("4.1.0");
-    expect(OPENNEXT_AWS_WINDOWS_PATCH_KEY).toBe("@opennextjs/aws@4.1.0");
-    expect(OPENNEXT_AWS_WINDOWS_PATCH_PATH).toBe("patches/@opennextjs+aws@4.1.0.patch");
+    expect(OPENNEXT_AWS_WINDOWS_PATCH_VERSION).toBe("4.1.7");
+    expect(OPENNEXT_AWS_WINDOWS_PATCH_KEY).toBe("@opennextjs/aws@4.1.7");
+    expect(OPENNEXT_AWS_WINDOWS_PATCH_PATH).toBe("patches/@opennextjs+aws@4.1.7.patch");
     expect(OPENNEXT_AWS_WINDOWS_PATCH_SHA256).toBe(
-      "8a3e9bc123a083789691009293f1be300d5e18152798103f976a418c2b2e9b4a",
+      "d16204e24d6a040c33cdd1f2425854b1a93cfa98ab7b598a85c30a19efa27cac",
     );
     expect(OPENNEXT_AWS_PATCHED_COPY_TRACED_FILES_SHA256).toBe(
-      "f40520e0a246206bbc7851bc3d505cc67dc070da3eb4bba59c02655445364ce7",
+      "87cdb76b72cc5edd9b62573f0574c37d5de09aade20478019cbde6f671b31b5e",
     );
     expect(createHash("sha256").update(patch).digest("hex")).toBe(
       OPENNEXT_AWS_WINDOWS_PATCH_SHA256,

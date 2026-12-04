@@ -84,12 +84,14 @@ export function dependencySecurityFiles(
   hasOpenNextPatch = false,
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
+  hasCloudflareDeploy = false,
 ): TemplateFile[] {
   const policy = dependencySecurityPolicy(
     hasImageSizePatch,
     hasOpenNextPatch,
     hasExpoToolchainPatches,
     hasElectronToolchainPatches,
+    hasCloudflareDeploy,
   );
   return [
     file("scripts/security-dependencies.cjs", dependencySecurityLauncherContent(policy)),

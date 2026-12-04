@@ -168,10 +168,11 @@ describe("Cloudflare Workers generated deployment contract", () => {
         if (framework === "nextjs") {
           expect(scripts["build:framework"]).toContain("next");
           expect(scripts["build:framework"]).not.toContain("cloudflare.mjs");
-          expect(paths).toContain("patches/@opennextjs+aws@4.1.0.patch");
+          const openNextVersion = cloudflareVersions["@opennextjs/aws"];
+          expect(paths).toContain(`patches/@opennextjs+aws@${openNextVersion}.patch`);
           expect(content(plan, ".gitattributes")).toContain("patches/*.patch text eol=lf");
           expect(manifest(plan, "package.json").patchedDependencies).toEqual({
-            "@opennextjs/aws@4.1.0": "patches/@opennextjs+aws@4.1.0.patch",
+            [`@opennextjs/aws@${openNextVersion}`]: `patches/@opennextjs+aws@${openNextVersion}.patch`,
           });
           expect(content(plan, "scripts/audit-dependencies.ts")).toContain(
             "const HAS_OPENNEXT_PATCH = true",

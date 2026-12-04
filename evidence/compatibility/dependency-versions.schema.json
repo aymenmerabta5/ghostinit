@@ -52,7 +52,7 @@
                 "type": "array",
                 "minItems": 1,
                 "uniqueItems": true,
-                "items": { "enum": ["expo", "electron"] }
+                "items": { "enum": ["expo", "electron", "cloudflare"] }
               },
               "advisories": {
                 "type": "array",

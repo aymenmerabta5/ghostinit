@@ -16,10 +16,12 @@ export function dependencySecurityPolicy(
   hasOpenNextPatch = false,
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
+  hasCloudflareDeploy = false,
 ): DependencySecurityPolicy {
   const releaseAgeExceptions = selectedReleaseAgeExceptions({
     expo: hasExpoToolchainPatches,
     electron: hasElectronToolchainPatches,
+    cloudflare: hasCloudflareDeploy,
   });
   return {
     expectedBunVersion: runtime.bun,

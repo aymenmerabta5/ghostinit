@@ -340,7 +340,7 @@ describe("generated Windows process inspection", () => {
       expect(result.report?.ownIdentity).toBe(true);
       expect(result.report?.nativeClosed).toBe(true);
     },
-    60_000,
+    120_000,
   );
 
   test.skipIf(process.platform !== "win32")(

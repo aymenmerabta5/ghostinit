@@ -17,9 +17,9 @@ export const OPENNEXT_AWS_WINDOWS_PATCH_VERSION = v.cloudflare["@opennextjs/aws"
 export const OPENNEXT_AWS_WINDOWS_PATCH_KEY = `@opennextjs/aws@${OPENNEXT_AWS_WINDOWS_PATCH_VERSION}`;
 // Reviewed immutable digest; dependency audit recomputes the emitted patch.
 export const OPENNEXT_AWS_WINDOWS_PATCH_SHA256 =
-  "8a3e9bc123a083789691009293f1be300d5e18152798103f976a418c2b2e9b4a";
+  "d16204e24d6a040c33cdd1f2425854b1a93cfa98ab7b598a85c30a19efa27cac";
 export const OPENNEXT_AWS_PATCHED_COPY_TRACED_FILES_SHA256 =
-  "f40520e0a246206bbc7851bc3d505cc67dc070da3eb4bba59c02655445364ce7";
+  "87cdb76b72cc5edd9b62573f0574c37d5de09aade20478019cbde6f671b31b5e";
 
 function boundedCloudflareName(value: string): string {
   const normalized =
@@ -112,7 +112,7 @@ export const OPENNEXT_AWS_WINDOWS_PATCH_CONTENT = `diff --git a/dist/build/copyT
      return EXCLUDED_PACKAGES.some((excluded) =>\x20
      // \`pnpm\` can create a symbolic link that points to the pnpm store folder
      // This will live under \`/node_modules/sharp\`. We need to handle this in our regex
-@@ -225,7 +230,16 @@ File \${serverPath} does not exist
+@@ -234,7 +239,16 @@ File \${serverPath} does not exist
          }
          if (symlink) {
              try {
@@ -453,7 +453,7 @@ function acquireEnvironmentLifecycleLock(mode = "writer") {
   const release = () => {
     if (released || retained) return;
     verify();
-    const captured = resolve(WORKSPACE_ROOT, ".dev.vars.ghostinit-process-recovery-lock-" + randomUUID());
+    const captured = resolve(WORKSPACE_ROOT, ".dev.vars.ghostinit-process-recovery-lock-" + process.pid + "-" + randomUUID());
     renameSync(ENVIRONMENT_LOCK_PATH, captured);
     const actual = lstatSync(captured);
     if (!actual.isFile() || actual.isSymbolicLink() || ["dev", "ino", "birthtimeMs"].some((key) => actual[key] !== lockIdentity[key]) || readFileSync(captured, "utf8") !== owner) {

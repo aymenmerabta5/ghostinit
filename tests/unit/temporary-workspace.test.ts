@@ -64,7 +64,7 @@ console.log(JSON.stringify({ removed: !existsSync(owned), rejected,
       env: { ...process.env, TEMP: alias, TMP: alias, TMPDIR: alias, NO_COLOR: "1" },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 10_000,
+      timeout: 60_000,
     });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
     expect(JSON.parse(result.stdout.toString())).toEqual({

@@ -185,6 +185,7 @@ const PATCHED_BRACES_STRINGIFY_SHA256 =
 export function selectedReleaseAgeExceptions(apps: {
   readonly expo: boolean;
   readonly electron: boolean;
+  readonly cloudflare?: boolean;
 }) {
   return supplyChain.releaseAgeExceptions.filter((exception) =>
     exception.appliesTo.some((target) => apps[target]),

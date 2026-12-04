@@ -362,4 +362,35 @@ describe("exact emitted dependency runtime lint exclusion", () => {
       });
     }
   }
+
+  for (const framework of ["nextjs", "tanstack-start"] as const) {
+    test(`Cloudflare ${framework} preserves the exact integrity-checked runtime bytes`, () => {
+      const resolution = resolveCreateConfig({
+        name: "integrity-cloudflare",
+        mode: "single",
+        framework,
+        runtime: "node",
+        apps: ["web"],
+        database: "none",
+        databaseWasExplicit: true,
+        preset: "custom",
+        billing: [],
+        features: [],
+        cache: "none",
+        deploy: "cloudflare",
+        withAuth: false,
+        withApi: true,
+      });
+      if (!resolution.ok) throw new Error(resolution.message);
+      const plan = buildProjectGenerationPlan(resolution.resolvedConfig);
+      const files = new Map(plan.files.map(({ physicalPath, content }) => [physicalPath, content]));
+      // Cloudflare rewrites .env.local guidance to .dev.vars in emitted text.
+      // The compiled security runtime is hashed byte for byte, so it must stay
+      // deploy-agnostic and identical to the embedded artifact.
+      expect(files.get(DEPENDENCY_SECURITY_RUNTIME_PATH)).toBe(DEPENDENCY_SECURITY_RUNTIME);
+      expect(files.get(DEPENDENCY_SECURITY_INTEGRITY_PATH)).toBe(
+        dependencySecurityIntegrityContent(),
+      );
+    });
+  }
 });

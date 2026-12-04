@@ -51,9 +51,11 @@ export function rootFiles(
   const hasHarnessUndiciOverride = profile?.agent === true;
   const hasElectronToolchainPatches = profile?.apps?.includes("desktop") ?? false;
   const hasConvexDatabase = profile?.database === "convex";
+  const hasCloudflareDeploy = deploy === "cloudflare";
   const releaseAgeExceptions = selectedReleaseAgeExceptions({
     expo: hasExpoToolchainPatches,
     electron: hasElectronToolchainPatches,
+    cloudflare: hasCloudflareDeploy,
   });
   const packageFile = integrateDependencyAuditManifest(
     rootPackageJson(projectName, runtime, addonMap, profile),
@@ -63,6 +65,7 @@ export function rootFiles(
     hasHarnessUndiciOverride,
     hasElectronToolchainPatches,
     hasConvexDatabase,
+    hasCloudflareDeploy,
   );
   return [
     packageFile,
@@ -85,6 +88,7 @@ export function rootFiles(
       hasOpenNextPatch,
       hasExpoToolchainPatches,
       hasElectronToolchainPatches,
+      hasCloudflareDeploy,
     ),
     ...cloudflareWorkspaceFiles(deploy, profile),
     ...deployFiles(projectName, deploy, runtime, profile),

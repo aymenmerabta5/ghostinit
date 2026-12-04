@@ -33,6 +33,7 @@ export async function securityCommand(
     resolved.apps.some((app) => app.target === "nextjs" && app.deploy === "cloudflare"),
     hasExpoApp,
     hasElectronApp,
+    resolved.apps.some((app) => app.deploy === "cloudflare"),
   );
   const result = await (dependencies.run ?? runDependencySecurity)({
     cwd,

@@ -150,6 +150,7 @@ async function runInstall(
       resolved.apps.some((app) => app.target === "nextjs" && app.deploy === "cloudflare"),
       resolved.apps.some((app) => app.target === "expo"),
       resolved.apps.some((app) => app.target === "electron"),
+      resolved.apps.some((app) => app.deploy === "cloudflare"),
     ),
     logger: context?.logger,
     leaseOwner: context?.leaseOwner,

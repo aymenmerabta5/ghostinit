@@ -1,7 +1,15 @@
 // @allow-long 450: real wrapper and descendant processes exercise signal, lock, and executable-resolution boundaries
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import {
   cloudflarePlan,
@@ -204,6 +212,31 @@ describe("generated Worker process supervision", () => {
       expect(rejectedConvex.stderr).toContain("Unverified child cleanup marker");
       expect(existsSync(join(convex.root, "convex-events.jsonl"))).toBe(false);
     }
+  });
+
+  test("a live lock-release capture is transient while a dead release owner remains blocking", () => {
+    const worker = track(createWorkerFixture());
+    const liveCapture = join(
+      worker.root,
+      `.dev.vars.ghostinit-process-recovery-lock-${process.pid}-${randomUUID()}`,
+    );
+    writeFileSync(liveCapture, "live release capture");
+    const allowed = runFixture(worker, ["dry-run"]);
+    expect(allowed.status, `${allowed.stdout}\n${allowed.stderr}`).toBe(0);
+    expect(existsSync(liveCapture)).toBe(true);
+    expect(existsSync(join(worker.root, ".dev.vars.ghostinit-build-lock"))).toBe(false);
+    unlinkSync(liveCapture);
+
+    const exited = spawnSync(process.execPath, ["-e", "process.exit(0)"], { windowsHide: true });
+    expect(exited.status).toBe(0);
+    expect(exited.pid).toBeGreaterThan(0);
+    writeFileSync(
+      join(worker.root, `.dev.vars.ghostinit-process-recovery-lock-${exited.pid}-${randomUUID()}`),
+      "retained release capture",
+    );
+    const blocked = runFixture(worker, ["dry-run"]);
+    expect(blocked.status).not.toBe(0);
+    expect(blocked.stderr).toContain("Unverified child cleanup marker");
   });
 
   for (const action of ["dev", "preview"] as const) {

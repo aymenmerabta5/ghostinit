@@ -48,6 +48,16 @@ function assertNoProcessRecovery(root) {
   for (const name of readdirSync(root)) {
     const normalized = name.toLowerCase();
     if (normalized.startsWith(PROCESS_RECOVERY_PREFIX)) {
+      // Releasing a verified environment lock renames it to this shape before
+      // unlinking it. A live releasing wrapper is transient; anything else is
+      // retained cleanup evidence and must keep blocking.
+      const releasing = /^\.dev\.vars\.ghostinit-process-recovery-lock-(\d+)-[0-9a-f-]{36}$/.exec(normalized);
+      if (releasing) {
+        const pid = Number(releasing[1]);
+        if (Number.isSafeInteger(pid) && pid > 1) {
+          try { process.kill(pid, 0); continue; } catch {}
+        }
+      }
       throw new Error("Unverified child cleanup marker exists; verify the recorded wrapper, child PID, and process group/tree stopped before removing .dev.vars.ghostinit-process-recovery-* and retrying");
     }
     if (!normalized.startsWith(".dev.vars.ghostinit-convex-")) continue;
@@ -95,7 +105,7 @@ function windowsSystemExecutable(name) {
 }
 
 let windowsInspectionTail = Promise.resolve();
-function windowsProcessTable(deadline = Date.now() + 10_000) {
+function windowsProcessTable(deadline = Date.now() + 20_000) {
   let cancelled = false;
   let stopQuery;
   const inspection = windowsInspectionTail.then(() => {
@@ -113,7 +123,7 @@ async function readWindowsProcessTable(deadline, registerStop) {
     '})\nConvertTo-Json -InputObject @($records) -Compress';
   const startedAt = Date.now();
   const query = spawn(windowsSystemExecutable("powershell"), ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
-    shell: false, windowsHide: true, timeout: remainingProcessBudget(deadline, 10_000), killSignal: "SIGKILL",
+    shell: false, windowsHide: true, timeout: remainingProcessBudget(deadline, 20_000), killSignal: "SIGKILL",
     stdio: ["ignore", "pipe", "pipe"],
   });
   registerStop(() => query.kill("SIGKILL"));
@@ -155,7 +165,7 @@ async function readWindowsProcessTable(deadline, registerStop) {
   return records;
 }
 
-async function captureProcessTree(child, deadline = Date.now() + 10_000) {
+async function captureProcessTree(child, deadline = Date.now() + 20_000) {
   const pid = child.pid;
   if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error("Cannot supervise a child without a safe root PID");
   const state = child.ghostinitProcessTree ??= { pid, groupId: process.platform === "win32" ? null : pid, records: [] };

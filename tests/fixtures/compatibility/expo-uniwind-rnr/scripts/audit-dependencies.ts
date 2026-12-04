@@ -86,11 +86,11 @@ const PATCHED_FILES = new Map<string, string>([
   ["dist/types/icns.js", "ea073da10e66839d1f989dd62775312f85ba53e3d6b37476bce477f25da4e82f"],
   ["dist/types/utils.js", "6786c3d52ea46fab31d0d7883c16041f15a1604356bd0f139c1b2adc261234c1"],
 ]);
-const OPENNEXT_PATCH_KEY = "@opennextjs/aws@4.1.0";
-const OPENNEXT_PATCH_PATH = "patches/@opennextjs+aws@4.1.0.patch";
-const OPENNEXT_PATCH_SHA256 = "8a3e9bc123a083789691009293f1be300d5e18152798103f976a418c2b2e9b4a";
-const OPENNEXT_PATCHED_FILE_SHA256 = "f40520e0a246206bbc7851bc3d505cc67dc070da3eb4bba59c02655445364ce7";
-const OPENNEXT_PATCH_VERSION = "4.1.0";
+const OPENNEXT_PATCH_KEY = "@opennextjs/aws@4.1.7";
+const OPENNEXT_PATCH_PATH = "patches/@opennextjs+aws@4.1.7.patch";
+const OPENNEXT_PATCH_SHA256 = "d16204e24d6a040c33cdd1f2425854b1a93cfa98ab7b598a85c30a19efa27cac";
+const OPENNEXT_PATCHED_FILE_SHA256 = "87cdb76b72cc5edd9b62573f0574c37d5de09aade20478019cbde6f671b31b5e";
+const OPENNEXT_PATCH_VERSION = "4.1.7";
 const BRACES_PATCH_KEY = "braces@3.0.3";
 const BRACES_PATCH_PATH = "patches/braces@3.0.3.patch";
 const BRACES_PATCH_SHA256 = "98a40152d33700b668fb2dd619d3ed5bc37c985b88a163719735ca5c5fccc8fe";

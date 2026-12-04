@@ -89,6 +89,15 @@ describe("state", () => {
     expect(file.provenance.contribution).toEqual([]);
   });
 
+  it("treats local environment files as user-owned secrets", () => {
+    for (const path of [".env.local", "apps/web/.env.local", ".dev.vars", "apps/web/.dev.vars"]) {
+      expect(createManagedFileState(path, "SECRET=value\n").lifecycle).toBe("seed-once");
+    }
+    expect(createManagedFileState(".env.example", "SECRET=REPLACE_WITH_SECRET\n").lifecycle).toBe(
+      "generator-owned",
+    );
+  });
+
   it("returns undefined when state does not exist", async () => {
     const state = await loadState(join(root, "missing"));
     expect(state).toBeUndefined();

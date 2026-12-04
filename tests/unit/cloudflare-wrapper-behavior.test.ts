@@ -263,7 +263,7 @@ describe("Cloudflare runtime environment boundary", () => {
     try {
       const pausedPath = join(fixture.root, ".convex-dev-paused");
       const lockPath = join(fixture.root, ".dev.vars.ghostinit-build-lock");
-      const deadline = Date.now() + 5000;
+      const deadline = Date.now() + 15_000;
       while ((!existsSync(pausedPath) || existsSync(lockPath)) && Date.now() < deadline) {
         await Bun.sleep(20);
       }

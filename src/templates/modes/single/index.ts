@@ -348,6 +348,7 @@ export function singleFiles(
         ".windsurf/rules/ghostinit.md",
       ].includes(f.path),
   );
+  const hasCloudflareDeploy = config.deploy === "cloudflare";
   withoutOld.push(
     enrichedAgents,
     claudeMdFromAgents(enrichedAgents),
@@ -357,6 +358,7 @@ export function singleFiles(
       selectedReleaseAgeExceptions({
         expo: effectiveApps.includes("mobile"),
         electron: effectiveApps.includes("desktop"),
+        cloudflare: hasCloudflareDeploy,
       }),
     ),
     githubWorkflow(runtime, config.deploy ?? "none", {
@@ -615,6 +617,7 @@ export function singleFiles(
     hasHarness,
     hasElectronToolchainPatches,
     effectiveDatabaseSingle === "convex",
+    hasCloudflareDeploy,
   );
   deduped = dedupeFilesOrThrow([
     ...deduped,
@@ -629,6 +632,7 @@ export function singleFiles(
       hasOpenNextPatch,
       hasExpoToolchainPatches,
       hasElectronToolchainPatches,
+      hasCloudflareDeploy,
     ),
   ]);
   if (hasWebSingle && isNextSingle && hasI18n) {

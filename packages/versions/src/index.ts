@@ -11,7 +11,7 @@
 
 export const ghostinitVersion = "0.1.1" as const;
 
-export type ReleaseAgeExceptionTarget = "expo" | "electron";
+export type ReleaseAgeExceptionTarget = "expo" | "electron" | "cloudflare";
 
 export interface ReleaseAgeException {
   readonly package: string;
@@ -44,7 +44,7 @@ export const supplyChain = {
     {
       package: "cross-spawn",
       version: "7.1.2",
-      appliesTo: ["expo", "electron"],
+      appliesTo: ["expo", "electron", "cloudflare"],
       advisories: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh"],
       reason:
         "The first patched 7.x release is still inside the seven-day window; 8.0.0 is ESM-only and outside the Node floor.",
@@ -202,10 +202,11 @@ export const cloudflare = {
   // copyTracedFiles patch covers. 1.20.18 requires @opennextjs/aws 4.2.0, so
   // moving there needs a rebased patch plus a fresh Worker runtime gate.
   "@opennextjs/cloudflare": "1.20.8",
-  // Pinned by the reviewed Windows copyTracedFiles patch (see
-  // OPENNEXT_AWS_WINDOWS_PATCH_* in src/templates/root/cloudflare.ts); rebase
-  // the patch before moving off this release.
-  "@opennextjs/aws": "4.1.0",
+  // Required exactly by @opennextjs/cloudflare 1.20.8 and covered by the
+  // reviewed Windows copyTracedFiles patch (see OPENNEXT_AWS_WINDOWS_PATCH_*
+  // in src/templates/root/cloudflare.ts); rebase the patch before moving off
+  // this release.
+  "@opennextjs/aws": "4.1.7",
   "@cloudflare/vite-plugin": "1.70.1",
   // GHSA-rgj7-g3m4-5g8c: Miniflare's exact 0.35.2 pin needs the patched decoder.
   sharp: "0.35.5",
