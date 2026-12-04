@@ -12,9 +12,9 @@
                                                  ]
                     },
     "summary":  {
-                    "auditedScopes":  175,
-                    "uniquePackages":  144,
-                    "latestScopes":  120,
+                    "auditedScopes":  176,
+                    "uniquePackages":  145,
+                    "latestScopes":  121,
                     "compatibilityHeldScopes":  55,
                     "uniqueCompatibilityHolds":  49,
                     "auditedLockfiles":  4,
@@ -7657,6 +7657,22 @@
                      "registryLatestPublishedAt":  "2026-09-30T15:39:58.489Z",
                      "eligibleLatest":  "8.23.1",
                      "eligibleLatestPublishedAt":  "2026-09-30T15:39:58.489Z"
+                 },
+                 {
+                     "scope":  "dependencyOverrides.decode-uri-component",
+                     "group":  "dependencyOverrides",
+                     "key":  "decode-uri-component",
+                     "package":  "decode-uri-component",
+                     "source":  "catalog",
+                     "exists":  true,
+                     "currentDeprecated":  null,
+                     "status":  "latest",
+                     "pinned":  "0.5.1",
+                     "pinnedPublishedAt":  "2026-10-23T12:48:46.830Z",
+                     "registryLatest":  "0.5.1",
+                     "registryLatestPublishedAt":  "2026-10-23T12:48:46.830Z",
+                     "eligibleLatest":  "0.5.1",
+                     "eligibleLatestPublishedAt":  "2026-10-23T12:48:46.830Z"
                  },
                  {
                      "scope":  "dependencyOverrides.http-cache-semantics",
