@@ -41,6 +41,29 @@ export interface LockAgePreflightResult {
   lockedPackageVersions: number;
 }
 
+function matchesReviewedReleaseAgeExceptions(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length !== supplyChain.releaseAgeExceptions.length)
+    return false;
+  const expected = new Map(
+    supplyChain.releaseAgeExceptions.map((exception) => [exception.package, exception]),
+  );
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    const record = raw as Record<string, unknown>;
+    const exception = expected.get(record.package as string);
+    if (!exception) return false;
+    if (
+      record.version !== exception.version ||
+      record.expiresAt !== exception.expiresAt ||
+      record.reason !== exception.reason ||
+      JSON.stringify(record.appliesTo) !== JSON.stringify(exception.appliesTo) ||
+      JSON.stringify(record.advisories) !== JSON.stringify(exception.advisories)
+    )
+      return false;
+  }
+  return true;
+}
+
 function readEvidence(repositoryRoot: string, failures: string[]): PreflightEvidence | null {
   const path = join(repositoryRoot, "evidence", "compatibility", "dependency-versions.json");
   if (!existsSync(path)) {
@@ -96,10 +119,9 @@ export function lockAgePreflight(
   if (
     !evidence.supplyChain ||
     evidence.supplyChain.minimumReleaseAgeSeconds !== supplyChain.minimumReleaseAgeSeconds ||
-    !Array.isArray(evidence.supplyChain.releaseAgeExceptions) ||
-    evidence.supplyChain.releaseAgeExceptions.length !== 0
+    !matchesReviewedReleaseAgeExceptions(evidence.supplyChain.releaseAgeExceptions)
   ) {
-    failures.push("dependency evidence does not match the no-exception release-age policy");
+    failures.push("dependency evidence does not match the reviewed release-age policy");
   }
 
   let cutoffAt: string | null = null;

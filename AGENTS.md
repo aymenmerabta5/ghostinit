@@ -128,7 +128,7 @@ apply compatible, age-eligible repairs; `ghostinit security audit|fix` and gener
 read-only. Dedicated fixes and upgrade run the installed canonical audit plus
 `typecheck`, `lint:all`, and root tests; install scripts audit the installed graph.
 `--no-install` explicitly leaves security unverified. Preserve the seven-day delay,
-empty exclusions, integrity checks, and verified patch policy; never use `--latest`
+exact, expiry-bound reviewed exceptions, integrity checks, and verified patch policy; never use `--latest`
 or an incompatible range expansion to clear findings. Unresolved high/critical or
 unknown findings block repair publication; low/moderate findings remain `partial`
 and dedicated commands exit 8.

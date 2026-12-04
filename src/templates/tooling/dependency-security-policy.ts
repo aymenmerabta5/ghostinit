@@ -7,6 +7,7 @@ import {
   dependencyAuditScriptContent,
   IMAGE_SIZE_PATCH_ADVISORIES,
   IMAGE_SIZE_PATCH_KEY,
+  selectedReleaseAgeExceptions,
 } from "./dependency-audit-policy.js";
 
 /** The host and generated runner receive the compiler's exact reviewed audit policy. */
@@ -16,13 +17,19 @@ export function dependencySecurityPolicy(
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
 ): DependencySecurityPolicy {
+  const releaseAgeExceptions = selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  });
   return {
     expectedBunVersion: runtime.bun,
     minimumReleaseAgeSeconds: supplyChain.minimumReleaseAgeSeconds,
+    releaseAgeExceptions,
     auditScriptContent: dependencyAuditScriptContent(
       hasImageSizePatch,
       hasOpenNextPatch,
       hasExpoToolchainPatches,
+      releaseAgeExceptions,
     ),
     patchedAdvisories: [
       ...(hasImageSizePatch

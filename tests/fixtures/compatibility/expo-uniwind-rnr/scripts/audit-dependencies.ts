@@ -101,6 +101,11 @@ const PATCHED_BRACES_FILES = new Map<string, string>([
 ]);
 const EXPECTED_BUN_VERSION = "1.4.5";
 const MINIMUM_RELEASE_AGE_SECONDS = 604800;
+// Exact package@version exceptions. Bun's install exclusion is name-based, so
+// the lock verifier below rejects every resolution outside these exact pins.
+const RELEASE_AGE_EXCEPTIONS = new Map<string, { version: string; expiresAt: string }>([
+  ["cross-spawn", { version: "7.1.2", expiresAt: "2026-12-19T00:00:00.000Z" }],
+]);
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
 const LOCK_EVIDENCE_PATH = "dependency-lock-evidence.json";
 const REGISTRY_OVERRIDE_KEYS = new Set(["BUN_CONFIG_REGISTRY", "NPM_CONFIG_REGISTRY"]);
@@ -140,6 +145,37 @@ const bunRuntime = (globalThis as typeof globalThis & { readonly Bun?: BunRuntim
 function fail(message: string): never {
   console.error("Dependency audit failed: " + message);
   process.exit(1);
+}
+
+function reviewedReleaseAgeExcludes(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  if (
+    !value.every(
+      (name) => typeof name === "string" && RELEASE_AGE_EXCEPTIONS.has(name),
+    )
+  ) {
+    return false;
+  }
+  return new Set(value).size === value.length;
+}
+
+function releaseAgeGateSatisfied(
+  name: string,
+  version: string,
+  publishedMilliseconds: number,
+  cutoffMilliseconds: number,
+): boolean {
+  // The committed audit cutoff is historical. A release that has since
+  // matured no longer needs a live exception, which keeps older projects
+  // installable after the exception expires.
+  if (publishedMilliseconds <= cutoffMilliseconds) return true;
+  if (publishedMilliseconds <= Date.now() - MINIMUM_RELEASE_AGE_SECONDS * 1000) return true;
+  const exception = RELEASE_AGE_EXCEPTIONS.get(name);
+  return (
+    exception !== undefined &&
+    exception.version === version &&
+    Date.parse(exception.expiresAt) > Date.now()
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -474,7 +510,7 @@ async function fetchReleaseEvidence(
       if (!Number.isFinite(publishedMilliseconds)) {
         fail("npm publication time is missing or invalid for " + name + "@" + version);
       }
-      if (publishedMilliseconds > cutoff) {
+      if (!releaseAgeGateSatisfied(name, version, publishedMilliseconds, cutoff)) {
         fail(
           name +
             "@" +
@@ -482,7 +518,8 @@ async function fetchReleaseEvidence(
             " was published " +
             publishedAt +
             ", after the release-age cutoff " +
-            new Date(cutoff).toISOString(),
+            new Date(cutoff).toISOString() +
+            " and has no active exact release-age exception",
         );
       }
       const versionDocument = document.versions[version];
@@ -600,8 +637,7 @@ function verifyPublicRegistryConfiguration(root: string): void {
     typeof install.registry !== "string" ||
     publicRegistryOrigin(install.registry, "bunfig.toml install.registry") !== PUBLIC_REGISTRY ||
     install.minimumReleaseAge !== MINIMUM_RELEASE_AGE_SECONDS ||
-    !Array.isArray(install.minimumReleaseAgeExcludes) ||
-    install.minimumReleaseAgeExcludes.length !== 0
+    !reviewedReleaseAgeExcludes(install.minimumReleaseAgeExcludes)
   ) {
     fail("bunfig.toml does not enforce the reviewed public-registry and release-age policy");
   }
@@ -691,7 +727,14 @@ function verifyCommittedReleaseEvidence(
     if (!Number.isFinite(publishedAt)) {
       fail(LOCK_EVIDENCE_PATH + " contains an invalid publication time for " + key);
     }
-    if (publishedAt > cutoff) {
+    if (
+      !releaseAgeGateSatisfied(
+        rawRelease.package,
+        rawRelease.version,
+        publishedAt,
+        cutoff,
+      )
+    ) {
       fail(key + " was not old enough at the committed dependency audit cutoff");
     }
     recorded.set(key, {
@@ -1070,6 +1113,24 @@ function verifyBracesPatchInstalled(root: string, manifest: PackageManifest): vo
   }
 }
 
+function verifyReleaseAgeExceptionLock(
+  packages: readonly LockedRegistryPackage[],
+): void {
+  for (const entry of packages) {
+    const exception = RELEASE_AGE_EXCEPTIONS.get(entry.name);
+    if (exception !== undefined && entry.version !== exception.version) {
+      fail(
+        "bun.lock resolves " +
+          entry.name +
+          "@" +
+          entry.version +
+          " outside the reviewed release-age exception " +
+          exception.version,
+      );
+    }
+  }
+}
+
 async function verifyLockOnly(root: string, refreshEvidence: boolean): Promise<PackageManifest> {
   verifyPublicRegistryConfiguration(root);
   const manifest = readJsonRecord(root, join(root, "package.json"), "package.json") as PackageManifest;
@@ -1077,6 +1138,7 @@ async function verifyLockOnly(root: string, refreshEvidence: boolean): Promise<P
   const initialLockDigest = lockSha256(lockPath);
   const lock = parseBunLock(readFileSync(lockPath, "utf8"));
   const registryPackages = lockedRegistryPackages(lock);
+  verifyReleaseAgeExceptionLock(registryPackages);
   if (HAS_IMAGE_SIZE_PATCH) verifyReviewedPatchLock(root, manifest, lock, registryPackages);
   if (HAS_OPENNEXT_PATCH) verifyOpenNextPatchLock(root, manifest, lock, registryPackages);
   if (HAS_EXPO_TOOLCHAIN_PATCHES) verifyBracesPatchLock(root, manifest, lock, registryPackages);

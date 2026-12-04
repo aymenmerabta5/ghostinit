@@ -1,7 +1,7 @@
 [install]
 registry = "https://registry.npmjs.org/"
 minimumReleaseAge = 604800
-minimumReleaseAgeExcludes = []
+minimumReleaseAgeExcludes = ["cross-spawn"]
 
 [install.lockfile]
 path = "bun.lock"

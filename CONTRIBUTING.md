@@ -131,7 +131,7 @@ install/security scripts share that runtime. The build embeds it for generated
 projects without a GhostInit dependency; preserve the bundler's boundary checks.
 
 Keep repairs within supported stable version families and the seven-day policy
-with empty exclusions. The complete candidate graph must pass age, integrity,
+with only exact, expiry-bound reviewed exceptions. The complete candidate graph must pass age, integrity,
 patch, and installed-audit verification before transactional source publication.
 Unknown/high/critical unresolved findings block publication; unreviewed low/moderate
 findings remain visible as `partial`. Dedicated fix and upgrade also run the

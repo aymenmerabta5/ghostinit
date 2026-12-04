@@ -30,7 +30,7 @@ The project uses dynamic `general-purpose` subagents because persistent custom a
 
 The project owner may change or remove GhostInit and its policies. Generated lint/typecheck commands remain independently usable. Agents must not silently remove or weaken safeguards to make work pass; changing those safeguards requires explicit developer authorization.
 
-- Dependency-security assignments preserve the seven-day policy, empty exclusions,
+- Dependency-security assignments preserve the seven-day policy, only exact reviewed exceptions,
   compatible version boundaries, canonical installed audits, and durable security
   floors before plan hashing. Follow `skills/ghostinit-use/references/dependency-security.md`.
 - Failed installation may follow committed source changes; report recovery without

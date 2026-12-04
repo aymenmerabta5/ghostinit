@@ -11,13 +11,64 @@
 
 export const ghostinitVersion = "0.1.1" as const;
 
-export interface SupplyChainPolicy {
-  readonly minimumReleaseAgeSeconds: number;
+export type ReleaseAgeExceptionTarget = "expo" | "electron";
+
+export interface ReleaseAgeException {
+  readonly package: string;
+  readonly version: string;
+  readonly appliesTo: readonly ReleaseAgeExceptionTarget[];
+  readonly advisories: readonly string[];
+  readonly reason: string;
+  /** After this instant the exception cannot bypass the release-age gate. */
+  readonly expiresAt: string;
 }
 
-/** Minimum npm package age accepted by generated and host installs. */
+export interface SupplyChainPolicy {
+  readonly minimumReleaseAgeSeconds: number;
+  readonly releaseAgeExceptions: readonly ReleaseAgeException[];
+}
+
+/**
+ * Minimum npm package age accepted by generated and host installs.
+ *
+ * Release-age exceptions are exact `package@version` records. They exist only
+ * while a security-fixed release is still inside the seven-day window and no
+ * older patched release exists. The matching override pins the same exact
+ * version, and the generated auditor rejects every other resolved version, so
+ * the name-based Bun exclusion cannot smuggle in an unreviewed release.
+ * Expired exceptions remain immutable pins but no longer bypass the age gate.
+ */
 export const supplyChain = {
   minimumReleaseAgeSeconds: 604800,
+  releaseAgeExceptions: [
+    {
+      package: "cross-spawn",
+      version: "7.1.2",
+      appliesTo: ["expo", "electron"],
+      advisories: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh"],
+      reason:
+        "The first patched 7.x release is still inside the seven-day window; 8.0.0 is ESM-only and outside the Node floor.",
+      expiresAt: "2026-12-19T00:00:00.000Z",
+    },
+    {
+      package: "tar",
+      version: "8.0.2",
+      appliesTo: ["electron"],
+      advisories: [
+        "GHSA-7c32-79xj-j3jp",
+        "GHSA-25mm-r35j-6hgm",
+        "GHSA-wpwg-r92p-fjjh",
+        "GHSA-rgjp-p5j7-w36x",
+        "GHSA-qv2w-fc3h-pm27",
+        "GHSA-p96f-8xj2-g85p",
+        "GHSA-mpg7-vg3p-wc3m",
+        "GHSA-mhqm-9wj8-w7r4",
+      ],
+      reason:
+        "tar 7.x has no patched release for the current extraction advisories; electron-builder 26.18.1 builds successfully with tar 8.0.2.",
+      expiresAt: "2026-12-19T00:00:00.000Z",
+    },
+  ],
 } as const satisfies SupplyChainPolicy;
 
 export const runtime = {

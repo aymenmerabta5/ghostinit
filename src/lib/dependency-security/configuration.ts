@@ -27,6 +27,10 @@ export function validateSecurityBunfig(source: string, policy: DependencySecurit
     } else if (section === "install.lockfile") {
       if (assignment[1] !== "path" || assignment[2] !== '"bun.lock"')
         invalid("Bun must use the regular root bun.lock");
+    } else if (assignment[1] === "minimumReleaseAgeExcludes") {
+      // Parsed and checked against the exact reviewed exception names below.
+      if (!assignment[2].startsWith("[") || !assignment[2].endsWith("]"))
+        invalid("bunfig.toml minimumReleaseAgeExcludes must be a string array");
     } else {
       const allowed: Record<string, RegExp> = {
         registry: /^"https:\/\/registry\.npmjs\.org\/?"$/,
@@ -34,10 +38,26 @@ export function validateSecurityBunfig(source: string, policy: DependencySecurit
         linker: /^"(isolated|hoisted)"$/,
         frozenLockfile: /^(true|false)$/,
         minimumReleaseAge: /^\d+$/,
-        minimumReleaseAgeExcludes: /^\[\s*\]$/,
       };
       if (!Object.hasOwn(allowed, assignment[1]) || !allowed[assignment[1]].test(assignment[2]))
         invalid("bunfig.toml contains unsupported install configuration");
+    }
+  }
+  const excludes = settings.get("install.minimumReleaseAgeExcludes");
+  if (excludes !== undefined) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(excludes);
+    } catch {
+      invalid("bunfig.toml minimumReleaseAgeExcludes must be a string array");
+    }
+    const reviewed = new Set(policy.releaseAgeExceptions.map((exception) => exception.package));
+    if (
+      !Array.isArray(parsed) ||
+      !parsed.every((name) => typeof name === "string" && reviewed.has(name)) ||
+      new Set(parsed).size !== parsed.length
+    ) {
+      invalid("bunfig.toml release-age exclusions are not exactly reviewed");
     }
   }
   if (

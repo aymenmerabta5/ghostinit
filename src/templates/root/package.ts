@@ -193,14 +193,17 @@ export function rootPackageJson(
   return file("package.json", content);
 }
 
-export function bunfig(): TemplateFile {
+export function bunfig(
+  releaseAgeExceptions: readonly { readonly package: string }[] = [],
+): TemplateFile {
+  const excludes = [...new Set(releaseAgeExceptions.map((exception) => exception.package))].sort();
   return file(
     "bunfig.toml",
     `[install]
 hoist = true
 registry = "https://registry.npmjs.org/"
 minimumReleaseAge = ${v.supplyChain.minimumReleaseAgeSeconds}
-minimumReleaseAgeExcludes = []
+minimumReleaseAgeExcludes = ${JSON.stringify(excludes)}
 
 [install.lockfile]
 path = "bun.lock"

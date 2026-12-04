@@ -32,6 +32,7 @@ import { generateProjectFiles } from "../../src/templates/default.js";
 import {
   dependencyAuditScriptContent,
   integrateDependencyAuditManifest,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_GITATTRIBUTES,
   IMAGE_SIZE_PATCH_CONTENT,
   IMAGE_SIZE_PATCH_KEY,
@@ -234,7 +235,12 @@ describe("reviewed image-size advisory containment", () => {
       expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(BRACES_PATCH_PATH)).toBe(false);
       expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
-        dependencyAuditScriptContent(false, false, false),
+        dependencyAuditScriptContent(
+          false,
+          false,
+          false,
+          selectedReleaseAgeExceptions({ expo: false, electron: true }),
+        ),
       );
     });
   }
@@ -302,7 +308,12 @@ describe("reviewed image-size advisory containment", () => {
           "bun scripts/security-dependencies.cjs install --bootstrap",
         );
         expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
-          dependencyAuditScriptContent(mobile, false, mobile),
+          dependencyAuditScriptContent(
+            mobile,
+            false,
+            mobile,
+            selectedReleaseAgeExceptions({ expo: mobile, electron: false }),
+          ),
         );
         expect(byPath.get("bunfig.toml")).toContain('registry = "https://registry.npmjs.org/"');
         const workflow = byPath.get(".github/workflows/ci.yml") ?? "";
@@ -864,7 +875,16 @@ const fetch = async () => {
       normalizeCheckoutLineEndings(
         readFileSync(resolve(fixtureRoot, "scripts/audit-dependencies.ts"), "utf8"),
       ),
-    ).toBe(normalizeCheckoutLineEndings(dependencyAuditScriptContent(true, false, true)));
+    ).toBe(
+      normalizeCheckoutLineEndings(
+        dependencyAuditScriptContent(
+          true,
+          false,
+          true,
+          selectedReleaseAgeExceptions({ expo: true, electron: false }),
+        ),
+      ),
+    );
     const harness = readFileSync(resolve(fixtureRoot, "check-image-size-patch.mjs"), "utf8");
     for (const scenario of [
       "Missing patch",

@@ -3,7 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { runtime } from "../../packages/versions/src/index.js";
 import { buildDependencySecurityRuntimeArtifact } from "../../scripts/embed-dependency-security-runtime.js";
-import { dependencyAuditScriptContent } from "../../src/templates/tooling/dependency-audit-policy.js";
+import {
+  dependencyAuditScriptContent,
+  selectedReleaseAgeExceptions,
+} from "../../src/templates/tooling/dependency-audit-policy.js";
 
 const root = resolve(import.meta.dir, "../..");
 const generatedAuditFixture =
@@ -96,7 +99,12 @@ describe("Bun version single source of truth", () => {
     const generatedSources = new Map([
       [
         generatedAuditFixture,
-        dependencyAuditScriptContent(true, false, true).replace(/\r\n?/g, "\n"),
+        dependencyAuditScriptContent(
+          true,
+          false,
+          true,
+          selectedReleaseAgeExceptions({ expo: true, electron: false }),
+        ).replace(/\r\n?/g, "\n"),
       ],
       [generatedSecurityRuntime, artifact.moduleContent],
     ]);

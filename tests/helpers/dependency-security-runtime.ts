@@ -16,6 +16,7 @@ import type {
 export const securityTestPolicy: DependencySecurityPolicy = {
   expectedBunVersion: runtime.bun,
   minimumReleaseAgeSeconds: supplyChain.minimumReleaseAgeSeconds,
+  releaseAgeExceptions: [],
   auditScriptContent: "// Private canonical auditor substituted by the unit process boundary.\n",
   patchedAdvisories: [],
 };

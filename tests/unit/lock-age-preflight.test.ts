@@ -39,7 +39,7 @@ function evidence(overrides: Record<string, unknown> = {}): string {
       supplyChain: {
         minimumReleaseAgeSeconds: supplyChain.minimumReleaseAgeSeconds,
         cutoffAt,
-        releaseAgeExceptions: [],
+        releaseAgeExceptions: supplyChain.releaseAgeExceptions,
       },
       summary: { auditedLockfiles: 2, lockedPackageVersions: 1 },
       lockedReleases: [

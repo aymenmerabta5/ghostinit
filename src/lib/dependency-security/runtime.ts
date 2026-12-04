@@ -87,9 +87,19 @@ function validatePolicy(policy: DependencySecurityPolicy): void {
     !Number.isSafeInteger(policy.minimumReleaseAgeSeconds) ||
     policy.minimumReleaseAgeSeconds < supplyChain.minimumReleaseAgeSeconds ||
     typeof policy.auditScriptContent !== "string" ||
-    policy.auditScriptContent.length === 0
+    policy.auditScriptContent.length === 0 ||
+    !Array.isArray(policy.releaseAgeExceptions)
   )
     invalid("unsupported Bun version or dependency-security policy");
+  for (const exception of policy.releaseAgeExceptions) {
+    packageName(exception.package);
+    if (
+      typeof exception.version !== "string" ||
+      exception.version.length === 0 ||
+      !Number.isFinite(Date.parse(exception.expiresAt))
+    )
+      invalid("release-age exception policy is malformed");
+  }
   for (const patch of policy.patchedAdvisories) {
     packageName(patch.package);
     if (!ADVISORY_ID.test(patch.id)) invalid("patched advisory policy has an invalid ID");

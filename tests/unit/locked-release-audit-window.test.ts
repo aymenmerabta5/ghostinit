@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
-import { runtime } from "../../packages/versions/src/index.js";
+import { runtime, supplyChain } from "../../packages/versions/src/index.js";
 import { exactLockedReleaseAuditWindow } from "../../scripts/dependency-audit-window.js";
 import { lockAgePreflight } from "../../scripts/check-lock-release-age.js";
 import { FsTransaction } from "../../src/lib/fs.js";
@@ -16,6 +16,7 @@ const integrity = "sha512-" + Buffer.alloc(64).toString("base64");
 const differentIntegrity = "sha512-" + Buffer.alloc(64, 1).toString("base64");
 const current = { package: "fixture", version: "1.0.1", integrity };
 const release = { ...current, publishedAt: "2026-08-26T00:00:00.000Z" };
+const recentRelease = { ...current, publishedAt: "2026-09-05T00:00:00.000Z" };
 const auditWindow = { scope: "locked-release" as const, ...release, auditedAt, cutoffAt };
 const recorded = { ...release, auditWindow };
 const verify = (value: unknown = recorded, auditBaseline = baseline) =>
@@ -41,7 +42,7 @@ describe("exact locked-release audit windows", () => {
   test("absent windows use the unchanged baseline cutoff", () => {
     const before = "2026-08-25T00:00:00.000Z";
     expect(verify({ ...release, publishedAt: before }).cutoffAt).toBe(before);
-    expect(() => verify(release)).toThrow("after release-age cutoff");
+    expect(() => verify(recentRelease)).toThrow("after release-age cutoff");
   });
 
   for (const field of ["package", "version", "integrity"] as const) {
@@ -184,7 +185,7 @@ async function withRepository(
         supplyChain: {
           minimumReleaseAgeSeconds: 604800,
           cutoffAt: "2026-08-25T00:00:00.000Z",
-          releaseAgeExceptions: [],
+          releaseAgeExceptions: supplyChain.releaseAgeExceptions,
         },
         summary: { auditedLockfiles: 2, lockedPackageVersions: 1 },
         lockedReleases: [row],
@@ -211,7 +212,7 @@ describe("dependency-free lock-window preflight", () => {
   });
 
   for (const [index, row] of [
-    release,
+    recentRelease,
     { ...recorded, auditWindow: null },
     { ...recorded, auditWindow: { ...auditWindow, extra: true } },
     { ...recorded, auditWindow: { ...auditWindow, integrity: differentIntegrity } },

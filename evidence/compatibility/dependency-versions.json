@@ -7,9 +7,41 @@
     "supplyChain":  {
                         "minimumReleaseAgeSeconds":  604800,
                         "cutoffAt":  "2026-11-24T16:48:11.783Z",
-                        "releaseAgeExceptions":  [
-
-                                                 ]
+                        "releaseAgeExceptions": [
+                            {
+                              "package": "cross-spawn",
+                              "version": "7.1.2",
+                              "appliesTo": [
+                                "expo",
+                                "electron"
+                              ],
+                              "advisories": [
+                                "GHSA-ghv9-86vm-4v8m",
+                                "GHSA-m6qr-m48x-3xhh"
+                              ],
+                              "reason": "The first patched 7.x release is still inside the seven-day window; 8.0.0 is ESM-only and outside the Node floor.",
+                              "expiresAt": "2026-12-19T00:00:00.000Z"
+                            },
+                            {
+                              "package": "tar",
+                              "version": "8.0.2",
+                              "appliesTo": [
+                                "electron"
+                              ],
+                              "advisories": [
+                                "GHSA-7c32-79xj-j3jp",
+                                "GHSA-25mm-r35j-6hgm",
+                                "GHSA-wpwg-r92p-fjjh",
+                                "GHSA-rgjp-p5j7-w36x",
+                                "GHSA-qv2w-fc3h-pm27",
+                                "GHSA-p96f-8xj2-g85p",
+                                "GHSA-mpg7-vg3p-wc3m",
+                                "GHSA-mhqm-9wj8-w7r4"
+                              ],
+                              "reason": "tar 7.x has no patched release for the current extraction advisories; electron-builder 26.18.1 builds successfully with tar 8.0.2.",
+                              "expiresAt": "2026-12-19T00:00:00.000Z"
+                            }
+                        ]
                     },
     "summary":  {
                     "auditedScopes":  176,
@@ -4272,9 +4304,9 @@
                            },
                            {
                                "package":  "cross-spawn",
-                               "version":  "7.0.6",
-                               "publishedAt":  "2024-11-18T13:59:52.129Z",
-                               "integrity":  "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+                               "version":  "7.1.2",
+                               "publishedAt":  "2026-11-29T03:57:00.653Z",
+                               "integrity":  "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
                            },
                            {
                                "package":  "crossws",

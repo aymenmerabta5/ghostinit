@@ -128,7 +128,7 @@ function buildAgentsMdContent(
     "",
     "- Mode: monorepo with `apps/*`, `packages/*`, and `tooling/*` workspaces.",
     `- Package manager: Bun ${v.runtime.bun} (\`packageManager: bun@${v.runtime.bun}\`). Do not use npm, pnpm, or Yarn.`,
-    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no exclusions.`,
+    `- Supply-chain delay: \`bunfig.toml\` rejects packages newer than ${v.supplyChain.minimumReleaseAgeSeconds} seconds and has no unreviewed exclusions.`,
     `- Backend execution target: ${runtime === "bun" ? `Bun ${v.runtime.bun}` : `Node ${v.runtime.node}`}. Installation and repository scripts still use Bun.`,
     `- Frontend apps: ${apps.join(", ")}.`,
     `- Web framework: ${hasWeb ? frameworkLabel : "not emitted because the web app is disabled"}.`,

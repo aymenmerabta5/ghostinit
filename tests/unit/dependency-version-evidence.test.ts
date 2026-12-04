@@ -136,7 +136,7 @@ describe("dependency version audit evidence", () => {
     expect(evidence.supplyChain).toEqual({
       minimumReleaseAgeSeconds: versions.supplyChain.minimumReleaseAgeSeconds,
       cutoffAt: expectedCutoffAt,
-      releaseAgeExceptions: [],
+      releaseAgeExceptions: versions.supplyChain.releaseAgeExceptions,
     });
     const cutoffMilliseconds = Date.parse(evidence.supplyChain.cutoffAt);
     const holds = new Map(

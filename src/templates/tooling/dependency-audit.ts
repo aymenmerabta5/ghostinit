@@ -10,6 +10,7 @@ import {
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
   dependencyAuditScriptContent,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_KEY,
   IMAGE_SIZE_PATCH_PATH,
   IMAGE_SIZE_PATCH_CONTENT,
@@ -34,6 +35,7 @@ export function isDependencyAuditToolingFile(path: string): boolean {
 
 export {
   dependencyAuditScriptContent,
+  selectedReleaseAgeExceptions,
   IMAGE_SIZE_PATCH_KEY,
   IMAGE_SIZE_PATCH_PATH,
   IMAGE_SIZE_PATCH_GITATTRIBUTES,
@@ -53,6 +55,10 @@ export function dependencyAuditFiles(
   hasExpoToolchainPatches = false,
   hasElectronToolchainPatches = false,
 ): TemplateFile[] {
+  const releaseAgeExceptions = selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  });
   return [
     ...dependencySecurityFiles(
       hasImageSizePatch,
@@ -62,7 +68,12 @@ export function dependencyAuditFiles(
     ),
     file(
       "scripts/audit-dependencies.ts",
-      dependencyAuditScriptContent(hasImageSizePatch, hasOpenNextPatch, hasExpoToolchainPatches),
+      dependencyAuditScriptContent(
+        hasImageSizePatch,
+        hasOpenNextPatch,
+        hasExpoToolchainPatches,
+        releaseAgeExceptions,
+      ),
     ),
     file(
       ".gitattributes",
@@ -161,6 +172,18 @@ export function integrateDependencyAuditManifest(
     manifest.overrides = {
       ...(manifest.overrides as Record<string, unknown> | undefined),
       "http-cache-semantics": dependencyOverrides["http-cache-semantics"],
+    };
+  }
+  // Exact security pins paired with the release-age exceptions. The auditor
+  // rejects any other resolved version, so the name-based Bun exclusion cannot
+  // widen beyond these reviewed releases.
+  for (const exception of selectedReleaseAgeExceptions({
+    expo: hasExpoToolchainPatches,
+    electron: hasElectronToolchainPatches,
+  })) {
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      [exception.package]: exception.version,
     };
   }
   if (hasConvexDatabase) {

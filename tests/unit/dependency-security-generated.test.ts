@@ -17,6 +17,7 @@ import {
   DEPENDENCY_SECURITY_RUNTIME_SHA256,
 } from "../../src/generation/embedded-dependency-security-runtime.js";
 import { dependencySecurityPolicy } from "../../src/templates/tooling/dependency-security-policy.js";
+import { selectedReleaseAgeExceptions } from "../../src/templates/tooling/dependency-audit-policy.js";
 import {
   dependencySecurityFiles,
   dependencySecurityLauncherContent,
@@ -113,7 +114,14 @@ describe("standalone generated dependency security", () => {
       }
     }
     const expoPolicy = dependencySecurityPolicy(true, false, true);
-    expect(expoPolicy.auditScriptContent).toBe(dependencyAuditScriptContent(true, false, true));
+    expect(expoPolicy.auditScriptContent).toBe(
+      dependencyAuditScriptContent(
+        true,
+        false,
+        true,
+        selectedReleaseAgeExceptions({ expo: true, electron: false }),
+      ),
+    );
     expect(expoPolicy.patchedAdvisories).toEqual([
       ...IMAGE_SIZE_PATCH_ADVISORIES.map((id) => ({ package: "image-size", id })),
       ...BRACES_PATCH_ADVISORIES.map((id) => ({ package: "braces", id })),
@@ -124,7 +132,12 @@ describe("standalone generated dependency security", () => {
     });
     const electronPolicy = dependencySecurityPolicy(false, false, false, true);
     expect(electronPolicy.auditScriptContent).toBe(
-      dependencyAuditScriptContent(false, false, false),
+      dependencyAuditScriptContent(
+        false,
+        false,
+        false,
+        selectedReleaseAgeExceptions({ expo: false, electron: true }),
+      ),
     );
     expect(electronPolicy.patchedAdvisories).toEqual([]);
     expect(electronPolicy.protectedPackageVersions).toEqual({

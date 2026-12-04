@@ -53,7 +53,7 @@ contracts live in `src/domain/dependency-security/`; filesystem/process work sta
 in `src/lib/dependency-security/`. CLI and emitted standalone launchers share the
 runtime; build regenerates its bundle and checks its dependency boundary.
 
-Preserve the seven-day policy, empty exclusions, compatible ranges, exact reviewed
+Preserve the seven-day policy, only exact reviewed exceptions, compatible ranges, exact reviewed
 patch verification, canonical installed audit, lease/read guards, and failure
 journals. Floors in `ghostinit.config.json.dependencySecurity` enter compilation
 before plan hashing, retain higher compatible pins, and do not recreate removed

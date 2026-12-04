@@ -40,6 +40,7 @@ import {
   dependencyAuditFiles,
   integrateDependencyAuditManifest,
 } from "../../tooling/dependency-audit.js";
+import { selectedReleaseAgeExceptions } from "../../tooling/dependency-audit-policy.js";
 import { deployFiles } from "../../root/deploy.js";
 import { normalizeCloudflareTemplateFiles } from "../../cloudflare-normalization.js";
 import { composeRequestLocalizedPages } from "../../apps/fragments/request-localized-page.js";
@@ -352,7 +353,12 @@ export function singleFiles(
     claudeMdFromAgents(enrichedAgents),
     cursorRulesFromAgents(enrichedAgents),
     windsurfFromAgents(enrichedAgents),
-    bunfig(),
+    bunfig(
+      selectedReleaseAgeExceptions({
+        expo: effectiveApps.includes("mobile"),
+        electron: effectiveApps.includes("desktop"),
+      }),
+    ),
     githubWorkflow(runtime, config.deploy ?? "none", {
       database: effectiveDatabaseSingle,
       framework,

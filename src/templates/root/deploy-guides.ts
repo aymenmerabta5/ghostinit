@@ -136,7 +136,7 @@ The build also requires a regular root \`bun.lock\`. If this project was created
 building. The Dockerfile checks this before its frozen install and rejects a
 missing lock, directory, or symbolic link with corrective guidance.
 Both container installs read the generated \`bunfig.toml\`, enforcing a
-${v.supplyChain.minimumReleaseAgeSeconds}-second minimum package age with no exclusions.
+${v.supplyChain.minimumReleaseAgeSeconds}-second minimum package age with no unreviewed exclusions.
 
 ## Compose (recommended)
 
@@ -183,7 +183,7 @@ Fly uses the generated Dockerfile and requires a regular root \`bun.lock\`.
 After \`--no-install\`, run \`bun run install:bootstrap\` using Bun \`${expectedBunVersion}\` before
 \`fly deploy\`; the image build fails before dependency installation otherwise.
 The generated \`bunfig.toml\` applies the ${v.supplyChain.minimumReleaseAgeSeconds}-second
-minimum package age to both image installs with no exclusions.
+minimum package age to both image installs with no unreviewed exclusions.
 
 POSIX shell:
 
@@ -215,7 +215,7 @@ non-regular, or symbolic-link lock fails before project dependency resolution or
 application build. If this project was created with \`--no-install\`, run
 \`bun run install:bootstrap\` using Bun \`${exactBun}\` before deploying.
 That install reads the generated \`bunfig.toml\` and enforces a
-${v.supplyChain.minimumReleaseAgeSeconds}-second minimum package age with no exclusions.
+${v.supplyChain.minimumReleaseAgeSeconds}-second minimum package age with no unreviewed exclusions.
 
 Function execution can advance within the Bun 1.4 patch line when Vercel updates
 its managed runtime; Docker and Fly remain the targets for a byte-exact runtime.

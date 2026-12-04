@@ -32,7 +32,39 @@
       "properties": {
         "minimumReleaseAgeSeconds": { "const": 604800 },
         "cutoffAt": { "type": "string", "format": "date-time" },
-        "releaseAgeExceptions": { "const": [] }
+        "releaseAgeExceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "package",
+              "version",
+              "appliesTo",
+              "advisories",
+              "reason",
+              "expiresAt"
+            ],
+            "properties": {
+              "package": { "type": "string", "minLength": 1 },
+              "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+              "appliesTo": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "enum": ["expo", "electron"] }
+              },
+              "advisories": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^GHSA-[a-z0-9-]+$" }
+              },
+              "reason": { "type": "string", "minLength": 20 },
+              "expiresAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
       }
     },
     "summary": {
