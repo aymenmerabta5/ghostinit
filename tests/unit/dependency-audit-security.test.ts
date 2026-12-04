@@ -42,11 +42,6 @@ import {
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
   BRACES_PATCH_SHA256,
-  NODE_FORGE_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
-  NODE_FORGE_PATCH_SHA256,
 } from "../../src/templates/tooling/dependency-audit.js";
 import { generatedGitattributesContent } from "../../src/templates/gitignore.js";
 import {
@@ -64,7 +59,6 @@ const reviewedInstalledDigests = [
 ] as const;
 const reviewedAdvisories = [
   "GHSA-5p2g-fcmc-qvqq",
-  "GHSA-86w9-cpqp-85rv",
   "GHSA-vfj7-8cjw-p6xm",
   "GHSA-w3rx-r6r6-pgpr",
 ] as const;
@@ -178,58 +172,36 @@ describe("reviewed image-size advisory containment", () => {
     }
   });
 
-  test("pins the reviewed braces and node-forge patch bytes and installed-file digests", () => {
+  test("pins the reviewed braces patch bytes and installed-file digests", () => {
     const auditFixtureRoot = resolve(root, "tests/fixtures/dependency-audit");
-    for (const [key, path, content, sha, files] of [
-      [
-        BRACES_PATCH_KEY,
-        BRACES_PATCH_PATH,
-        BRACES_PATCH_CONTENT,
-        BRACES_PATCH_SHA256,
-        [
-          ["lib/compile.js", "a71354e4a311c711e88b814ccf9f67055999a1740fe3280a16e3ae4e7944160d"],
-          ["lib/expand.js", "e7e8585cac782c5ec279597c590d104384822f6a7efe35c7099f533401095953"],
-          ["lib/stringify.js", "0092609fb84653bbbef555721b57b6c067db87393fa1b1721584252301506dbf"],
-        ],
-      ],
-      [
-        NODE_FORGE_PATCH_KEY,
-        NODE_FORGE_PATCH_PATH,
-        NODE_FORGE_PATCH_CONTENT,
-        NODE_FORGE_PATCH_SHA256,
-        [["lib/rsa.js", "8010ab4231d66004e1c190af1ddeb28d4185f6e45d08df4a45436c7676aa07da"]],
-      ],
-    ] as const) {
-      const fixturePatch = readFileSync(resolve(fixtureRoot, path), "utf8");
-      expect(createHash("sha256").update(content).digest("hex")).toBe(sha);
-      expect(fixturePatch).toBe(content);
-      expect(fixturePatch).not.toContain("\r");
-      const audit = dependencyAuditScriptContent(true, false, true);
-      for (const [, digest] of files) expect(audit).toContain(digest);
-      // Installed-file bytes are asserted from install-independent fixtures so
-      // this test passes before any fixture node_modules tree exists.
-      const packageName = key.slice(0, key.indexOf("@"));
-      const packageVersion = key.slice(key.indexOf("@") + 1);
-      const provenance = JSON.parse(
-        readFileSync(
-          resolve(auditFixtureRoot, `${packageName}-${packageVersion}`, "provenance.json"),
-          "utf8",
-        ),
-      ) as { files: Array<{ path: string; patchedSha256: string }> };
-      for (const [file, digest] of files) {
-        const fixtureName = `${file.slice(file.lastIndexOf("/") + 1)}.fixture`;
-        const bytes = readFileSync(
-          resolve(auditFixtureRoot, `${packageName}-${packageVersion}`, fixtureName),
-        );
-        expect(createHash("sha256").update(bytes).digest("hex")).toBe(digest);
-        expect(
-          provenance.files.find((entry) => entry.path === file)?.patchedSha256,
-          `${packageName}-${packageVersion}:${file}`,
-        ).toBe(digest);
-      }
+    const fixturePatch = readFileSync(resolve(fixtureRoot, BRACES_PATCH_PATH), "utf8");
+    expect(createHash("sha256").update(BRACES_PATCH_CONTENT).digest("hex")).toBe(
+      BRACES_PATCH_SHA256,
+    );
+    expect(fixturePatch).toBe(BRACES_PATCH_CONTENT);
+    expect(fixturePatch).not.toContain("\r");
+    const audit = dependencyAuditScriptContent(true, false, true);
+    const files = [
+      ["lib/compile.js", "a71354e4a311c711e88b814ccf9f67055999a1740fe3280a16e3ae4e7944160d"],
+      ["lib/expand.js", "e7e8585cac782c5ec279597c590d104384822f6a7efe35c7099f533401095953"],
+      ["lib/stringify.js", "0092609fb84653bbbef555721b57b6c067db87393fa1b1721584252301506dbf"],
+    ] as const;
+    for (const [, digest] of files) expect(audit).toContain(digest);
+    // Installed-file bytes are asserted from install-independent fixtures so
+    // this test passes before any fixture node_modules tree exists.
+    const provenance = JSON.parse(
+      readFileSync(resolve(auditFixtureRoot, "braces-3.0.3", "provenance.json"), "utf8"),
+    ) as { files: Array<{ path: string; patchedSha256: string }> };
+    for (const [file, digest] of files) {
+      const fixtureName = `${file.slice(file.lastIndexOf("/") + 1)}.fixture`;
+      const bytes = readFileSync(resolve(auditFixtureRoot, "braces-3.0.3", fixtureName));
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(digest);
+      expect(
+        provenance.files.find((entry) => entry.path === file)?.patchedSha256,
+        `braces-3.0.3:${file}`,
+      ).toBe(digest);
     }
     expect([...BRACES_PATCH_ADVISORIES]).toEqual(["GHSA-vfj7-8cjw-p6xm"]);
-    expect([...NODE_FORGE_PATCH_ADVISORIES]).toEqual(["GHSA-86w9-cpqp-85rv"]);
   });
 
   for (const mode of ["monorepo", "single"] as const) {
@@ -261,8 +233,6 @@ describe("reviewed image-size advisory containment", () => {
       expect(byPath.has(IMAGE_SIZE_PATCH_PATH)).toBe(false);
       expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBeUndefined();
       expect(byPath.has(BRACES_PATCH_PATH)).toBe(false);
-      expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBeUndefined();
-      expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
       expect(byPath.get("scripts/audit-dependencies.ts")).toBe(
         dependencyAuditScriptContent(false, false, false),
       );
@@ -320,16 +290,12 @@ describe("reviewed image-size advisory containment", () => {
           expect(byPath.get(IMAGE_SIZE_PATCH_PATH)).toBe(IMAGE_SIZE_PATCH_CONTENT);
           expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBe(BRACES_PATCH_PATH);
           expect(byPath.get(BRACES_PATCH_PATH)).toBe(BRACES_PATCH_CONTENT);
-          expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBe(NODE_FORGE_PATCH_PATH);
-          expect(byPath.get(NODE_FORGE_PATCH_PATH)).toBe(NODE_FORGE_PATCH_CONTENT);
           expect(byPath.get(".gitattributes")).toBe(IMAGE_SIZE_PATCH_GITATTRIBUTES);
         } else {
           expect(manifest.patchedDependencies?.[IMAGE_SIZE_PATCH_KEY]).toBeUndefined();
           expect(byPath.has(IMAGE_SIZE_PATCH_PATH)).toBe(false);
           expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBeUndefined();
           expect(byPath.has(BRACES_PATCH_PATH)).toBe(false);
-          expect(manifest.patchedDependencies?.[NODE_FORGE_PATCH_KEY]).toBeUndefined();
-          expect(byPath.has(NODE_FORGE_PATCH_PATH)).toBe(false);
           expect(byPath.get(".gitattributes")).toBe(generatedGitattributesContent(false));
         }
         expect(manifest.patchedDependencies?.["http-cache-semantics@4.3.0"]).toBeUndefined();

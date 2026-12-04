@@ -5,7 +5,7 @@ const peerDependencies = pkg.peerDependencies ?? {};
 const exportsText = JSON.stringify(pkg.exports ?? {});
 
 if (pkg.name !== "uniwind") throw new Error(`Unexpected package name: ${String(pkg.name)}`);
-if (pkg.version !== "1.11.0") throw new Error(`Unexpected uniwind version: ${String(pkg.version)}`);
+if (pkg.version !== "1.14.0") throw new Error(`Unexpected uniwind version: ${String(pkg.version)}`);
 if (typeof pkg.description !== "string" || !pkg.description.includes("React Native")) {
   throw new Error("uniwind does not identify itself as a React Native binding");
 }

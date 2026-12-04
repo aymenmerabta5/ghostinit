@@ -4,8 +4,6 @@ import { OPENNEXT_AWS_WINDOWS_PATCH_VERSION } from "../root/cloudflare.js";
 import {
   BRACES_PATCH_ADVISORIES,
   BRACES_PATCH_KEY,
-  NODE_FORGE_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_KEY,
   dependencyAuditScriptContent,
   IMAGE_SIZE_PATCH_ADVISORIES,
   IMAGE_SIZE_PATCH_KEY,
@@ -33,9 +31,6 @@ export function dependencySecurityPolicy(
       ...(hasExpoToolchainPatches
         ? BRACES_PATCH_ADVISORIES.map((id) => ({ package: "braces", id }))
         : []),
-      ...(hasExpoToolchainPatches
-        ? NODE_FORGE_PATCH_ADVISORIES.map((id) => ({ package: "node-forge", id }))
-        : []),
     ],
     protectedPackageVersions: {
       ...(hasImageSizePatch
@@ -45,7 +40,6 @@ export function dependencySecurityPolicy(
       ...(hasExpoToolchainPatches
         ? {
             braces: BRACES_PATCH_KEY.slice("braces@".length),
-            "node-forge": NODE_FORGE_PATCH_KEY.slice("node-forge@".length),
           }
         : {}),
       ...(hasElectronToolchainPatches

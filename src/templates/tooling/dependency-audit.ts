@@ -9,9 +9,6 @@ import {
   BRACES_PATCH_CONTENT,
   BRACES_PATCH_KEY,
   BRACES_PATCH_PATH,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
   dependencyAuditScriptContent,
   IMAGE_SIZE_PATCH_KEY,
   IMAGE_SIZE_PATCH_PATH,
@@ -48,11 +45,6 @@ export {
   BRACES_PATCH_CONTENT,
   BRACES_PATCH_SHA256,
   BRACES_PATCH_ADVISORIES,
-  NODE_FORGE_PATCH_KEY,
-  NODE_FORGE_PATCH_PATH,
-  NODE_FORGE_PATCH_CONTENT,
-  NODE_FORGE_PATCH_SHA256,
-  NODE_FORGE_PATCH_ADVISORIES,
 } from "./dependency-audit-policy.js";
 
 export function dependencyAuditFiles(
@@ -79,12 +71,7 @@ export function dependencyAuditFiles(
       ),
     ),
     ...(hasImageSizePatch ? [file(IMAGE_SIZE_PATCH_PATH, IMAGE_SIZE_PATCH_CONTENT)] : []),
-    ...(hasExpoToolchainPatches
-      ? [
-          file(BRACES_PATCH_PATH, BRACES_PATCH_CONTENT),
-          file(NODE_FORGE_PATCH_PATH, NODE_FORGE_PATCH_CONTENT),
-        ]
-      : []),
+    ...(hasExpoToolchainPatches ? [file(BRACES_PATCH_PATH, BRACES_PATCH_CONTENT)] : []),
   ];
 }
 
@@ -147,7 +134,6 @@ export function integrateDependencyAuditManifest(
     manifest.patchedDependencies = {
       ...manifest.patchedDependencies,
       [BRACES_PATCH_KEY]: BRACES_PATCH_PATH,
-      [NODE_FORGE_PATCH_KEY]: NODE_FORGE_PATCH_PATH,
     };
   }
   if (hasOpenNextPatch) {
