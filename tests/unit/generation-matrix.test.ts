@@ -257,6 +257,19 @@ describe("generation matrix — structural invariants across every mode/framewor
         }
       });
 
+      it("floors decode-uri-component exactly when mobile is enabled", () => {
+        const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
+          overrides?: Record<string, string>;
+        };
+        if (config.apps?.includes("mobile")) {
+          expect(manifest.overrides?.["decode-uri-component"]).toBe(
+            dependencyOverrides["decode-uri-component"],
+          );
+        } else {
+          expect(manifest.overrides?.["decode-uri-component"]).toBeUndefined();
+        }
+      });
+
       it("floors http-cache-semantics exactly when desktop is enabled", () => {
         const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
           patchedDependencies?: Record<string, string>;

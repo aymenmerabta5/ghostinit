@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
-import { runtime, supplyChain } from "../../packages/versions/src/index.js";
+import { dependencyOverrides, runtime, supplyChain } from "../../packages/versions/src/index.js";
 import type { DependencySecurityRunOptions } from "../../src/lib/dependency-security/runtime-types.js";
 import {
   createReviewedImageSizeAuditFixture,
@@ -238,6 +238,33 @@ describe("reviewed image-size advisory containment", () => {
       );
     });
   }
+
+  test("monorepo mobile floors decode-uri-component with the reviewed Expo patches", () => {
+    const files = generateProjectFiles(
+      projectConfigSchema.parse({
+        name: "mobile-decode-uri",
+        runtime: "bun",
+        version: "0.1.0",
+        mode: "monorepo",
+        billing: [],
+        features: [],
+        database: "convex",
+        framework: "nextjs",
+        apps: ["web", "mobile"],
+      }),
+      { dryRun: true },
+    );
+    const byPath = new Map(files.map((file) => [file.path, file.content]));
+    const manifest = JSON.parse(byPath.get("package.json") ?? "{}") as {
+      overrides?: Record<string, string>;
+      patchedDependencies?: Record<string, string>;
+    };
+    expect(manifest.overrides?.["decode-uri-component"]).toBe(
+      dependencyOverrides["decode-uri-component"],
+    );
+    expect(manifest.patchedDependencies?.[BRACES_PATCH_KEY]).toBe(BRACES_PATCH_PATH);
+    expect(byPath.has(BRACES_PATCH_PATH)).toBe(true);
+  });
 
   test("accepts both Bun 1.4 text-lock versions and rejects unreviewed versions", () => {
     const fixtureV1 = Bun.JSONC.parse(readFileSync(resolve(fixtureRoot, "bun.lock"), "utf8")) as {

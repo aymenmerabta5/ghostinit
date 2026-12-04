@@ -135,6 +135,12 @@ export function integrateDependencyAuditManifest(
       ...manifest.patchedDependencies,
       [BRACES_PATCH_KEY]: BRACES_PATCH_PATH,
     };
+    // expo-router pins query-string 7, which excludes decode-uri-component's
+    // fixed release; floor it on the reviewed 0.5.1 line.
+    manifest.overrides = {
+      ...(manifest.overrides as Record<string, unknown> | undefined),
+      "decode-uri-component": dependencyOverrides["decode-uri-component"],
+    };
   }
   if (hasOpenNextPatch) {
     manifest.patchedDependencies = {

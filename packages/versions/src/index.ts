@@ -352,6 +352,9 @@ export const storage = {
  */
 export const dependencyOverrides = {
   undici: "8.13.1",
+  // expo-router 57 pins query-string 7, which pins decode-uri-component
+  // ^0.2.2. 0.5.1 carries the advisory fix and keeps query-string's API.
+  "decode-uri-component": "0.5.1",
   "http-cache-semantics": "4.3.0",
   // convex 1.51.0 exact-pins the vulnerable ws 8.21.0 for its local backend.
   // 8.23.0 is the reviewed release that carries GHSA-37g9-w4hg-h9qr's fix.
