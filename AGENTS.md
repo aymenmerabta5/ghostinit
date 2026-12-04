@@ -324,12 +324,17 @@ those was invisible to 399 passing unit tests.
   until its generate/install/format/architecture/typecheck/lint:all/test path is fixed.
 
 `bun run release` never publishes. Its final `release:artifact` step uses Bun
-1.4.0 to build and pack once, binds the packed-CLI test to that exact tarball,
+1.4.5 to build and pack once, binds the packed-CLI test to that exact tarball,
 and writes a SHA-256 sidecar under `.ghostinit-release/`. The checksum is an
-integrity identifier, not registry provenance; Bun 1.4.0 has no provenance
-attestation flag, so do not add a false `publishConfig.provenance` claim. If a
-release is approved, publish the already-tested tarball path rather than
-repacking the tree.
+integrity identifier, not registry provenance; Bun 1.4.5 has no provenance
+attestation flag, so do not add a false `publishConfig.provenance` claim.
+
+Publishing is CD. `.github/workflows/publish.yml` runs after CI and E2E are
+green for the same commit on `master`, skips a version npm already serves,
+builds and verifies the artifact, and publishes that exact tarball with the
+`NPM_TOKEN` secret in the `npm-publish` environment. `workflow_dispatch` is the
+explicit retry path and refuses to publish until both workflows are green for
+the target commit. Never publish a repacked working tree.
 
 Use it whenever you touch dependency versions, tsconfig emission, package
 manifests, or anything under `apps/`.

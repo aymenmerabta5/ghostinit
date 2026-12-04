@@ -520,17 +520,23 @@ Checks: `turbo.json` globalEnv includes billing vars, `bunfig.toml` hoist=true, 
   # Output: .ghostinit-release/ghostinit-<version>.tgz and its .sha256 sidecar
   ```
 
-  `release:artifact` requires Bun 1.4.0, builds into a verified replacement
+  `release:artifact` requires Bun 1.4.5, builds into a verified replacement
   `dist/`, packs once, and reruns `tests/integration/packed-cli.test.ts` with
   `GHOSTINIT_PACKED_TARBALL` bound to that exact tarball. The packed test rejects
   paths outside the source allowlist and rejects any `dist/` file not derived
   from a currently packed source. The sidecar is a SHA-256 integrity record, not
-  registry provenance. Bun 1.4.0 does not provide a provenance-attestation flag,
+  registry provenance. Bun 1.4.5 does not provide a provenance-attestation flag,
   so `publishConfig` deliberately makes no provenance claim and the release
   command deliberately does not publish.
 
-  After independent approval, publish the already-tested path rather than
-  repacking the working tree:
+  Publishing is automated. After the version bump lands on `master`, the
+  `Publish` workflow waits for CI and E2E to succeed on that exact commit, skips
+  the run when npm already serves the version, rebuilds and verifies the
+  artifact, and publishes the tarball with the `NPM_TOKEN` secret in the
+  `npm-publish` environment. To retry, run the workflow manually; it refuses to
+  publish while either blocking workflow is not green for the target commit.
+  If a manual publish is ever required, publish the already-tested path rather
+  than repacking the working tree:
 
   ```bash
   bun publish --access public .ghostinit-release/ghostinit-0.x.y.tgz
