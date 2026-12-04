@@ -172,6 +172,14 @@ export function registryVersionFromSpec(spec: unknown, allowWorkspace: boolean):
   return match[1];
 }
 
+/** Live registry checks accept releases that matured after the recorded audit. */
+function liveReleaseAgeCutoff(cutoffMilliseconds: number, nowMilliseconds = Date.now()): number {
+  return Math.max(
+    cutoffMilliseconds,
+    nowMilliseconds - versions.supplyChain.minimumReleaseAgeSeconds * 1000,
+  );
+}
+
 function stableVersionParts(version: string): readonly [bigint, bigint, bigint] | null {
   const match = STABLE_VERSION_PATTERN.exec(version);
   if (!match?.[1] || !match[2] || !match[3]) return null;
@@ -898,7 +906,7 @@ async function main(): Promise<void> {
         pin.package,
         pin.version,
         metadata.publishedAtMilliseconds,
-        window.cutoffMilliseconds,
+        liveReleaseAgeCutoff(window.cutoffMilliseconds),
       )
     ) {
       failures.push(
@@ -982,7 +990,7 @@ async function main(): Promise<void> {
       pin.package,
       pin.version,
       metadata.publishedAtMilliseconds,
-      window.cutoffMilliseconds,
+      liveReleaseAgeCutoff(window.cutoffMilliseconds),
     );
     if (!ageGateSatisfied) {
       failures.push(

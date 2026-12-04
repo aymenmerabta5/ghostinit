@@ -23,10 +23,6 @@ export function releaseAgeGateSatisfied(
   nowMilliseconds = Date.now(),
 ): boolean {
   if (publishedMilliseconds <= cutoffMilliseconds) return true;
-  // A release that has since matured needs no live exception. This keeps
-  // evidence written during the exception window valid after it expires.
-  if (publishedMilliseconds <= nowMilliseconds - supplyChain.minimumReleaseAgeSeconds * 1000)
-    return true;
   return supplyChain.releaseAgeExceptions.some(
     (exception) =>
       exception.package === packageName &&
