@@ -44,7 +44,7 @@ export interface LockAgePreflightResult {
 function matchesReviewedReleaseAgeExceptions(value: unknown): boolean {
   if (!Array.isArray(value) || value.length !== supplyChain.releaseAgeExceptions.length)
     return false;
-  const expected = new Map(
+  const expected = new Map<string, (typeof supplyChain.releaseAgeExceptions)[number]>(
     supplyChain.releaseAgeExceptions.map((exception) => [exception.package, exception]),
   );
   for (const raw of value) {

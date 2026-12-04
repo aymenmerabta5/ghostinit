@@ -609,7 +609,7 @@ function matchesReviewedReleaseAgeExceptions(
   value: VersionEvidence["supplyChain"]["releaseAgeExceptions"],
 ): boolean {
   if (value.length !== versions.supplyChain.releaseAgeExceptions.length) return false;
-  const expected = new Map(
+  const expected = new Map<string, (typeof versions.supplyChain.releaseAgeExceptions)[number]>(
     versions.supplyChain.releaseAgeExceptions.map((exception) => [exception.package, exception]),
   );
   for (const record of value) {
