@@ -572,7 +572,8 @@ async function runLongLived(args, cwd, env, stopOnStdinEnd, onCleanupVerified) {
     if (terminationError) {
       releaseEnvironmentLifecycleLock.retain();
       child.unref();
-      throw new Error("Cloudflare process-tree cleanup could not be verified; the environment lock and child identity were retained", { cause: new AggregateError([error, terminationError]) });
+      const detail = terminationError instanceof Error ? terminationError.message : String(terminationError);
+      throw new Error("Cloudflare process-tree cleanup could not be verified; the environment lock and child identity were retained: " + detail, { cause: new AggregateError([error, terminationError]) });
     }
     onCleanupVerified?.();
     throw error;

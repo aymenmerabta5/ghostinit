@@ -518,7 +518,7 @@ if (action === "preview") {
       60000,
     );
   test("early stdin EOF still joins cleanup before restoring config", async () => {
-    const fixture = createWorkerFixture({ framework: "tanstack-start" });
+    const fixture = withFailureDiagnostics(createWorkerFixture({ framework: "tanstack-start" }));
     fixtures.push(fixture);
     const child = spawn(
       process.execPath,

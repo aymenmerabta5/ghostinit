@@ -208,13 +208,18 @@ function posixProcessGroupExists(pid, deadline = Date.now() + 5_000) {
     env: { ...process.env, LC_ALL: "C" }, stdio: ["ignore", "pipe", "pipe"],
   });
   remainingProcessBudget(deadline);
-  if (result.error || result.status !== 0 || result.signal !== null) throw new Error("Could not verify the POSIX process table");
+  if (result.error || result.status !== 0 || result.signal !== null) {
+    throw new Error("Could not verify the POSIX process table: " + JSON.stringify({
+      status: result.status, signal: result.signal, code: result.error?.code ?? null,
+      stderr: String(result.stderr ?? "").slice(0, 512),
+    }), { cause: result.error });
+  }
   let live = false;
   for (const line of result.stdout.split(/\r?\n/)) {
     if (!line.trim()) continue;
     // Darwin emits '?' when task inspection is unavailable; it is live, never proof of exit.
     const match = /^\s*(\d+)\s+(\d+)\s+([A-Za-z?+<>NslLWX-]+)\s*$/.exec(line);
-    if (!match) throw new Error("POSIX process table contained an invalid identity");
+    if (!match) throw new Error("POSIX process table contained an invalid identity: " + JSON.stringify(line.slice(0, 256)));
     if (Number(match[2]) === pid && !match[3].startsWith("Z")) live = true;
   }
   return live;
