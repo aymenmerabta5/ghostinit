@@ -82,14 +82,21 @@ describe("dependency-security lock evidence release age", () => {
   });
 
   test("rejects an expired exception while the release is still young", () => {
+    // Anchor to the real clock: the release must still be inside the age window
+    // *now*, otherwise the documented "matured release stays valid" rule applies.
+    const now = Date.now();
     const expiredPolicy: DependencySecurityPolicy = {
       ...policy,
-      releaseAgeExceptions: [{ ...exception, expiresAt: "2026-12-02T00:00:00.000Z" }],
+      releaseAgeExceptions: [{ ...exception, expiresAt: new Date(now - 2_000).toISOString() }],
     };
     expect(() =>
       parse(
-        evidence("2026-12-04T00:00:00.000Z", [
-          { package: "young-child", version: "2.0.0", publishedAt: "2026-12-01T00:00:00.000Z" },
+        evidence(new Date(now - 1_000).toISOString(), [
+          {
+            package: "young-child",
+            version: "2.0.0",
+            publishedAt: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
+          },
         ]),
         expiredPolicy,
       ),
