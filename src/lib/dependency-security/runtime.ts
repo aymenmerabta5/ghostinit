@@ -377,6 +377,28 @@ async function execute(
     await restoreSecurityCandidateManifests(candidate, snapshot);
     await assertCandidateInputs(candidate, snapshot, true);
   }
+  let verifiedEvidence = originalEvidence;
+  if (report.fixes.length > 0) {
+    verifiedEvidence = await evidence(candidate, runner);
+    // Bun can report a fix while another dependent keeps the vulnerable
+    // release locked. Reclassify those as blocked rather than claiming a
+    // repair that the verified lock does not contain.
+    const ineffective = report.fixes.filter((fix) =>
+      verifiedEvidence.releases.some(
+        (release) => release.package === fix.name && release.version === fix.from,
+      ),
+    );
+    if (ineffective.length > 0) {
+      const identities = new Set(ineffective.map((fix) => `${fix.name}@${fix.from}`));
+      report = {
+        ...report,
+        fixes: report.fixes.filter((fix) => !identities.has(`${fix.name}@${fix.from}`)),
+        blockedPackages: [
+          ...new Set([...report.blockedPackages, ...ineffective.map((fix) => fix.name)]),
+        ],
+      };
+    }
+  }
   const edits = prepareSecurityManifestEdits(snapshot, report, before, originalEvidence);
   await materializeSecurityManifestEdits(candidate, snapshot, edits);
   if (report.fixes.length > 0)
@@ -385,8 +407,7 @@ async function execute(
       ["install", "--lockfile-only", "--ignore-scripts"],
       "Repaired dependency lock resolution",
     );
-  const verifiedEvidence =
-    report.fixes.length > 0 ? await evidence(candidate, runner) : originalEvidence;
+  if (report.fixes.length > 0) verifiedEvidence = await evidence(candidate, runner);
   const plan = await buildSecurityRepairPlan(candidate, snapshot, report, edits, verifiedEvidence);
   await assertCandidatePlan(candidate, snapshot, plan);
   const after = await auditReport(candidate, runner);

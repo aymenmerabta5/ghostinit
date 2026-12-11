@@ -73,7 +73,7 @@ describe("Cloudflare Next Cache Components compatibility", () => {
             expect(source).toContain("request-bound Suspense in workerd");
             const guide = read(plan, "docs/CLOUDFLARE_DEPLOYMENT.md");
             expect(guide).toContain(
-              "The pinned Next.js 16.4.6 / OpenNext Cloudflare 1.20.8 combination",
+              "The pinned Next.js 16.4.6 / OpenNext Cloudflare 1.20.19 combination",
             );
             expect(guide).toContain("OpenNext generally supports SSR, PPR, and composable caching");
             expect(guide).toContain("application `--cache redis` capability");

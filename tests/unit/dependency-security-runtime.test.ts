@@ -21,6 +21,8 @@ import {
   securityTestPolicy,
   securityTestRoot,
   securityTreeBytes,
+  testAdvisory,
+  testFixReport,
   writeSecurityTestFile,
 } from "../helpers/dependency-security-runtime.js";
 
@@ -104,6 +106,46 @@ describe("dependency security phase coordination", () => {
       expect(pathEntries[0]?.[1]?.split(delimiter)[0]).toBe(dirname(input.command));
     }
     expect(await securityTreeBytes(root)).toEqual(before);
+  });
+
+  it("reclassifies an audit fix that leaves the vulnerable release locked as blocked", async () => {
+    const fixture = securityProcessFixture();
+    const moderateAdvisory = { ...testAdvisory, severity: "moderate" };
+    fixture.beforeCommand = async (input, argv) => {
+      if (argv[0] === "audit" && argv[1] === "fix") {
+        // Bun reports a fix while another dependent keeps 1.0.0 locked.
+        input.onStdout?.(Buffer.from(JSON.stringify(testFixReport())));
+        return { exitCode: 0, signal: null, timedOut: false, cleanupVerified: true };
+      }
+      if (argv[0] === "audit") {
+        const vulnerable =
+          (await readFile(join(input.cwd, "bun.lock"), "utf8")) === oldSecurityLock;
+        input.onStdout?.(
+          Buffer.from(JSON.stringify(vulnerable ? { "vulnerable-child": [moderateAdvisory] } : {})),
+        );
+        return {
+          exitCode: vulnerable ? 1 : 0,
+          signal: null,
+          timedOut: false,
+          cleanupVerified: true,
+          ...(vulnerable ? { error: new Error("audit exit 1") } : {}),
+        };
+      }
+      return undefined;
+    };
+    const repaired = await runDependencySecurityWithDependencies(
+      { cwd: root, mode: "fix", policy: securityTestPolicy },
+      fixture.dependencies,
+    );
+    expect(repaired).toMatchObject({
+      status: "partial",
+      applied: true,
+      installedVerified: true,
+      changes: [],
+    });
+    expect(repaired.remaining).toEqual([
+      expect.objectContaining({ package: "vulnerable-child", disposition: "blocked-range" }),
+    ]);
   });
 
   it("publishes only after candidate verification and journals before target installation", async () => {

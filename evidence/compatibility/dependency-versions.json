@@ -47,9 +47,9 @@
     "summary":  {
                     "auditedScopes":  176,
                     "uniquePackages":  145,
-                    "latestScopes":  121,
-                    "compatibilityHeldScopes":  55,
-                    "uniqueCompatibilityHolds":  49,
+                    "latestScopes":  123,
+                    "compatibilityHeldScopes":  53,
+                    "uniqueCompatibilityHolds":  47,
                     "auditedLockfiles":  4,
                     "lockedPackageVersions":  1093,
                     "missingPins":  0,
@@ -124,32 +124,6 @@
                                    ],
                       "scopes":  [
                                      "expo.@expo/metro-runtime"
-                                 ]
-                  },
-                  {
-                      "package":  "@opennextjs/aws",
-                      "pinned":  "4.1.7",
-                      "reasonCode":  "opennext-aws-patch",
-                      "detail":  "Required exactly by @opennextjs/cloudflare 1.20.8 and version-pinned by the reviewed Windows copyTracedFiles patch. OpenNext Cloudflare 1.20.18 requires @opennextjs/aws 4.2.0, so both move only after the patch is rebased and the Worker runtime gate is rerun.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@opennextjs%2Faws",
-                                       "https://registry.npmjs.org/@opennextjs%2Fcloudflare"
-                                   ],
-                      "scopes":  [
-                                     "cloudflare.@opennextjs/aws"
-                                 ]
-                  },
-                  {
-                      "package":  "@opennextjs/cloudflare",
-                      "pinned":  "1.20.8",
-                      "reasonCode":  "opennext-aws-patch",
-                      "detail":  "Version-pinned by the reviewed Windows copyTracedFiles patch. OpenNext Cloudflare 1.20.18 requires @opennextjs/aws 4.2.0, so both move only after the patch is rebased and the Worker runtime gate is rerun.",
-                      "evidence":  [
-                                       "https://registry.npmjs.org/@opennextjs%2Faws",
-                                       "https://registry.npmjs.org/@opennextjs%2Fcloudflare"
-                                   ],
-                      "scopes":  [
-                                     "cloudflare.@opennextjs/cloudflare"
                                  ]
                   },
                   {
@@ -7523,13 +7497,21 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "4.1.7",
-                     "pinnedPublishedAt":  "2026-10-02T13:34:30.564Z",
+                     "status":  "latest",
+                     "pinned":  "4.2.1",
+                     "pinnedPublishedAt":  "2026-11-25T15:21:47.773Z",
                      "registryLatest":  "4.2.1",
                      "registryLatestPublishedAt":  "2026-11-25T15:21:47.773Z",
-                     "eligibleLatest":  "4.2.0",
-                     "eligibleLatestPublishedAt":  "2026-11-20T09:44:09.295Z"
+                     "eligibleLatest":  "4.2.1",
+                     "eligibleLatestPublishedAt":  "2026-11-25T15:21:47.773Z",
+                     "auditWindow":  {
+                         "scope":  "cloudflare.@opennextjs/aws",
+                         "package":  "@opennextjs/aws",
+                         "version":  "4.2.1",
+                         "publishedAt":  "2026-11-25T15:21:47.773Z",
+                         "auditedAt":  "2026-12-03T00:00:00.000Z",
+                         "cutoffAt":  "2026-11-26T00:00:00.000Z"
+                     }
                  },
                  {
                      "scope":  "cloudflare.@opennextjs/cloudflare",
@@ -7539,13 +7521,21 @@
                      "source":  "catalog",
                      "exists":  true,
                      "currentDeprecated":  null,
-                     "status":  "compatibility-hold",
-                     "pinned":  "1.20.8",
-                     "pinnedPublishedAt":  "2026-10-02T16:38:24.764Z",
+                     "status":  "latest",
+                     "pinned":  "1.20.19",
+                     "pinnedPublishedAt":  "2026-11-25T16:51:59.745Z",
                      "registryLatest":  "1.20.19",
                      "registryLatestPublishedAt":  "2026-11-25T16:51:59.745Z",
-                     "eligibleLatest":  "1.20.18",
-                     "eligibleLatestPublishedAt":  "2026-11-20T10:29:57.151Z"
+                     "eligibleLatest":  "1.20.19",
+                     "eligibleLatestPublishedAt":  "2026-11-25T16:51:59.745Z",
+                     "auditWindow":  {
+                         "scope":  "cloudflare.@opennextjs/cloudflare",
+                         "package":  "@opennextjs/cloudflare",
+                         "version":  "1.20.19",
+                         "publishedAt":  "2026-11-25T16:51:59.745Z",
+                         "auditedAt":  "2026-12-03T00:00:00.000Z",
+                         "cutoffAt":  "2026-11-26T00:00:00.000Z"
+                     }
                  },
                  {
                      "scope":  "cloudflare.dotenv",

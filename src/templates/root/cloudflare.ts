@@ -19,7 +19,7 @@ export const OPENNEXT_AWS_WINDOWS_PATCH_KEY = `@opennextjs/aws@${OPENNEXT_AWS_WI
 export const OPENNEXT_AWS_WINDOWS_PATCH_SHA256 =
   "d16204e24d6a040c33cdd1f2425854b1a93cfa98ab7b598a85c30a19efa27cac";
 export const OPENNEXT_AWS_PATCHED_COPY_TRACED_FILES_SHA256 =
-  "87cdb76b72cc5edd9b62573f0574c37d5de09aade20478019cbde6f671b31b5e";
+  "677e7f365ae28a995df5b6c78a83554ae16371c4697de0d4502485fe1c064cb6";
 
 function boundedCloudflareName(value: string): string {
   const normalized =
@@ -1752,7 +1752,7 @@ cannot attest remote Convex values without deployment access.
 
 ${profile.framework === "nextjs" ? "Next.js is packaged with the OpenNext Cloudflare adapter." : "TanStack Start uses the native Cloudflare Vite plugin."}
 
-${profile.framework === "nextjs" ? "This Cloudflare profile sets `cacheComponents: false`. The pinned Next.js 16.4.6 / OpenNext Cloudflare 1.20.8 combination has not been re-validated with Cache Components enabled; the earlier Next.js 16.3.8 combination reproducibly hung on request-bound Suspense under workerd, while the same generated workload returned complete responses with Cache Components disabled. OpenNext generally supports SSR, PPR, and composable caching, but this pinned combination keeps the compatibility workaround. Re-enable only after the generated Worker runtime gate proves the affected routes. See https://github.com/opennextjs/opennextjs-cloudflare/issues/1225#issuecomment-5327479166 and https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The application `--cache redis` capability and the declared OpenNext R2/Durable Object cache bindings remain available. Other deployment targets retain their Next configuration.\n" : ""}
+${profile.framework === "nextjs" ? "This Cloudflare profile sets `cacheComponents: false`. The pinned Next.js 16.4.6 / OpenNext Cloudflare 1.20.19 combination has not been re-validated with Cache Components enabled; the earlier Next.js 16.3.8 combination reproducibly hung on request-bound Suspense under workerd, while the same generated workload returned complete responses with Cache Components disabled. OpenNext generally supports SSR, PPR, and composable caching, but this pinned combination keeps the compatibility workaround. Re-enable only after the generated Worker runtime gate proves the affected routes. See https://github.com/opennextjs/opennextjs-cloudflare/issues/1225#issuecomment-5327479166 and https://github.com/opennextjs/opennextjs-cloudflare/pull/1318. The application `--cache redis` capability and the declared OpenNext R2/Durable Object cache bindings remain available. Other deployment targets retain their Next configuration.\n" : ""}
 
 \`\`\`bash
 ${rootCommand} cf-typegen

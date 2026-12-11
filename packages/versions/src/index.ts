@@ -198,15 +198,14 @@ export const tanstackStart = {
  * admitted by the repository's seven-day release-age snapshot.
  */
 export const cloudflare = {
-  // Held on the OpenNext line whose packager range the reviewed Windows
-  // copyTracedFiles patch covers. 1.20.18 requires @opennextjs/aws 4.2.0, so
-  // moving there needs a rebased patch plus a fresh Worker runtime gate.
-  "@opennextjs/cloudflare": "1.20.8",
-  // Required exactly by @opennextjs/cloudflare 1.20.8 and covered by the
+  // 1.20.19 declares Next >=16.4.5; earlier 1.20.x releases predate the Next
+  // 16.4 manifest loader and serve every Worker page as a 500.
+  "@opennextjs/cloudflare": "1.20.19",
+  // Required exactly by @opennextjs/cloudflare 1.20.19 and covered by the
   // reviewed Windows copyTracedFiles patch (see OPENNEXT_AWS_WINDOWS_PATCH_*
   // in src/templates/root/cloudflare.ts); rebase the patch before moving off
   // this release.
-  "@opennextjs/aws": "4.1.7",
+  "@opennextjs/aws": "4.2.1",
   "@cloudflare/vite-plugin": "1.70.1",
   // GHSA-rgj7-g3m4-5g8c: Miniflare's exact 0.35.2 pin needs the patched decoder.
   sharp: "0.35.5",

@@ -201,19 +201,24 @@ explicit rollout plan.
 ## Dependency Snapshot
 
 `evidence/compatibility/dependency-versions.json` records these catalog pins
-against the repository's `2026-08-25T16:22:25.760Z` age cutoff:
+against the repository's `2026-11-24T16:48:11.783Z` age cutoff:
 
 | Package                   | Pin       | Pin published              | Registry latest at audit               | Status relative to cutoff |
 | ------------------------- | --------- | -------------------------- | -------------------------------------- | ------------------------- |
-| `@opennextjs/cloudflare`  | `1.20.2`  | `2026-07-21T17:40:56.024Z` | `1.20.5` (`2026-08-31T17:54:38.975Z`)  | latest eligible           |
-| `@opennextjs/aws`         | `4.1.0`   | `2026-07-21T16:49:44.076Z` | `4.1.4` (`2026-09-01T09:05:17.143Z`)   | latest eligible           |
-| `@cloudflare/vite-plugin` | `1.53.1`  | `2026-08-20T17:47:13.645Z` | `1.54.2` (`2026-08-28T14:56:59.680Z`)  | latest eligible           |
-| `dotenv`                  | `17.4.2`  | `2026-04-12T16:41:11.574Z` | `17.4.2` (`2026-04-12T16:41:11.574Z`)  | latest eligible           |
-| `wrangler`                | `4.125.0` | `2026-08-20T17:39:00.731Z` | `4.127.1` (`2026-08-28T14:52:53.481Z`) | latest eligible           |
+| `@opennextjs/cloudflare`  | `1.20.19` | `2026-11-25T16:51:59.745Z` | `1.20.19` (`2026-11-25T16:51:59.745Z`) | latest eligible           |
+| `@opennextjs/aws`         | `4.2.1`   | `2026-11-25T15:21:47.773Z` | `4.2.1` (`2026-11-25T15:21:47.773Z`)   | latest eligible           |
+| `@cloudflare/vite-plugin` | `1.70.1`  | `2026-11-19T13:29:56.095Z` | `1.70.2` (`2026-11-25T13:27:09.344Z`)  | latest eligible           |
+| `dotenv`                  | `17.4.2`  | `2026-04-12T16:41:11.574Z` | `18.0.10` (`2026-11-09T00:53:33.379Z`) | compatibility hold        |
+| `wrangler`                | `4.168.0` | `2026-11-24T13:46:06.467Z` | `4.170.0` (`2026-12-01T11:57:29.283Z`) | latest eligible           |
 | `vite-tsconfig-paths`     | `6.1.1`   | `2026-02-11T23:26:08.179Z` | `6.1.1` (`2026-02-11T23:26:08.179Z`)   | latest eligible           |
 
-The newer registry releases shown after the cutoff were not age-eligible for
-this snapshot. They are not compatibility holds.
+The OpenNext pair was admitted through an incremental exact-pin audit window
+(`2026-12-03T00:00:00.000Z`, cutoff `2026-11-26T00:00:00.000Z`) because
+`@opennextjs/cloudflare` 1.20.19 is the first reviewed release declaring Next
+`>=16.4.5`, and it requires exactly `@opennextjs/aws` 4.2.1, whose Windows
+`copyTracedFiles` behavior is covered by the reviewed patch. The newer
+`wrangler` release shown after the cutoff was not age-eligible for this
+snapshot.
 
 OpenNext's transitive AWS packager has a reviewed Windows directory-link patch
 because its untyped copied symlinks become unreadable file links on Windows.
