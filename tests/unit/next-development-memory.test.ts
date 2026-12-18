@@ -96,7 +96,6 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
               expect(config.experimental?.turbopackMemoryEviction, `${nodeEnv}/${ci}`).toBe(
                 expected,
               );
-              expect(config.experimental?.webpackBuildWorker).toBe(true);
               expect(config.cacheComponents).toBe(true);
               expect(typeof config.headers).toBe("function");
               expect(typeof config.rewrites).toBe("function");
@@ -159,16 +158,13 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
               const source = sourceFor(prefix + "next.config.ts");
               for (const [nodeEnv, ci, expected, workers] of environments) {
                 const config = await evaluate(source, nodeEnv, ci);
-                expect(config.experimental?.webpackBuildWorker).toBe(
-                  hasCloudflare ? undefined : true,
-                );
                 expect(config.experimental?.cpus).toBe(workers);
                 expect(config.experimental?.turbopackMemoryEviction).toBe(expected);
                 expect(config.experimental?.useTypeScriptCli).toBeUndefined();
                 expect(config.typescript?.ignoreBuildErrors).toBeUndefined();
                 expect(config.intl).toBe(true);
               }
-              expect(source.includes("webpackBuildWorker")).toBe(!hasCloudflare);
+              expect(source.includes("webpackBuildWorker")).toBe(false);
               const rootPackage = JSON.parse(sourceFor("package.json"));
               const appPackage = JSON.parse(sourceFor(prefix + "package.json"));
               expect(rootPackage.devDependencies.typescript).toBe(typescriptVersions.typescript);
@@ -179,7 +175,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
                 hasCloudflare
                   ? "bun scripts/cloudflare.mjs build"
                   : runtime === "bun"
-                    ? "bun ./node_modules/next/dist/bin/next build --webpack"
+                    ? "bun ./node_modules/next/dist/bin/next build"
                     : "next build",
               );
               const appTsconfig = JSON.parse(sourceFor(prefix + "tsconfig.json"));

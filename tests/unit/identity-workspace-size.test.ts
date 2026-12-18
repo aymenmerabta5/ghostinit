@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { extname, posix } from "node:path";
 import { parseFile } from "../../src/lib/architecture/parsers/imports.js";
+import { formatGenerationText } from "../../src/generation/plan-formatter.js";
 import { projectConfigSchema, type ProjectConfig } from "../../src/lib/config.js";
 import { generateProjectFiles } from "../../src/templates/default.js";
 import {
@@ -68,14 +69,8 @@ function config(mode: Mode, framework: Framework): ProjectConfig {
   });
 }
 
-function formatSource(path: string, content: string): string {
-  const result = Bun.spawnSync([process.execPath, "x", "oxfmt", "--stdin-filepath", path], {
-    stdin: new TextEncoder().encode(content),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  expect(result.exitCode, `${path}: ${new TextDecoder().decode(result.stderr)}`).toBe(0);
-  return new TextDecoder().decode(result.stdout);
+async function formatSource(path: string, content: string): Promise<string> {
+  return formatGenerationText(path, content);
 }
 
 function importCandidates(path: string, specifier: string, sourceRoot: string): string[] {
@@ -96,7 +91,7 @@ function importCandidates(path: string, specifier: string, sourceRoot: string): 
 describe("generated identity workspace boundaries", () => {
   for (const mode of ["monorepo", "single"] as const) {
     for (const framework of ["nextjs", "tanstack-start"] as const) {
-      test(`${mode}/${framework} emits bounded parseable files with closed imports`, () => {
+      test(`${mode}/${framework} emits bounded parseable files with closed imports`, async () => {
         const generated = generateProjectFiles(config(mode, framework), { dryRun: true });
         const byPath = new Map(generated.map((entry) => [entry.path, entry.content]));
         const sourceRoot = mode === "monorepo" ? "apps/web/src" : "src";
@@ -112,7 +107,7 @@ describe("generated identity workspace boundaries", () => {
         for (const generatedFile of featureFiles) {
           const parsed = parseFile(generatedFile.content, extname(generatedFile.path));
           expect(parsed.diagnostics, generatedFile.path).toEqual([]);
-          const formatted = formatSource(generatedFile.path, generatedFile.content);
+          const formatted = await formatSource(generatedFile.path, generatedFile.content);
           if (generatedFile.path.endsWith(".tsx")) {
             const maximum = generatedFile.path.endsWith("/identity-workspace.tsx") ? 120 : 150;
             expect(formatted.split(/\r?\n/).length, generatedFile.path).toBeLessThan(maximum);
@@ -173,9 +168,10 @@ describe("generated identity workspace boundaries", () => {
         expect(route, routePath).toBeDefined();
         expect(route).toContain('from "@/features/identity-workspace/identity-workspace"');
         expect(parseFile(route ?? "", ".tsx").diagnostics, routePath).toEqual([]);
-        expect(formatSource(routePath, route ?? "").split(/\r?\n/).length, routePath).toBeLessThan(
-          120,
-        );
+        expect(
+          (await formatSource(routePath, route ?? "")).split(/\r?\n/).length,
+          routePath,
+        ).toBeLessThan(120);
 
         const actionSource =
           framework === "nextjs"

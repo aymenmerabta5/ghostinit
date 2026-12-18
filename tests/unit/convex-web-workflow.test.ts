@@ -130,13 +130,13 @@ test("protected conversation start settles errors without clearing the peer and 
   );
   ui.render("useStartConversationForm", (id: unknown) => selected.push(id));
   const form = ui.forms[0]!;
-  form.values.peerUserId = " peer-one ";
+  form.values.peerEmail = " peer@example.com ";
   const pending = form.handleSubmit();
   await form.handleSubmit();
   expect(calls).toBe(1);
   operation.reject(new Error("Private backend error"));
   await pending;
-  expect(form.values.peerUserId).toBe(" peer-one ");
+  expect(form.values.peerEmail).toBe(" peer@example.com ");
   expect(form.resets).toBe(0);
   expect(selected).toEqual([]);
   expect(ui.render("useStartConversationForm", (id: unknown) => selected.push(id))).toMatchObject({

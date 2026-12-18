@@ -84,7 +84,8 @@ export interface CreateMessageRecordInput {
  * original record; reusing the key for another payload must conflict.
  */
 export interface MessagingRepositoryPort {
-  userExists(userId: string): Promise<boolean>;
+  /** Resolve an active account by its normalized email address; null when none matches. */
+  findUserIdByEmail(email: string): Promise<string | null>;
   /** Atomically upsert the direct conversation and both participant rows. */
   createDirectConversation(firstUserId: string, secondUserId: string): Promise<ConversationRecord>;
   listConversations(userId: string): Promise<ConversationRecord[]>;
@@ -175,14 +176,24 @@ export function createMessagingService({
       return await repository.listConversations(actor.id);
     },
 
-    async getOrCreateConversation(actor: MessagingActor, peerUserId: string) {
+    async getOrCreateConversation(actor: MessagingActor, peerEmail: string) {
       assertActor(actor);
-      const peer = peerUserId.trim();
-      if (!peer || peer === actor.id) {
-        throw new MessagingServiceError("MESSAGING_INVALID_RECIPIENT", "Choose another user");
+      const email = peerEmail.trim().toLocaleLowerCase("en-US");
+      if (!email) {
+        throw new MessagingServiceError(
+          "MESSAGING_INVALID_RECIPIENT",
+          "Enter the email address of the person you want to message",
+        );
       }
-      if (!(await repository.userExists(peer))) {
-        throw new MessagingServiceError("MESSAGING_USER_NOT_FOUND", "User not found");
+      const peer = await repository.findUserIdByEmail(email);
+      if (!peer) {
+        throw new MessagingServiceError(
+          "MESSAGING_USER_NOT_FOUND",
+          "No account uses this email address",
+        );
+      }
+      if (peer === actor.id) {
+        throw new MessagingServiceError("MESSAGING_INVALID_RECIPIENT", "Choose another user");
       }
       const first = actor.id < peer ? actor.id : peer;
       const second = actor.id < peer ? peer : actor.id;

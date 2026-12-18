@@ -77,19 +77,22 @@ export const listConversations = query({
 });
 
 export const getOrCreateConversation = mutation({
-  args: { peerUserId: v.string() },
+  args: { peerEmail: v.string() },
   handler: async (ctx, args) => {
     const actor = await requireActor(ctx);
-    const peerUserId = ctx.db.normalizeId("users", args.peerUserId);
-    if (!peerUserId) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "User not found" });
+    const peerEmail = args.peerEmail.trim().toLocaleLowerCase("en-US");
+    if (!peerEmail) {
+      throw new ConvexError({ code: "INVALID_RECIPIENT", message: "Enter an email address" });
     }
-    if (actor._id === peerUserId) {
-      throw new ConvexError({ code: "INVALID_RECIPIENT", message: "Choose another user" });
-    }
-    const peer = await ctx.db.get(peerUserId);
+    const peer = await ctx.db
+      .query("users")
+      .withIndex("by_email", (indexQuery) => indexQuery.eq("email", peerEmail))
+      .unique();
     if (!peer || isUserBanned(peer)) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "User not found" });
+      throw new ConvexError({ code: "NOT_FOUND", message: "No account uses this email address" });
+    }
+    if (actor._id === peer._id) {
+      throw new ConvexError({ code: "INVALID_RECIPIENT", message: "Choose another user" });
     }
     const ids = [String(actor._id), String(peer._id)].sort();
     const directKey = ids.join(":");

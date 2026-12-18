@@ -26,7 +26,7 @@ export function StartConversationFormView({ state }: { state: StartConversationF
   const t = useSurfaceTranslations("messaging");
   const { form, error } = state;
   return <form.AppForm><Form form={form} className="flex flex-col gap-2">
-    <form.AppField name="peerUserId">{(field) => <field.TextField label={t("peerUserId")} description={t("peerUserIdHelp")} placeholder={t("peerUserId")} required />}</form.AppField>
+    <form.AppField name="peerEmail">{(field) => <field.TextField label={t("peerEmail")} description={t("peerEmailHelp")} placeholder={t("peerEmail")} required />}</form.AppField>
     <form.SubmitButton variant="outline" pendingLabel={t("starting")}>{t("startDirectMessage")}</form.SubmitButton>
     {error ? <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert> : null}
   </Form></form.AppForm>;

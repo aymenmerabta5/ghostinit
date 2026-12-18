@@ -33,7 +33,7 @@
   "properties": {
     "$schema": { "const": "https://ghostinit.dev/schemas/design-system-contract.schema.json" },
     "schemaVersion": { "const": 1 },
-    "contractVersion": { "const": "1.1.0" },
+    "contractVersion": { "const": "1.2.0" },
     "layout": { "$ref": "#/$defs/layout" },
     "layoutIdentity": { "enum": ["monorepo:@repo/ui", "single:@/platform/ui"] },
     "apps": {
@@ -209,6 +209,7 @@
       "required": [
         "sans",
         "mono",
+        "display",
         "bodyRem",
         "scaleRatio",
         "proseMaxCharacters",
@@ -217,6 +218,7 @@
       "properties": {
         "sans": { "type": "string", "minLength": 10 },
         "mono": { "type": "string", "minLength": 10 },
+        "display": { "type": "string", "minLength": 10 },
         "bodyRem": { "type": "number", "minimum": 0.75 },
         "scaleRatio": { "type": "number", "minimum": 1.125, "maximum": 1.25 },
         "proseMaxCharacters": { "type": "integer", "minimum": 60, "maximum": 75 },
@@ -288,13 +290,14 @@
     "motion": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fastMs", "standardMs", "easing", "reducedMotion", "purpose"],
+      "required": ["fastMs", "standardMs", "entryMs", "easing", "reducedMotion", "purpose"],
       "properties": {
         "fastMs": { "type": "integer", "minimum": 100, "maximum": 200 },
         "standardMs": { "type": "integer", "minimum": 150, "maximum": 250 },
+        "entryMs": { "type": "integer", "minimum": 400, "maximum": 900 },
         "easing": { "type": "string", "pattern": "^cubic-bezier\\(" },
         "reducedMotion": { "const": "required" },
-        "purpose": { "const": "state-only" }
+        "purpose": { "const": "state-and-entry" }
       }
     },
     "shell": {

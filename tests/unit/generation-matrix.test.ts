@@ -142,8 +142,15 @@ const CORNERS: Corner[] = [
   ),
 ];
 
+const generatedByConfig = new Map<string, TemplateFile[]>();
+
 function filesFor(config: ProjectConfig): TemplateFile[] {
-  return generateProjectFiles(config, { dryRun: false });
+  const key = JSON.stringify(config);
+  const cached = generatedByConfig.get(key);
+  if (cached) return cached;
+  const files = generateProjectFiles(config, { dryRun: false });
+  generatedByConfig.set(key, files);
+  return files;
 }
 
 function posixNormalize(p: string): string {

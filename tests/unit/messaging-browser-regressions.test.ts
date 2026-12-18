@@ -72,7 +72,7 @@ describe("messaging browser regressions", () => {
         const start = runtime.render("useStartConversation") as {
           start(id: string): Promise<string>;
         };
-        await expect(start.start("spare")).resolves.toBe("new-conversation");
+        await expect(start.start("spare@example.com")).resolves.toBe("new-conversation");
         expect(invalidations).toEqual([
           { queryKey: framework === "nextjs" ? ["conversations"] : ["scoped-conversations"] },
         ]);
@@ -138,7 +138,7 @@ describe("messaging browser regressions", () => {
         expect(elements(render()).find((node) => node.type === "Input")?.props.value).toBe("");
       });
 
-      test(`${mode}/${framework} start failures keep the peer ID and expose a retryable error beneath the page heading`, async () => {
+      test(`${mode}/${framework} start failures keep the peer email and expose a retryable error beneath the page heading`, async () => {
         const output = generatedUiOutput(framework, mode);
         const source = [
           authOwnedMutationContent(),
@@ -187,14 +187,16 @@ describe("messaging browser regressions", () => {
         const label = pageElements.find(
           (node) => node.type === "FieldLabel" && node.props.htmlFor === input.props.id,
         );
-        expect(textContent(label)).toBe("peerUserId");
+        expect(textContent(label)).toBe("peerEmail");
         expect(input.props["aria-describedby"]).toBeTruthy();
         const description = pageElements.find(
           (node) =>
             node.type === "FieldDescription" && node.props.id === input.props["aria-describedby"],
         );
-        expect(textContent(description)).toBe("peerUserIdHelp");
-        (input.props.onChange as (event: unknown) => void)({ target: { value: "spare" } });
+        expect(textContent(description)).toBe("peerEmailHelp");
+        (input.props.onChange as (event: unknown) => void)({
+          target: { value: "spare@example.com" },
+        });
         const button = elements(render()).find((node) => node.type === "Button")!;
         (button.props.onClick as () => void)();
         (button.props.onClick as () => void)();
@@ -202,7 +204,9 @@ describe("messaging browser regressions", () => {
         gate.reject(new Error("Start failed"));
         await flush();
         expect(textContent(render())).toContain("operationError");
-        expect(elements(render()).find((node) => node.type === "Input")?.props.value).toBe("spare");
+        expect(elements(render()).find((node) => node.type === "Input")?.props.value).toBe(
+          "spare@example.com",
+        );
       });
     }
   }

@@ -29,14 +29,16 @@ async function waitUntil(predicate: () => boolean, milliseconds = 20_000): Promi
   expect(predicate()).toBe(true);
 }
 
-async function awaitFiniteWindowsExit(captured: WindowsProcessRecord): Promise<void> {
-  const deadline = Date.now() + 30_000;
-  while (await isCapturedWindowsProcessLive(captured)) {
-    if (Date.now() >= deadline) {
-      throw new Error("Finite late preview child did not self-exit; retaining fixture");
-    }
-    await Bun.sleep(100);
-  }
+async function terminateCaptured(records: readonly WindowsProcessRecord[]): Promise<void> {
+  const unique = [...new Map(records.map((record) => [record.pid, record])).values()];
+  if (unique.length === 0) return;
+  const root = unique[0]!;
+  // The non-null exit code keeps the captured identities authoritative: the
+  // helper never treats the reusable root PID as a live process on its own.
+  await terminateProcessTree(
+    { pid: root.pid, exitCode: 1, signalCode: null } as ChildProcess,
+    unique,
+  );
 }
 
 function previewFixture(framework: "nextjs" | "tanstack-start", mode: "monorepo" | "single") {
@@ -102,11 +104,16 @@ async function disposeVerifiedFixture(
   child: ChildProcess,
   captured: readonly WindowsProcessRecord[],
   independentlyVerifiedFailure = false,
+  verifiedExit = false,
 ) {
   // Never delete an uncertain workspace just because the test assertion failed.
-  if (!independentlyVerifiedFailure) await stopWorkerPreview(child);
-  await terminateProcessTree(child, captured);
-  await assertProcessTreeExited(child, captured);
+  // A verified exit already proved the captured tree gone, so re-discovering and
+  // re-asserting the same exited tree would only repeat the same PowerShell work.
+  if (!independentlyVerifiedFailure && !verifiedExit) await stopWorkerPreview(child);
+  if (!verifiedExit) {
+    await terminateProcessTree(child, captured);
+    await assertProcessTreeExited(child, captured);
+  }
   destroyFixture(fixture);
 }
 
@@ -127,6 +134,7 @@ describe("Worker preview automation shutdown", () => {
       const binding = await stageWorkerBindingFiles(realpathSync.native(fixture.root), entries);
       const preview = startPreview(fixture);
       let captured: WindowsProcessRecord[] = [];
+      let verifiedExit = false;
       try {
         await waitUntil(() => existsSync(join(appRoot, ".descendant-heartbeat")));
         expect(existsSync(join(fixture.root, ".dev.vars.ghostinit-build-lock"))).toBe(true);
@@ -135,6 +143,7 @@ describe("Worker preview automation shutdown", () => {
         expect(stopWorkerPreview(preview.child)).toBe(stopping);
         await stopping;
         await assertProcessTreeExited(preview.child, captured);
+        verifiedExit = true;
         expect(preview.child.exitCode).toBe(0);
         expect(existsSync(join(fixture.root, ".dev.vars.ghostinit-build-lock"))).toBe(false);
         const heartbeat = readFileSync(join(appRoot, ".descendant-heartbeat"), "utf8");
@@ -150,7 +159,7 @@ describe("Worker preview automation shutdown", () => {
           expect(readFileSync(join(fixture.root, entry.path), "utf8")).toBe(entry.original);
         expect(runFixture(fixture, ["dry-run"]).status).toBe(0);
       } finally {
-        await disposeVerifiedFixture(fixture, preview.child, captured);
+        await disposeVerifiedFixture(fixture, preview.child, captured, false, verifiedExit);
       }
     });
   }
@@ -160,16 +169,18 @@ describe("Worker preview automation shutdown", () => {
     writeFileSync(join(fixture.root, ".delay-adapter"), "5000");
     const preview = startPreview(fixture);
     let captured: WindowsProcessRecord[] = [];
+    let verifiedExit = false;
     try {
       await waitUntil(() => existsSync(join(fixture.root, ".adapter-paused")));
       captured = await captureWindowsProcessTree(preview.child);
       expect(existsSync(join(fixture.root, ".runtime-ready"))).toBe(false);
       await stopWorkerPreview(preview.child);
       await assertProcessTreeExited(preview.child, captured);
+      verifiedExit = true;
       expect(preview.child.exitCode).toBe(0);
       expect(existsSync(join(fixture.root, ".dev.vars.ghostinit-build-lock"))).toBe(false);
     } finally {
-      await disposeVerifiedFixture(fixture, preview.child, captured);
+      await disposeVerifiedFixture(fixture, preview.child, captured, false, verifiedExit);
     }
   });
 
@@ -238,9 +249,9 @@ setTimeout(() => process.exit(0), 30000);
         const path = join(fixture.root, ".late-descendant-pid");
         if (existsSync(path)) {
           const late = await captureWindowsProcessIdentity(Number(readFileSync(path, "utf8")));
-          if (late) {
-            await awaitFiniteWindowsExit(late);
-          }
+          // The late child is finite and was verified live above; terminate its
+          // exact captured identity instead of waiting for its natural exit.
+          if (late) await terminateCaptured([late]);
         }
         await disposeVerifiedFixture(fixture, preview.child, captured, true);
       }

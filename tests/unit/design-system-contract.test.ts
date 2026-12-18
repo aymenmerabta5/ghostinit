@@ -123,18 +123,21 @@ describe("machine-defined design-system foundation", () => {
       themes: ["light", "dark"],
       contrast: {
         minimumTextRatio: 4.5,
-        darkPrimaryForeground: "oklch(0.1949 0.0155 261.6)",
-        lightPrimaryForeground: "oklch(0.9965 0.0017 247.8)",
+        darkPrimaryForeground: "oklch(0.1850 0.0200 262)",
+        lightPrimaryForeground: "oklch(0.9880 0.0020 258)",
       },
     });
     expect(contract.typography).toMatchObject({
       bodyRem: 0.9375,
       scaleRatio: 1.2,
       proseMaxCharacters: 65,
-      headingTrackingEm: -0.025,
+      headingTrackingEm: -0.03,
     });
     expect(contract.typography.sans).toStartWith("var(--font-geist-sans, -apple-system)");
     expect(contract.typography.mono).toStartWith("var(--font-geist-mono, ui-monospace)");
+    expect(contract.typography.display).toStartWith(
+      'var(--font-bricolage, "Noto Sans Arabic Variable")',
+    );
     expect(contract.spacing).toEqual({
       unitRem: 0.25,
       controlHeightRem: 2.5,
@@ -163,8 +166,9 @@ describe("machine-defined design-system foundation", () => {
     expect(contract.motion).toMatchObject({
       fastMs: 150,
       standardMs: 200,
+      entryMs: 640,
       reducedMotion: "required",
-      purpose: "state-only",
+      purpose: "state-and-entry",
     });
 
     const validate = schemaValidator("schemas/design-system-contract.schema.json");
@@ -281,6 +285,8 @@ describe("machine-defined design-system foundation", () => {
     expect(webBase).toContain("body {");
     expect(webBase).toContain('--font-geist-sans: "Geist Variable", "Noto Sans Arabic Variable";');
     expect(webBase).toContain('--font-geist-mono: "Geist Mono Variable";');
+    expect(webBase).toContain('--font-bricolage: "Bricolage Grotesque Variable";');
+    expect(webBase).toContain("font-family: var(--font-display);");
     expect(webBase).toContain("font-size: 0.9375rem;");
     expect(webBase).toContain("line-height: 1.6;");
     expect(native).not.toContain("web-base.css");
@@ -291,6 +297,7 @@ describe("machine-defined design-system foundation", () => {
     expect(web).toContain('@import "@fontsource-variable/geist/wght.css";');
     expect(web).toContain('@import "@fontsource-variable/geist-mono/wght.css";');
     expect(web).toContain('@import "@fontsource-variable/noto-sans-arabic/wght.css";');
+    expect(web).toContain('@import "@fontsource-variable/bricolage-grotesque/wght.css";');
     for (const composition of [web, native]) {
       expect(composition).toContain('@import "./theme.css";');
       expect(composition).toContain("@custom-variant dark (&:is(.dark *));");
@@ -363,7 +370,7 @@ describe("machine-defined design-system foundation", () => {
     const map = byPath(designSystemFiles("single", [{ id: "web", target: "next" }]));
     const theme = map.get("src/platform/ui/styles/theme.css") ?? "";
     for (const appearance of ["light", "dark"] as const) {
-      const expected = appearance === "light" ? [0.9965, 0.0017, 247.8] : [0.1949, 0.0155, 261.6];
+      const expected = appearance === "light" ? [0.988, 0.002, 258] : [0.185, 0.02, 262];
       for (const action of ["primary", "sidebar-primary"]) {
         const foreground = emittedColor(theme, appearance, `${action}-foreground`);
         expect(foreground).toEqual(expected);
@@ -380,9 +387,7 @@ describe("machine-defined design-system foundation", () => {
     const theme = map.get("src/platform/ui/styles/theme.css") ?? "";
     for (const appearance of ["light", "dark"] as const) {
       const destructive = emittedColor(theme, appearance, "destructive");
-      expect(destructive).toEqual(
-        appearance === "light" ? [0.5201, 0.1806, 18.2] : [0.7834, 0.1295, 10.3],
-      );
+      expect(destructive).toEqual(appearance === "light" ? [0.525, 0.19, 25] : [0.72, 0.15, 25]);
       expect(
         contrastRatio(destructive, emittedColor(theme, appearance, "destructive-foreground")),
         `${appearance} filled destructive text contrast`,

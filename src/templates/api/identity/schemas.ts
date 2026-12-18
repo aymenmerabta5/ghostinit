@@ -38,6 +38,8 @@ export const organizationMembershipSchema = z.object({
   id: z.string(),
   organizationId: z.string(),
   userId: z.string(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
   role: organizationRoleSchema,
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

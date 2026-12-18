@@ -1,4 +1,5 @@
 import { generateProjectFiles } from "../../src/templates/default.js";
+import { formatGenerationText } from "../../src/generation/plan-formatter.js";
 import { describe, expect, test } from "bun:test";
 import {
   clientProviderContent,
@@ -38,14 +39,9 @@ interface SizeCase {
   extension?: "ts" | "tsx";
 }
 
-function formattedLines({ name, source, extension = "tsx" }: SizeCase): number {
-  const result = Bun.spawnSync(
-    [process.execPath, "x", "oxfmt", "--stdin-filepath", `${name}.${extension}`],
-    { stdin: new TextEncoder().encode(source), stdout: "pipe", stderr: "pipe" },
-  );
-  const stderr = new TextDecoder().decode(result.stderr);
-  expect(result.exitCode, `${name}: oxfmt failed\n${stderr}`).toBe(0);
-  return new TextDecoder().decode(result.stdout).split(/\r?\n/).length;
+async function formattedLines({ name, source, extension = "tsx" }: SizeCase): Promise<number> {
+  const formatted = await formatGenerationText(`${name}.${extension}`, source);
+  return formatted.split(/\r?\n/).length;
 }
 
 function authSources(router: Router) {
@@ -180,7 +176,7 @@ function casesFor(router: Router): SizeCase[] {
 }
 
 describe("generated shell, analytics, marketing, and auth boundaries", () => {
-  test("keeps formatted orchestrators and standalone components within hard limits", () => {
+  test("keeps formatted orchestrators and standalone components within hard limits", async () => {
     const cases: SizeCase[] = [
       ...casesFor("next"),
       ...casesFor("tanstack"),
@@ -208,7 +204,7 @@ describe("generated shell, analytics, marketing, and auth boundaries", () => {
     ];
 
     for (const sizeCase of cases) {
-      expect(formattedLines(sizeCase), sizeCase.name).toBeLessThanOrEqual(sizeCase.maximum);
+      expect(await formattedLines(sizeCase), sizeCase.name).toBeLessThanOrEqual(sizeCase.maximum);
     }
   });
 

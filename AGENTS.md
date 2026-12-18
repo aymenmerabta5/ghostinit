@@ -39,10 +39,9 @@ Generated Next builds use two static-generation workers locally through
 Every route still builds. Keep process/tree/RAM guards: worker limits are not
 memory caps, and installed production builds remain required.
 
-Native Next output opts into `experimental.webpackBuildWorker: true`, so custom
-Webpack hooks do not keep the compiler worker alive during Next's mandatory
-TypeScript check. Preserve that check and verify plugin compatibility in complete
-installed builds. Cloudflare output keeps its separate configuration.
+Next keeps its mandatory TypeScript check during builds; never set
+`typescript.ignoreBuildErrors`. Verify plugin compatibility in complete installed
+builds, and keep Cloudflare's separate Worker configuration.
 
 Native Next configurations externalize only the selected billing SDKs through
 `serverExternalPackages`, using the same provider/package map as dependency
@@ -147,7 +146,7 @@ See the [dependency security workflow](./skills/ghostinit-use/references/depende
 
 - Host `bunfig.toml`: `isolated` + `hoist=false` (hermetic). Generated: `hoist=true` for the supported Next.js 16 TS resolution path. Both enforce the typed seven-day `supplyChain.minimumReleaseAgeSeconds` policy with an empty exclusion list; fixtures and temporary install probes must do the same.
 - Generated dependency SSOT is `packages/versions/src/index.ts`; host and generated compiler policies are verified independently.
-- Next development/build commands executed by Bun use the documented Webpack profile because Bun 1.4 cannot reliably resolve Turbopack's newly created external-package links on a cold start. Node keeps Turbopack. PDF-enabled Bun launchers preload their declared `@react-pdf/renderer` dependency before Next installs its require hook; React module conditions remain unchanged.
+- Next development/build commands use Turbopack by default; only Cloudflare Worker output keeps the Webpack profile required by OpenNext. PDF-enabled Bun launchers preload their declared `@react-pdf/renderer` dependency before Next installs its require hook; React module conditions remain unchanged.
 - Custom Next servers bundle workspace source while leaving vendor packages external. Their web manifest must include the selected workspace graph's runtime dependencies, derived by `customNextRuntimeDependencies` before plan compilation. Do not rely on hoisting or a manually copied dependency list.
 - Generated apps and shared tooling use the same `typescript` catalog pin
   (TypeScript 7). Next 16.3 uses its default project-local `tsc` CLI; never set

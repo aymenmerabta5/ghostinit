@@ -48,6 +48,8 @@ export type ConvexMembership = {
   id: string;
   organizationId: string;
   userId: string;
+  name: string | null;
+  email: string | null;
   role: OrganizationRole;
   createdAt: number;
   updatedAt: number;

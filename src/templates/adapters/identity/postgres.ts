@@ -128,11 +128,16 @@ function toOrganization(row: OrganizationRow): Organization {
   };
 }
 
-function toMembership(row: MembershipRow): OrganizationMembership {
+function toMembership(
+  row: MembershipRow,
+  identity?: { name: string | null; email: string | null },
+): OrganizationMembership {
   return {
     id: row.id,
     organizationId: row.organizationId,
     userId: row.userId,
+    name: identity?.name ?? null,
+    email: identity?.email ?? null,
     role: toOrganizationRole(row.role),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -469,11 +474,14 @@ function createPersistence(
 
     async listMemberships(organizationId) {
       const rows = await database
-        .select()
+        .select({ membership: members, name: users.name, email: users.email })
         .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
         .where(eq(members.organizationId, organizationId))
         .orderBy(asc(members.createdAt), asc(members.id));
-      return rows.map(toMembership);
+      return rows.map((row) =>
+        toMembership(row.membership, { name: row.name, email: row.email }),
+      );
     },
 
     async getMembership(organizationId, userId) {

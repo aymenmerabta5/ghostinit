@@ -66,9 +66,9 @@ import { useStartConversationMutation } from "./mutations";
 import type { MessagingCommandScope } from "./command-types";
 export function useStartConversationForm(scope: MessagingCommandScope, onStarted: (id: string) => void, required: string) {
   const start = useStartConversationMutation(scope);
-  const form = ${useForm}({ defaultValues: { peerId: "" },
-    validators: { onSubmit: ({ value }) => value.peerId.trim() ? undefined : { fields: { peerId: required } } },
-    onSubmit: async ({ value }) => { const result = await start.run(value.peerId.trim()); if (result.status === "success" && result.isCurrent()) { form.reset(); onStarted(result.data); } },
+  const form = ${useForm}({ defaultValues: { peerEmail: "" },
+    validators: { onSubmit: ({ value }) => value.peerEmail.trim() ? undefined : { fields: { peerEmail: required } } },
+    onSubmit: async ({ value }) => { const result = await start.run(value.peerEmail.trim()); if (result.status === "success" && result.isCurrent()) { form.reset(); onStarted(result.data); } },
   });
   return { form, pending: start.isPending, error: start.error };
 }

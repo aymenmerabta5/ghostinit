@@ -6,6 +6,7 @@ import { parseSync } from "oxc-parser";
 import { analyzeProject } from "../../src/lib/architecture";
 import type { ProjectConfig } from "../../src/lib/config";
 import { generateProjectFiles } from "../../src/templates/default";
+import { formatGenerationText } from "../../src/generation/plan-formatter";
 
 function config(mode: "monorepo" | "single", api = true): ProjectConfig {
   return {
@@ -52,20 +53,14 @@ const MONOREPO_DASHBOARD_FILES = [
   "dashboard-view.tsx",
 ];
 
-function formattedLineCount(path: string, content: string): number {
-  const result = Bun.spawnSync([process.execPath, "x", "oxfmt", "--stdin-filepath", path], {
-    stdin: new TextEncoder().encode(content),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  expect(result.exitCode, `${path}: ${new TextDecoder().decode(result.stderr)}`).toBe(0);
-  return new TextDecoder().decode(result.stdout).split(/\r?\n/).length;
+async function formattedLineCount(path: string, content: string): Promise<number> {
+  return (await formatGenerationText(path, content)).split(/\r?\n/).length;
 }
 
 describe("generated settings and single-dashboard file budgets", () => {
   for (const mode of ["monorepo", "single"] as const) {
     for (const database of ["postgres", "convex"] as const) {
-      test(`${mode} Next ${database} sessions keep data ownership outside presentation`, () => {
+      test(`${mode} Next ${database} sessions keep data ownership outside presentation`, async () => {
         const root = mode === "monorepo" ? "apps/web/src" : "src";
         const files = generateProjectFiles(
           { ...config(mode), framework: "nextjs", database },
@@ -81,7 +76,7 @@ describe("generated settings and single-dashboard file budgets", () => {
         if (!card || !data || !list) throw new Error("Incomplete generated session feature");
         for (const generated of [card, data, list]) {
           expect(
-            formattedLineCount(generated.path, generated.content),
+            await formattedLineCount(generated.path, generated.content),
             generated.path,
           ).toBeLessThanOrEqual(150);
           expect(parseSync(generated.path, generated.content).errors, generated.path).toEqual([]);
@@ -122,7 +117,7 @@ describe("generated settings and single-dashboard file budgets", () => {
       }
     });
 
-    test(`${mode} TanStack settings uses small cohesive feature files`, () => {
+    test(`${mode} TanStack settings uses small cohesive feature files`, async () => {
       const root = mode === "monorepo" ? "apps/web/src" : "src";
       const files = generateProjectFiles(config(mode), { dryRun: false });
       const settings = files.filter(
@@ -166,7 +161,7 @@ describe("generated settings and single-dashboard file budgets", () => {
       for (const generated of settings) {
         const limit = generated.path.endsWith("/routes/settings.tsx") ? 120 : 150;
         expect(
-          formattedLineCount(generated.path, generated.content),
+          await formattedLineCount(generated.path, generated.content),
           generated.path,
         ).toBeLessThanOrEqual(limit);
         expect(generated.content, generated.path).not.toContain("@allow-long");

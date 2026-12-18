@@ -172,7 +172,9 @@ import {
   const verificationConfig = hasEmail
     ? `
   emailVerification: {
-    sendOnSignUp: true,
+    // Sign-up delivers a one-time code through the emailOTP plugin below; the
+    // link sender stays available for explicit verification-email requests.
+    sendOnSignUp: false,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }, request) => {
       const locale = resolveEmailLocale(request?.headers);
@@ -190,8 +192,21 @@ import {
       },
     }),`
     : "";
+  const emailOtpPlugin = hasEmail
+    ? `
+    emailOTP({
+      storeOTP: "hashed",
+      expiresIn: 600,
+      otpLength: 6,
+      sendVerificationOnSignUp: true,
+      sendVerificationOTP: async ({ email, otp }, context) => {
+        const locale = resolveEmailLocale(context?.request?.headers);
+        await sendEmail(email, transactionalEmailSubject("otp", locale, env.APP_NAME), VerifyEmail, { otp, appName: env.APP_NAME, locale });
+      },
+    }),`
+    : "";
   const emailPluginImport = hasEmail
-    ? 'import { magicLink } from "better-auth/plugins/magic-link";'
+    ? 'import { magicLink } from "better-auth/plugins/magic-link";\nimport { emailOTP } from "better-auth/plugins/email-otp";'
     : "";
 
   return [
@@ -386,6 +401,7 @@ ${durableAuthRateLimitConfig}
       accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 },
     }),
 ${magicLinkPlugin}
+${emailOtpPlugin}
     passkey(),
     organization({
       allowUserToCreateOrganization: false,
@@ -411,7 +427,7 @@ export async function getRequestUser(headers: Headers) {
       "packages/auth/src/client.ts",
       `import { createAuthClient } from "better-auth/react";
 import { passkeyClient } from "@better-auth/passkey/client";
-import { adminClient, twoFactorClient${hasEmail ? ", magicLinkClient" : ""}, organizationClient } from "better-auth/client/plugins";
+import { adminClient, twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""}, organizationClient } from "better-auth/client/plugins";
 import { ac, roles } from "./access.js";
 
 export const authClient = createAuthClient({
@@ -424,7 +440,7 @@ export const authClient = createAuthClient({
       },
     }),
     adminClient({ ac, roles }),
-${hasEmail ? "    magicLinkClient(),\n" : ""}    passkeyClient(),
+${hasEmail ? "    magicLinkClient(),\n    emailOTPClient(),\n" : ""}    passkeyClient(),
     organizationClient(),
   ],
 });
@@ -460,7 +476,7 @@ function convexClientContent(framework: AuthFramework, hasEmail = true): string 
   return [
     `import { createAuthClient } from "better-auth/react";`,
     `import { convexClient } from "@convex-dev/better-auth/client/plugins";`,
-    `import { twoFactorClient${hasEmail ? ", magicLinkClient" : ""} } from "better-auth/client/plugins";`,
+    `import { twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""} } from "better-auth/client/plugins";`,
     `import { env } from "@repo/config/${publicEntry}";`,
     ``,
     `// Convex mode – client includes convexClient() plugin for ConvexBetterAuthProvider`,
@@ -478,7 +494,7 @@ function convexClientContent(framework: AuthFramework, hasEmail = true): string 
     `        }`,
     `      },`,
     `    }),`,
-    ...(hasEmail ? [`    magicLinkClient(),`] : []),
+    ...(hasEmail ? [`    magicLinkClient(),`, `    emailOTPClient(),`] : []),
     `  ],`,
     `});`,
     ``,

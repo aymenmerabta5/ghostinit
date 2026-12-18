@@ -188,11 +188,16 @@ export function identitySessionValue(session: Doc<"identitySessions">) {
   };
 }
 
-export function membershipValue(membership: Doc<"identityMemberships">) {
+export function membershipValue(
+  membership: Doc<"identityMemberships">,
+  user?: Doc<"users"> | null,
+) {
   return {
     id: membership._id,
     organizationId: membership.organizationId,
     userId: membership.userId,
+    name: user?.name ?? null,
+    email: user?.email ?? null,
     role: membership.role,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt,

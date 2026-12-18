@@ -20,6 +20,17 @@ const config = (billing: ProjectConfig["billing"]): ProjectConfig =>
     apps: ["web"],
   });
 
+const generatedByConfig = new Map<string, TemplateFile[]>();
+
+function generatedFiles(config: ProjectConfig): TemplateFile[] {
+  const key = JSON.stringify(config);
+  const cached = generatedByConfig.get(key);
+  if (cached) return cached;
+  const files = generateProjectFiles(config);
+  generatedByConfig.set(key, files);
+  return files;
+}
+
 const CLOSURE_MATRIX = (["monorepo", "single"] as const).flatMap((mode) =>
   (["nextjs", "tanstack-start"] as const).flatMap((framework) =>
     (["postgres", "convex"] as const).flatMap((database) =>
@@ -175,7 +186,7 @@ function findUndeclaredImports(files: TemplateFile[]): string[] {
 
 describe("generated package ownership", () => {
   test("auth owns access control and kernel stays dependency-free", () => {
-    const files = generateProjectFiles(config(["stripe"]));
+    const files = generatedFiles(config(["stripe"]));
     expect(files.some(({ path }) => path === "packages/auth/src/access.ts")).toBe(true);
     expect(files.some(({ path }) => path === "packages/kernel/src/access.ts")).toBe(false);
     expect(files.find(({ path }) => path === "packages/auth/src/server.ts")?.content).toContain(
@@ -204,13 +215,13 @@ describe("generated package ownership", () => {
       ...INDEPENDENT_CAPABILITY_MATRIX,
       ...INTERNAL_JOBS_MATRIX,
     ].flatMap(({ key, config }) =>
-      findUndeclaredImports(generateProjectFiles(config)).map((problem) => `${key}: ${problem}`),
+      findUndeclaredImports(generatedFiles(config)).map((problem) => `${key}: ${problem}`),
     );
     expect(problems).toEqual([]);
   });
 
   test("local alias imports fail closure when their emitted target is missing", () => {
-    const files = generateProjectFiles(
+    const files = generatedFiles(
       projectConfigSchema.parse({
         name: "demo",
         mode: "single",
@@ -228,7 +239,7 @@ describe("generated package ownership", () => {
 
   test("single mode has only its flat root package boundary", () => {
     for (const { key, config } of CLOSURE_MATRIX.filter(({ config }) => config.mode === "single")) {
-      const files = generateProjectFiles(config);
+      const files = generatedFiles(config);
       const manifests = files.filter(({ path }) => path.endsWith("package.json"));
       expect(
         manifests.map(({ path }) => path),
@@ -242,7 +253,7 @@ describe("generated package ownership", () => {
 
   test("transport stays authless while billing derives both auth and API packages", () => {
     for (const { key, config } of INDEPENDENT_CAPABILITY_MATRIX) {
-      const generated = generateProjectFiles(config);
+      const generated = generatedFiles(config);
       const paths = generated.map(({ path }) => path);
       const expectsAuth = config.billing.length > 0;
       if (config.mode === "monorepo") {
@@ -260,7 +271,7 @@ describe("generated package ownership", () => {
   });
 
   test("single mode keeps Better Auth default roles and its local admin predicate", () => {
-    const files = generateProjectFiles(
+    const files = generatedFiles(
       projectConfigSchema.parse({
         name: "demo",
         mode: "single",
@@ -282,7 +293,7 @@ describe("generated package ownership", () => {
   });
 
   test("Convex auth rejects plugins absent from the stock component schema", () => {
-    const monorepoFiles = generateProjectFiles(
+    const monorepoFiles = generatedFiles(
       projectConfigSchema.parse({
         name: "demo",
         mode: "monorepo",
@@ -312,7 +323,7 @@ describe("generated package ownership", () => {
       { framework: "nextjs" as const, apps: ["mobile"] as const },
     ];
     for (const input of singleConfigurations) {
-      const files = generateProjectFiles(
+      const files = generatedFiles(
         projectConfigSchema.parse({
           name: "demo",
           mode: "single",
@@ -335,7 +346,7 @@ describe("generated package ownership", () => {
   });
 
   test("generated oRPC errors retain structured code and meta data", () => {
-    const files = generateProjectFiles(config(["stripe"]));
+    const files = generatedFiles(config(["stripe"]));
     const middleware =
       files.find(({ path }) => path === "packages/api/src/middleware/auth.ts")?.content ?? "";
     const serviceErrors =
@@ -348,7 +359,7 @@ describe("generated package ownership", () => {
   });
 
   test("billing-only declarations disappear with billing files", () => {
-    const files = generateProjectFiles(config([]));
+    const files = generatedFiles(config([]));
     for (const path of [
       "packages/api/package.json",
       "packages/modules/package.json",
@@ -364,7 +375,7 @@ describe("generated package ownership", () => {
   test("Convex subscription routes delegate to the authenticated request facade without Drizzle leakage", () => {
     for (const mode of ["monorepo", "single"] as const) {
       for (const framework of ["nextjs", "tanstack-start"] as const) {
-        const files = generateProjectFiles(
+        const files = generatedFiles(
           projectConfigSchema.parse({
             name: "demo",
             mode,
@@ -411,7 +422,7 @@ describe("generated package ownership", () => {
   test("Convex subscription reads use the authenticated query wrapper and server mutations use the trusted action", () => {
     for (const mode of ["monorepo", "single"] as const) {
       for (const framework of ["nextjs", "tanstack-start"] as const) {
-        const files = generateProjectFiles(
+        const files = generatedFiles(
           projectConfigSchema.parse({
             name: "demo",
             mode,

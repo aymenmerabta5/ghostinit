@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({ component: HomePage });
 function HomePage(): React.JSX.Element {
   return (
     <main className="min-h-[100dvh] bg-background text-foreground">
-      <div className="mx-auto flex max-w-6xl flex-col gap-16 px-5 pt-6 sm:px-8 md:gap-20 lg:px-10">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-5 pt-6 pb-4 sm:px-8 md:gap-20 lg:px-10">
         <MarketingHero />
         <MarketingFeatures />
         <MarketingQuickStart />
@@ -34,7 +34,7 @@ import { Suspense } from "react";
 ${imports}
 
 function MarketingSectionFallback(): React.JSX.Element {
-  return <div className="h-40 w-full rounded-xl bg-muted/40 motion-safe:animate-pulse" aria-hidden="true" />;
+  return <div className="h-40 w-full rounded-xl border border-border/70 bg-muted/40 motion-safe:animate-pulse" aria-hidden="true" />;
 }
 
 export default function HomePage(): React.JSX.Element {

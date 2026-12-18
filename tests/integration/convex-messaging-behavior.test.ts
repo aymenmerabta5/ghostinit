@@ -123,6 +123,7 @@ interface FunctionContext {
 }
 
 const indexFields = new Map<string, readonly string[]>([
+  ["users:by_email", ["email"]],
   ["conversations:by_directKey", ["directKey"]],
   ["conversationParticipants:by_conversation_user", ["conversationId", "userId"]],
   ["conversationParticipants:by_conversationId", ["conversationId"]],
@@ -552,20 +553,20 @@ async function registerManagedMessagingBlob(
   return token;
 }
 
-test("public conversation creation normalizes untrusted peer id strings", async () => {
+test("public conversation creation resolves peer emails to active accounts", async () => {
   const fixture = new Fixture();
-  const actorId = await fixture.user({ name: "Actor" });
-  const peerId = await fixture.user({ name: "Peer" });
+  const actorId = await fixture.user({ name: "Actor", email: "actor@example.com" });
+  const peerId = await fixture.user({ name: "Peer", email: "peer@example.com" });
 
   await expectConvexError(
     callHandler(messaging.getOrCreateConversation, fixture.context(actorId), {
-      peerUserId: "not-a-user-id",
+      peerEmail: "missing@example.com",
     }),
     "NOT_FOUND",
   );
   await expectConvexError(
     callHandler(messaging.getOrCreateConversation, fixture.context(actorId), {
-      peerUserId: actorId,
+      peerEmail: "actor@example.com",
     }),
     "INVALID_RECIPIENT",
   );
@@ -573,12 +574,12 @@ test("public conversation creation normalizes untrusted peer id strings", async 
   const first = await callHandler(
     messaging.getOrCreateConversation,
     fixture.context(actorId),
-    { peerUserId: peerId },
+    { peerEmail: " Peer@Example.com " },
   );
   const second = await callHandler(
     messaging.getOrCreateConversation,
     fixture.context(actorId),
-    { peerUserId: peerId },
+    { peerEmail: "peer@example.com" },
   );
   expect(readProperty(first, "_id")).toBe(readProperty(second, "_id"));
   expect(fixture.db.rows("conversationParticipants")).toHaveLength(2);

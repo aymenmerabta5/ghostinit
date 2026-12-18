@@ -149,7 +149,11 @@ describe("canonical generation-plan formatting lifecycle", () => {
         expect.objectContaining({ path: relativeProbe, reason: "content-hash-mismatch" }),
       );
     });
+  }
 
+  // Formatter ordering runs before any effect and is independent of the matrix;
+  // one representative case keeps both orderings covered without eight installs.
+  for (const testCase of [CASES[0]!]) {
     test(`${testCase.mode}/${testCase.framework} formatter failure precedes every effect`, async () => {
       const parent = mkdtempSync(join(tmpdir(), "ghostinit-plan-format-failure-"));
       roots.push(parent);

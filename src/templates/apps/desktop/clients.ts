@@ -14,10 +14,10 @@ export function desktopAuthContent(
   const convexImport = isConvex
     ? `import { convexClient } from "@convex-dev/better-auth/client/plugins";`
     : "";
-  const authPluginImport = `import { twoFactorClient${hasEmail ? ", magicLinkClient" : ""} } from "better-auth/client/plugins";`;
+  const authPluginImport = `import { twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""} } from "better-auth/client/plugins";`;
   const clientPlugins = [
     "twoFactorClient()",
-    ...(hasEmail ? ["magicLinkClient()"] : []),
+    ...(hasEmail ? ["magicLinkClient()", "emailOTPClient()"] : []),
     ...(isConvex ? ["convexClient()"] : []),
   ].join(", ");
   return `import { createAuthClient } from "better-auth/react";

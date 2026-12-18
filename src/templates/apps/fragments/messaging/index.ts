@@ -763,8 +763,7 @@ const server = new ApplicationHttpServer(async (request, response) => {
 server.on("upgrade", () => {});
 const app = next({
   dev: process.env.NODE_ENV !== "production",
-  // Bun cannot resolve new Turbopack external-package links after a cold start.
-  webpack: Boolean(process.versions.bun),
+  // Turbopack is Next's default; this server is not emitted for Cloudflare.
   hostname,
   port,
   httpServer: server,

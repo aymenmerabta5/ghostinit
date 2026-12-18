@@ -10,12 +10,15 @@ export function nextRuntimeCommand(
   runtime: "node" | "bun",
   command: "dev" | "build" | "start",
   hasPdf = false,
+  hasCloudflare = false,
 ): string {
   const preload = hasPdf ? " --preload @react-pdf/renderer" : "";
-  const bundler = command === "start" ? "" : " --webpack";
+  // Turbopack is Next's default bundler everywhere; only the Cloudflare
+  // Worker/OpenNext profile still requires the Webpack compatibility path.
+  const bundler = command !== "start" && hasCloudflare ? " --webpack" : "";
   return runtime === "bun"
     ? `bun${preload} ./node_modules/next/dist/bin/next ${command}${bundler}`
-    : `next ${command}`;
+    : `next ${command}${bundler}`;
 }
 
 export function nextServerRuntimeContent(mode: "monorepo" | "single", hasPdf = false): string {

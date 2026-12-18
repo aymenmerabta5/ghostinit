@@ -1,8 +1,6 @@
-export function nextMemoryExperimentalConfig(hasCloudflare: boolean): string {
-  // Native builds release compiler workers before starting the TypeScript CLI.
-  const buildWorker = hasCloudflare ? "" : "    webpackBuildWorker: true,\n";
+export function nextMemoryExperimentalConfig(): string {
   return `  experimental: {
-${buildWorker}    // Limit local prerender worker copies; CI keeps Next's default parallelism.
+    // Limit local prerender worker copies; CI keeps Next's default parallelism.
     ...(process.env.CI ? {} : { cpus: 2 }),
     // Reclaim persisted compiler cache between local development snapshots.
     turbopackMemoryEviction:

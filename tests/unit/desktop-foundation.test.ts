@@ -107,7 +107,7 @@ describe("generated desktop capability foundation", () => {
       expect(vite, mode).not.toContain("`nimport");
       expect(parseFile(vite ?? "", ".ts").diagnostics, mode).toEqual([]);
       expect(magicLink, mode).toContain('from "@/components/ui/form"');
-      expect(magicLink, mode).toContain("<form.SubmitButton");
+      expect(magicLink, mode).toContain("<requestForm.SubmitButton");
       expect(unresolvedDesktopAliasImports(files, mode), mode).toEqual([]);
     }
   });

@@ -75,7 +75,7 @@ import { convexConversationSchema, ${attachments ? "attachmentIdFrom, " : ""}typ
 
 export function useStartConvexConversation() {
   const start = useConvexMutation(api.messaging.getOrCreateConversation);
-  return useAuthOwnedMutation(async (peerUserId: string) => convexConversationSchema.parse(await start({ peerUserId })));
+  return useAuthOwnedMutation(async (peerEmail: string) => convexConversationSchema.parse(await start({ peerEmail })));
 }
 export function useSendConvexMessage() {
   const send = useConvexMutation(api.messaging.sendMessage);

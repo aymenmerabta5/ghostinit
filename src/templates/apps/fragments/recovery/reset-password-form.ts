@@ -7,8 +7,8 @@ export function resetPasswordFormContent(router: RouterType = "next"): string {
     ? 'import { Link } from "@tanstack/react-router";'
     : `import Link from "next/link";`;
   const fields = `<form.AppForm>
-            <Form form={form} className="flex flex-col gap-6">
-              <FieldGroup>
+            <Form form={form} className="flex flex-col gap-5">
+              <FieldGroup className="gap-5">
                 <form.AppField name="newPassword">
                   {(field) => <field.PasswordField label={t("resetPassword.newPasswordLabel")} description={t("resetPassword.newPasswordDescription")} autoComplete="new-password" required minLength={8} maxLength={64} />}
                 </form.AppField>
@@ -20,7 +20,7 @@ export function resetPasswordFormContent(router: RouterType = "next"): string {
             </Form>
           </form.AppForm>`;
   const nextMissingToken = `<div className="flex flex-col gap-4">
-              <p className="max-w-[65ch] text-sm text-muted-foreground">{t("resetPassword.invalidLinkDescription")}</p>
+              <p className="max-w-[46ch] text-sm leading-6 text-muted-foreground">{t("resetPassword.invalidLinkDescription")}</p>
               <Button render={<Link href="/auth/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button>
             </div>`;
   return `"use client";
@@ -43,9 +43,9 @@ ${
     ? `
   if (!token) {
     return (
-      <Card className="w-full max-w-[440px] border-0 bg-transparent p-0 shadow-none">
-        <CardHeader className="p-0 pb-6 sm:p-0 sm:pb-6"><CardTitle as="h1" className="text-3xl tracking-tight">{t("resetPassword.invalidLinkTitle")}</CardTitle><CardDescription className="max-w-[60ch]">{t("resetPassword.invalidLinkDescription")}</CardDescription></CardHeader>
-        <CardContent className="p-0 sm:p-0"><Button render={<Link to="/auth/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button></CardContent>
+      <Card className="w-full max-w-[27rem] overflow-hidden border border-border/80 bg-card p-0 shadow-surface">
+        <CardHeader className="gap-2 px-6 pt-7 pb-6 sm:px-8 sm:pt-8"><CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">{t("resetPassword.invalidLinkTitle")}</CardTitle><CardDescription className="max-w-[46ch] text-[0.9375rem]">{t("resetPassword.invalidLinkDescription")}</CardDescription></CardHeader>
+        <CardContent className="px-6 pb-7 sm:px-8 sm:pb-8"><Button render={<Link to="/auth/forgot-password" />} nativeButton={false}>{t("resetPassword.requestNewLink")}</Button></CardContent>
       </Card>
     );
   }
@@ -53,18 +53,18 @@ ${
     : ""
 }
   return (
-    <div className="flex w-full max-w-[440px] flex-col gap-8">
-      ${isTanstack ? '<Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backHome")}</Link>' : ""}
-      <Card className="border-0 bg-transparent p-0 shadow-none">
-        <CardHeader className="gap-2 p-0 pb-6 sm:p-0 sm:pb-6">
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("resetPassword.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("resetPassword.description")}</CardDescription>
+    <div className="flex w-full max-w-[27rem] flex-col gap-6">
+      ${isTanstack ? '<Link to="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backHome")}</Link>' : ""}
+      <Card className="overflow-hidden border border-border/80 bg-card p-0 shadow-surface">
+        <CardHeader className="gap-2 px-6 pt-7 pb-6 sm:px-8 sm:pt-8">
+          <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">{t("resetPassword.title")}</CardTitle>
+          <CardDescription className="max-w-[46ch] text-[0.9375rem]">{t("resetPassword.description")}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-6 p-0 sm:p-0">
+        <CardContent className="flex flex-col gap-5 px-6 pb-7 sm:px-8 sm:pb-8">
           {error ? <Alert variant=${isTanstack ? '"destructive"' : '{token ? "destructive" : "default"}'}><AlertTitle>{${isTanstack ? 't("resetPassword.errorTitle")' : 'token ? t("resetPassword.errorTitle") : t("resetPassword.invalidLinkTitle")'}}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
           ${isTanstack ? fields : `{!token ? (${nextMissingToken}) : (${fields})}`}
         </CardContent>
-        ${isTanstack ? "" : '<CardFooter className="mt-6 border-t border-border/70 p-0 pt-5 sm:p-0 sm:pt-5"><Link href="/auth/sign-in" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backSignIn")}</Link></CardFooter>'}
+        ${isTanstack ? "" : '<CardFooter className="justify-center border-t border-border/70 bg-muted/40 px-6 py-4 sm:px-8"><Link href="/auth/sign-in" className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("resetPassword.backSignIn")}</Link></CardFooter>'}
       </Card>
     </div>
   );

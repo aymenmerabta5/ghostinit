@@ -38,11 +38,20 @@ export function identityClientAdapterContent(options: IdentityClientAdapterOptio
 interface IdentityEmailFlowClient {
   signIn: {
     magicLink(input: { email: string; callbackURL: string }): Promise<IdentityEmailFlowResult>;
+    emailOtp(input: {
+      email: string;
+      otp: string;
+      name?: string;
+      image?: string;
+    }): Promise<IdentityEmailFlowResult>;
   };
-  sendVerificationEmail(input: {
-    email: string;
-    callbackURL: string;
-  }): Promise<IdentityEmailFlowResult>;
+  emailOtp: {
+    sendVerificationOtp(input: {
+      email: string;
+      type: "sign-in" | "email-verification" | "forget-password" | "change-email";
+    }): Promise<IdentityEmailFlowResult>;
+    verifyEmail(input: { email: string; otp: string }): Promise<IdentityEmailFlowResult>;
+  };
 }
 
 const identityEmailFlowClient = authClient as typeof authClient & IdentityEmailFlowClient;
@@ -58,16 +67,25 @@ const identityEmailFlowClient = authClient as typeof authClient & IdentityEmailF
     return authClient.requestPasswordReset(input);
   },
   requestMagicLink(input: { email: string; callbackURL: string }) {
-    return identityEmailFlowClient.signIn.magicLink(input);
+    return identityEmailFlowClient.emailOtp.sendVerificationOtp({ email: input.email, type: "sign-in" });
   },
   requestEmailVerification(input: { email: string; callbackURL: string }) {
-    return identityEmailFlowClient.sendVerificationEmail(input);
+    return identityEmailFlowClient.emailOtp.sendVerificationOtp({ email: input.email, type: "email-verification" });
+  },
+  signInWithEmailOtp(input: { email: string; otp: string }) {
+    return identityEmailFlowClient.signIn.emailOtp(input);
+  },
+  verifyEmailOtp(input: { email: string; otp: string }) {
+    return identityEmailFlowClient.emailOtp.verifyEmail(input);
   },
   resetPassword(input: { newPassword: string; token: string }) {
     return authClient.resetPassword(input);
   },
 `;
-  const passwordSecurityMethods = `  changePassword(input: {
+  const passwordSecurityMethods = `  signOut() {
+    return authClient.signOut();
+  },
+  changePassword(input: {
     currentPassword: string;
     newPassword: string;
     revokeOtherSessions: boolean;

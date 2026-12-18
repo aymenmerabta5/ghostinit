@@ -55,7 +55,7 @@ export function marketingHeroComponentContent(
     router,
     "MarketingHero",
     `${linkImport}
-import { ArrowRight, ArrowUpRight, Folder, FolderTree } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FolderTree } from "lucide-react";
 import { Button } from "@/components/ui/button";`,
     marketingHeroFragment(router, options),
   );
@@ -93,10 +93,11 @@ export function marketingFooterComponentContent(
       : router === "next"
         ? 'import Link from "next/link";'
         : 'import { Link } from "@tanstack/react-router";';
+  const brandImport = 'import { BrandWordmark } from "@/components/brand-wordmark";';
   return wrapMarketingSection(
     router,
     "MarketingFooter",
-    linkImport,
+    linkImport ? `${linkImport}\n${brandImport}` : brandImport,
     marketingFooterFragment(router, hasBilling, options),
   );
 }

@@ -26,10 +26,10 @@ export function useStartConversationForm(onStarted: (id: ConversationId) => void
   const t = useSurfaceTranslations("messaging");
   const mutation = useStartConvexConversation();
   const form = useAppForm({
-    defaultValues: { peerUserId: "" },
+    defaultValues: { peerEmail: "" },
     onSubmit: async ({ value }) => {
-      const peerUserId = value.peerUserId.trim(); if (!peerUserId) return;
-      const result = await mutation.run(peerUserId);
+      const peerEmail = value.peerEmail.trim(); if (!peerEmail) return;
+      const result = await mutation.run(peerEmail);
       if (result.status !== "success" || !result.isCurrent()) return;
       onStarted(result.data._id); form.reset();
     },

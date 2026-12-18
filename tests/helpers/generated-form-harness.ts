@@ -127,6 +127,7 @@ export function generatedFormHarness(
     formContext: {},
     createProfileSchema: () => ({}),
     createChangePasswordSchema: () => ({}),
+    emailOTP: (options: unknown) => ({ id: "email-otp", options }),
     useAppForm(options: FormOptions) {
       const index = cursor++;
       if (!slots[index]) {

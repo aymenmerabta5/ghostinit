@@ -140,7 +140,7 @@ export const CAPABILITY_OPERATION_EVIDENCE = [
     "messaging",
     "messaging.conversation.create.v1",
     "tests/integration/convex-messaging-behavior.test.ts",
-    "public conversation creation normalizes untrusted peer id strings",
+    "public conversation creation resolves peer emails to active accounts",
   ),
   behavioralEvidence(
     "messaging",

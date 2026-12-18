@@ -11,7 +11,7 @@ export function convexAuthEmailContent(i18nEnabled = false): string {
 import { internalAction } from "./_generated/server";
 
 type AuthEmailLocale = ${localeType};
-type AuthEmailKind = "verification" | "password-reset" | "magic-link";
+type AuthEmailKind = "verification" | "password-reset" | "magic-link" | "otp";
 
 const AUTH_EMAIL_MESSAGES = ${transactionalEmailCatalogLiteral(i18nEnabled)} as const;
 
@@ -33,7 +33,9 @@ function authEmailCopy(kind: AuthEmailKind, locale: AuthEmailLocale, appName: st
     ? catalog.verification
     : kind === "password-reset"
       ? catalog.passwordReset
-      : catalog.magicLink;
+      : kind === "magic-link"
+        ? catalog.magicLink
+        : catalog.otp;
   return {
     subject: interpolate(copy.subject, appName),
     title: copy.title,
@@ -51,9 +53,11 @@ export const send = internalAction({
       v.literal("verification"),
       v.literal("password-reset"),
       v.literal("magic-link"),
+      v.literal("otp"),
     ),
     locale: ${localeValidator},
     url: v.string(),
+    otp: v.optional(v.string()),
   },
   handler: async (_ctx, args) => {
     const parsedUrl = new URL(args.url);
@@ -76,14 +80,18 @@ export const send = internalAction({
         from: requireSecret("EMAIL_FROM"),
         to: [args.to],
         subject: copy.subject,
-        text: [
-          copy.title,
-          copy.body,
-          copy.action + ":",
-          parsedUrl.toString(),
-          copy.detail,
-          copy.fallbackLink,
-        ].filter(Boolean).join("\\n\\n"),
+        text: (
+          args.otp
+            ? [copy.title, copy.body, copy.action + ":", args.otp, copy.detail]
+            : [
+                copy.title,
+                copy.body,
+                copy.action + ":",
+                parsedUrl.toString(),
+                copy.detail,
+                copy.fallbackLink,
+              ]
+        ).filter(Boolean).join("\\n\\n"),
       }),
     });
     if (!response.ok) {

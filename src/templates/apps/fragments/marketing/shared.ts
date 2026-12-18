@@ -18,11 +18,12 @@ export const noMarketingCapabilities: MarketingOptions = {
 };
 
 export const sharedWhyHeader = `<div className="max-w-2xl space-y-4">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{t("features.title")}</h2>
-          <p className="max-w-[58ch] text-base leading-7 text-muted-foreground">{t("features.description")}</p>
+          <span aria-hidden className="block h-px w-10 bg-primary" />
+          <h2 className="text-3xl font-semibold leading-[1.08] tracking-tight sm:text-4xl md:text-[2.75rem]">{t("features.title")}</h2>
+          <p className="max-w-[56ch] text-base leading-7 text-muted-foreground">{t("features.description")}</p>
         </div>`;
 
-export const sharedFoundation = `<article>
+export const sharedFoundation = `<article className="border-s-2 border-primary/60 ps-5">
           <h3 className="text-xl font-semibold leading-snug tracking-tight">{t("features.architectureTitle")}</h3>
-          <p className="mt-3 max-w-[48ch] text-sm leading-6 text-muted-foreground">{t("features.architectureDescription")}</p>
+          <p className="mt-2.5 max-w-[48ch] text-sm leading-6 text-muted-foreground">{t("features.architectureDescription")}</p>
         </article>`;

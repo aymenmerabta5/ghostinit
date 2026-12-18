@@ -3,6 +3,7 @@ import { extname, posix } from "node:path";
 import { parseFile } from "../../src/lib/architecture/parsers/imports.js";
 import { projectConfigSchema, type ProjectConfig } from "../../src/lib/config.js";
 import { generateProjectFiles } from "../../src/templates/default.js";
+import { formatGenerationText } from "../../src/generation/plan-formatter.js";
 import { z } from "zod";
 
 type Mode = "monorepo" | "single";
@@ -54,17 +55,8 @@ function config(mode: Mode, messaging: boolean, storage: boolean): ProjectConfig
   });
 }
 
-function formattedLineCount(path: string, content: string): number {
-  const result = Bun.spawnSync(
-    [process.execPath, "x", "--no-install", "oxfmt", "--stdin-filepath", path],
-    {
-      stdin: new TextEncoder().encode(content),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  expect(result.exitCode, `${path}: ${new TextDecoder().decode(result.stderr)}`).toBe(0);
-  return new TextDecoder().decode(result.stdout).split(/\r?\n/).length;
+async function formattedLineCount(path: string, content: string): Promise<number> {
+  return (await formatGenerationText(path, content)).split(/\r?\n/).length;
 }
 
 function importCandidates(path: string, specifier: string, sourceRoot: string): string[] {
@@ -163,7 +155,7 @@ describe("TanStack Convex web messaging attachments", () => {
         /\bas any\b|@ts-(?:ignore|expect-error|nocheck)/,
       );
     });
-    test(`${mode} emits bounded parseable clients with closed imports`, () => {
+    test(`${mode} emits bounded parseable clients with closed imports`, async () => {
       const generated = generateProjectFiles(config(mode, true, true), { dryRun: true });
       const byPath = new Map(generated.map((entry) => [entry.path, entry.content]));
       const root = mode === "monorepo" ? "apps/web/" : "";
@@ -179,7 +171,7 @@ describe("TanStack Convex web messaging attachments", () => {
         const generatedContent = content(byPath, path);
         const parsed = parseFile(generatedContent, extname(path));
         expect(parsed.diagnostics, path).toEqual([]);
-        expect(formattedLineCount(path, generatedContent), path).toBeLessThan(
+        expect(await formattedLineCount(path, generatedContent), path).toBeLessThan(
           path.endsWith("/messages.tsx") ? 120 : 150,
         );
         expect(generatedContent, path).not.toContain("@allow-long");

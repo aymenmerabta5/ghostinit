@@ -73,34 +73,84 @@ export function useResetPasswordForm(token: string, queryError: string | null) {
 
 export function emailFlowHookContent(): string {
   return `"use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAppForm } from "@/components/ui/form";
-import { createEmailSchema } from "@/lib/auth-validation";
+import { createEmailSchema, createTotpSchema } from "@/lib/auth-validation";
 import { useSurfaceTranslations } from "@/lib/translations";
-import { requestMagicLink, requestEmailVerification } from "./mutations";
+import { requestMagicLink, requestEmailVerification, signInWithEmailOtp, verifyEmailOtp, signOut } from "./mutations";
 import { useAuthIntent } from "./use-auth-intent";
+import { useAuthNavigation } from "./use-auth-navigation";
 
 export function useEmailFlowForm(kind: "magic-link" | "verify-email") {
   const t = useSurfaceTranslations("auth");
   const intent = useAuthIntent();
+  const navigation = useAuthNavigation();
+  const [email, setEmail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-  const form = useAppForm({
+  const [sendCount, setSendCount] = useState(0);
+  // Bumped by changeEmail so an in-flight request for the previous address can never navigate or report.
+  const attempt = useRef(0);
+  const isActive = (ticket: { isCurrent(): boolean }, generation: number) => ticket.isCurrent() && generation === attempt.current;
+  const requestForm = useAppForm({
     defaultValues: { email: "" },
     validators: { onSubmit: createEmailSchema(t("validation.invalidEmail")) },
     onSubmit: async ({ value }) => {
       const ticket = intent.begin(); if (!ticket) return;
-      setError(null); setSent(false);
+      const generation = attempt.current;
+      setError(null); setSendCount(0);
       try {
         const result = await (kind === "magic-link" ? requestMagicLink(value.email) : requestEmailVerification(value.email));
-        if (!ticket.isCurrent()) return;
+        if (!isActive(ticket, generation)) return;
         if (result.error) { setError(t("emailFlow.sendError")); return; }
-        setSent(true);
-      } catch { if (ticket.isCurrent()) setError(t("emailFlow.sendError")); }
+        setEmail(value.email);
+        setSendCount(1);
+      } catch { if (isActive(ticket, generation)) setError(t("emailFlow.sendError")); }
       finally { ticket.finish(); }
     },
   });
-  return { form, error, sent };
+  const codeForm = useAppForm({
+    defaultValues: { code: "" },
+    validators: { onSubmit: createTotpSchema(t("validation.codeSixDigits")) },
+    onSubmit: async ({ value }) => {
+      if (!email) return;
+      const ticket = intent.begin(); if (!ticket) return;
+      const generation = attempt.current;
+      setError(null);
+      try {
+        const result = await (kind === "magic-link" ? signInWithEmailOtp({ email, otp: value.code }) : verifyEmailOtp({ email, otp: value.code }));
+        if (!isActive(ticket, generation)) return;
+        if (result.error) { setError(t("emailFlow.codeError")); return; }
+        // The upstream email-code endpoints create a session without the 2FA challenge.
+        // Drop it so an email code can never replace the second factor.
+        const user = (result.data as { user?: { twoFactorEnabled?: boolean } } | undefined)?.user;
+        if (user?.twoFactorEnabled) { await signOut(); setError(t("emailFlow.twoFactorRequired")); return; }
+        navigation.dashboard();
+      } catch { if (isActive(ticket, generation)) setError(t("emailFlow.codeError")); }
+      finally { ticket.finish(); }
+    },
+  });
+  async function resend() {
+    if (!email) return;
+    const ticket = intent.begin(); if (!ticket) return;
+    const generation = attempt.current;
+    setError(null);
+    try {
+      const result = await (kind === "magic-link" ? requestMagicLink(email) : requestEmailVerification(email));
+      if (!isActive(ticket, generation)) return;
+      if (result.error) { setError(t("emailFlow.sendError")); return; }
+      setSendCount((count) => count + 1);
+    } catch { if (isActive(ticket, generation)) setError(t("emailFlow.sendError")); }
+    finally { ticket.finish(); }
+  }
+  return {
+    requestForm,
+    codeForm,
+    email,
+    error,
+    sendCount,
+    resend,
+    changeEmail: () => { attempt.current += 1; setEmail(null); setError(null); setSendCount(0); codeForm.reset(); },
+  };
 }
 `;
 }

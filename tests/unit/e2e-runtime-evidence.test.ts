@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -20,8 +20,8 @@ function track(process: RunningProcess): RunningProcess {
   return process;
 }
 
-function healthServer(port: number, hostname = "127.0.0.1"): RunningProcess {
-  const source = `
+function healthServerSource(port: number, hostname = "127.0.0.1"): string {
+  return `
 const port = ${port};
 Bun.serve({
   hostname: ${JSON.stringify(hostname)},
@@ -32,15 +32,57 @@ Bun.serve({
 });
 console.log("health fixture listening at http://127.0.0.1:" + port);
 `;
-  return track(spawnTracked(process.execPath, ["-e", source], process.cwd()));
 }
 
-function nonListeningProcess(port: number): RunningProcess {
-  const source = `
+function healthServer(port: number, hostname = "127.0.0.1"): RunningProcess {
+  return track(
+    spawnTracked(process.execPath, ["-e", healthServerSource(port, hostname)], process.cwd()),
+  );
+}
+
+function nonListeningSource(port: number): string {
+  return `
 console.log("fake listener http://127.0.0.1:${port}");
 setInterval(() => {}, 1_000);
 `;
-  return track(spawnTracked(process.execPath, ["-e", source], process.cwd()));
+}
+
+interface SharedOwnershipProcesses {
+  readonly port: number;
+  readonly listener: RunningProcess;
+  readonly unrelated: RunningProcess;
+}
+
+const sharedProcesses: RunningProcess[] = [];
+let sharedOwnership: Promise<SharedOwnershipProcesses> | undefined;
+
+/**
+ * One listener and one unrelated process serve every ownership test. They are
+ * spawned outside the per-test `running` list so later tests reuse these
+ * instead of spawning, health-checking, and reaping an identical pair each time.
+ */
+function sharedOwnershipProcesses(): Promise<SharedOwnershipProcesses> {
+  sharedOwnership ??= (async () => {
+    const port = await reservePort();
+    await assertLoopbackPortUnowned(port);
+    const listener = spawnTracked(
+      process.execPath,
+      ["-e", healthServerSource(port)],
+      process.cwd(),
+    );
+    sharedProcesses.push(listener);
+    const unrelated = spawnTracked(
+      process.execPath,
+      ["-e", nonListeningSource(port)],
+      process.cwd(),
+    );
+    sharedProcesses.push(unrelated);
+    return { port, listener, unrelated };
+  })().catch((error) => {
+    sharedOwnership = undefined;
+    throw error;
+  });
+  return sharedOwnership;
 }
 
 function detachedGrandchildHealthServer(port: number, hostname = "127.0.0.1"): RunningProcess {
@@ -82,9 +124,9 @@ setInterval(() => {}, 1000);`;
   return track(spawnTracked(process.execPath, ["-e", supervisor], process.cwd()));
 }
 
-afterEach(async () => {
+async function terminateAll(processes: RunningProcess[]): Promise<void> {
   const failures: unknown[] = [];
-  for (const process of running.splice(0).reverse()) {
+  for (const process of processes.splice(0).reverse()) {
     if (process.child.exitCode !== null || process.child.signalCode !== null) continue;
     try {
       await terminateProcessTree(process.child);
@@ -93,6 +135,14 @@ afterEach(async () => {
     }
   }
   if (failures.length > 0) throw failures[0];
+}
+
+afterEach(async () => {
+  await terminateAll(running);
+});
+
+afterAll(async () => {
+  await terminateAll(sharedProcesses);
 });
 
 describe("production E2E runtime evidence", () => {
@@ -109,10 +159,12 @@ describe("production E2E runtime evidence", () => {
   });
 
   test("ties an exact health response to the spawned process tree", async () => {
-    const port = await reservePort();
-    await assertLoopbackPortUnowned(port);
-    const server = healthServer(port);
-    const result = await waitForHealthyHttp(server, `http://127.0.0.1:${port}/api/health`, 10_000);
+    const { port, listener } = await sharedOwnershipProcesses();
+    const result = await waitForHealthyHttp(
+      listener,
+      `http://127.0.0.1:${port}/api/health`,
+      10_000,
+    );
 
     expect(result.response.status).toBe(200);
     expect(result.payload.status).toBe("ok");
@@ -176,11 +228,8 @@ describe("production E2E runtime evidence", () => {
   });
 
   test("rejects a valid response owned by an unrelated process", async () => {
-    const port = await reservePort();
-    await assertLoopbackPortUnowned(port);
-    const server = healthServer(port);
-    await waitForHealthyHttp(server, `http://127.0.0.1:${port}/api/health`, 10_000);
-    const unrelated = nonListeningProcess(port);
+    const { port, listener, unrelated } = await sharedOwnershipProcesses();
+    await waitForHealthyHttp(listener, `http://127.0.0.1:${port}/api/health`, 10_000);
 
     await expect(
       waitForHealthyHttp(unrelated, `http://127.0.0.1:${port}/api/health`, 1_000),
@@ -190,10 +239,8 @@ describe("production E2E runtime evidence", () => {
   test.skipIf(process.platform !== "win32" && process.platform !== "darwin")(
     "uses system listener evidence despite working-directory and PATH executable shadows",
     async () => {
-      const port = await reservePort();
-      const server = healthServer(port);
-      await waitForHealthyHttp(server, `http://127.0.0.1:${port}/api/health`, 10_000);
-      const unrelated = nonListeningProcess(port);
+      const { port, listener, unrelated } = await sharedOwnershipProcesses();
+      await waitForHealthyHttp(listener, `http://127.0.0.1:${port}/api/health`, 10_000);
       const root = mkdtempSync(join(tmpdir(), "ghostinit-listener-tool-shadow-"));
       const marker = join(root, "shadow-was-executed");
       const command = process.platform === "win32" ? "powershell" : "lsof";
@@ -220,7 +267,7 @@ if (!shadow || realpathSync(shadow) !== realpathSync(${JSON.stringify(join(root,
   throw new Error("The regression fixture did not shadow the listener utility");
 }
 console.log(JSON.stringify({
-  owned: productionListenerOwnedByProcessTree({ pid: ${server.child.pid} }, ${port}),
+  owned: productionListenerOwnedByProcessTree({ pid: ${listener.child.pid} }, ${port}),
   unrelated: productionListenerOwnedByProcessTree({ pid: ${unrelated.child.pid} }, ${port}),
 }));
 `;

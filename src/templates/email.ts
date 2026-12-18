@@ -212,11 +212,12 @@ import {
   type EmailLocale,
 } from "../locale.js";
 
-export default function VerifyEmail({ link, appName = "GhostInit", locale = "en" }: { link: string; appName?: string; locale?: EmailLocale }) {
-  const copy = getTransactionalEmailCopy(locale, "verification");
+export default function VerifyEmail({ link, otp, appName = "GhostInit", locale = "en" }: { link?: string; otp?: string; appName?: string; locale?: EmailLocale }) {
+  const copyKind = otp ? "otp" : "verification";
+  const copy = getTransactionalEmailCopy(locale, copyKind);
   const values = { appName };
   return (
-    <EmailLayout title={transactionalEmailSubject("verification", locale, appName)} locale={locale}>
+    <EmailLayout title={transactionalEmailSubject(copyKind, locale, appName)} locale={locale}>
       <Section className="bg-card my-6 rounded-lg px-6 py-12 text-center">
         <Heading as="h1" className="text-primary mb-2 text-2xl font-bold">
           {appName}
@@ -227,16 +228,25 @@ export default function VerifyEmail({ link, appName = "GhostInit", locale = "en"
         <Text className="text-mutedForeground mb-6 text-base">
           {formatTransactionalEmailMessage(copy.body, values)}
         </Text>
-        <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={link}>
-          {copy.action}
-        </Button>
-        <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs">{getTransactionalEmailFallbackLink(locale)}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs break-all">
-          <a href={link} className="text-foreground underline">
-            {link}
-          </a>
-        </Text>
+        {otp ? (
+          <Text className="bg-muted text-foreground my-2 rounded-lg px-6 py-4 text-3xl font-bold tracking-[0.3em]">
+            {otp}
+          </Text>
+        ) : link ? (
+          <>
+            <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={link}>
+              {copy.action}
+            </Button>
+            <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text>
+            <Text className="text-mutedForeground mt-2 text-xs">{getTransactionalEmailFallbackLink(locale)}</Text>
+            <Text className="text-mutedForeground mt-2 text-xs break-all">
+              <a href={link} className="text-foreground underline">
+                {link}
+              </a>
+            </Text>
+          </>
+        ) : null}
+        {otp ? <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text> : null}
       </Section>
     </EmailLayout>
   );
@@ -374,6 +384,14 @@ describe("React Email integration", () => {
     expect(html).toContain(${JSON.stringify(expectedTitle)});
     expect(html).toContain("https://example.test/verify");
 ${rtlExpectation}
+  });
+
+  it("renders a 6-digit OTP without a verification link", async () => {
+    const html = await render(
+      React.createElement(VerifyEmail, { otp: "123456", appName: "GhostInit", locale: "${locale}" }),
+    );
+    expect(html).toContain("123456");
+    expect(html).not.toContain("https://example.test/verify");
   });
 });
 `;

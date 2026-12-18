@@ -180,7 +180,11 @@ export const listMembers = query({
         indexQuery.eq("organizationId", args.organizationId),
       )
       .collect();
-    return memberships.map(membershipValue);
+    return await Promise.all(
+      memberships.map(async (membership) =>
+        membershipValue(membership, await ctx.db.get(membership.userId)),
+      ),
+    );
   },
 });
 

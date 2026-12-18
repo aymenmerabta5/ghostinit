@@ -80,7 +80,7 @@ export function authClientSingle(
   return [
     "import { createAuthClient } from 'better-auth/react';",
     "import { passkeyClient } from '@better-auth/passkey/client';",
-    `import { adminClient, organizationClient, twoFactorClient${hasEmail ? ", magicLinkClient" : ""} } from 'better-auth/client/plugins';`,
+    `import { adminClient, organizationClient, twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""} } from 'better-auth/client/plugins';`,
     "",
     "export const authClient = createAuthClient({",
     "  plugins: [",
@@ -94,7 +94,7 @@ export function authClientSingle(
     "    adminClient(),",
     "    passkeyClient(),",
     "    organizationClient(),",
-    ...(hasEmail ? ["    magicLinkClient(),"] : []),
+    ...(hasEmail ? ["    magicLinkClient(),", "    emailOTPClient(),"] : []),
     "  ],",
     "});",
     "",
@@ -113,7 +113,7 @@ export function authClientSingleConvex(
   return [
     "import { createAuthClient } from 'better-auth/react';",
     "import { convexClient } from '@convex-dev/better-auth/client/plugins';",
-    `import { twoFactorClient${hasEmail ? ", magicLinkClient" : ""} } from 'better-auth/client/plugins';`,
+    `import { twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""} } from 'better-auth/client/plugins';`,
     "",
     "export const authClient = createAuthClient({",
     "  plugins: [",
@@ -125,7 +125,7 @@ export function authClientSingleConvex(
     "        }",
     "      },",
     "    }),",
-    ...(hasEmail ? ["    magicLinkClient(),"] : []),
+    ...(hasEmail ? ["    magicLinkClient(),", "    emailOTPClient(),"] : []),
     "  ],",
     "});",
     "",
@@ -151,7 +151,12 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     "import { admin, type AdminOptions } from 'better-auth/plugins/admin';",
     "import { organization } from 'better-auth/plugins/organization';",
     "import { twoFactor } from 'better-auth/plugins/two-factor';",
-    ...(hasEmail ? ["import { magicLink } from 'better-auth/plugins/magic-link';"] : []),
+    ...(hasEmail
+      ? [
+          "import { magicLink } from 'better-auth/plugins/magic-link';",
+          "import { emailOTP } from 'better-auth/plugins/email-otp';",
+        ]
+      : []),
     "import { db } from '@/server/db';",
     "import * as schema from '@/server/db/schema/auth';",
     "import { env } from '@/lib/env/server';",
@@ -230,7 +235,7 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     ...(hasEmail
       ? [
           "  emailVerification: {",
-          "    sendOnSignUp: true,",
+          "    sendOnSignUp: false,",
           "    autoSignInAfterVerification: true,",
           "    sendVerificationEmail: async ({ user, url }, request) => {",
           "      const appName = env.APP_NAME ?? 'GhostInit';",
@@ -261,6 +266,17 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
           "        const appName = env.APP_NAME ?? 'GhostInit';",
           "        const locale = resolveEmailLocale(context?.request?.headers);",
           '        await sendEmail(email, transactionalEmailSubject("magic-link", locale, appName), MagicLinkEmail, { link: url, appName, locale });',
+          "      },",
+          "    }),",
+          "    emailOTP({",
+          '      storeOTP: "hashed",',
+          "      expiresIn: 600,",
+          "      otpLength: 6,",
+          "      sendVerificationOnSignUp: true,",
+          "      sendVerificationOTP: async ({ email, otp }, context) => {",
+          "        const appName = env.APP_NAME ?? 'GhostInit';",
+          "        const locale = resolveEmailLocale(context?.request?.headers);",
+          '        await sendEmail(email, transactionalEmailSubject("otp", locale, appName), VerifyEmail, { otp, appName, locale });',
           "      },",
           "    }),",
         ]
@@ -296,7 +312,12 @@ export function serverAuthTanstackSingle(
     "import { admin, type AdminOptions } from 'better-auth/plugins/admin';",
     "import { organization } from 'better-auth/plugins/organization';",
     "import { twoFactor } from 'better-auth/plugins/two-factor';",
-    ...(hasEmail ? ["import { magicLink } from 'better-auth/plugins/magic-link';"] : []),
+    ...(hasEmail
+      ? [
+          "import { magicLink } from 'better-auth/plugins/magic-link';",
+          "import { emailOTP } from 'better-auth/plugins/email-otp';",
+        ]
+      : []),
     "import { db } from '@/server/db';",
     "import * as schema from '@/server/db/schema/auth';",
     "import { env } from '@/lib/env/server';",
@@ -375,7 +396,7 @@ export function serverAuthTanstackSingle(
     ...(hasEmail
       ? [
           "  emailVerification: {",
-          "    sendOnSignUp: true,",
+          "    sendOnSignUp: false,",
           "    autoSignInAfterVerification: true,",
           "    sendVerificationEmail: async ({ user, url }, request) => {",
           "      const appName = env.APP_NAME ?? 'GhostInit';",
@@ -406,6 +427,17 @@ export function serverAuthTanstackSingle(
           "        const appName = env.APP_NAME ?? 'GhostInit';",
           "        const locale = resolveEmailLocale(context?.request?.headers);",
           '        await sendEmail(email, transactionalEmailSubject("magic-link", locale, appName), MagicLinkEmail, { link: url, appName, locale });',
+          "      },",
+          "    }),",
+          "    emailOTP({",
+          '      storeOTP: "hashed",',
+          "      expiresIn: 600,",
+          "      otpLength: 6,",
+          "      sendVerificationOnSignUp: true,",
+          "      sendVerificationOTP: async ({ email, otp }, context) => {",
+          "        const appName = env.APP_NAME ?? 'GhostInit';",
+          "        const locale = resolveEmailLocale(context?.request?.headers);",
+          '        await sendEmail(email, transactionalEmailSubject("otp", locale, appName), VerifyEmail, { otp, appName, locale });',
           "      },",
           "    }),",
         ]

@@ -57,7 +57,7 @@ import { isAdminRole, profileInitials, type ProfileUser } from "../model";
 export function ProfileView({ user }: { user: ProfileUser }): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
   const nav = useSurfaceTranslations("header");
-  return <main className="mx-auto flex w-full max-w-4xl flex-col gap-7 px-5 py-8 sm:px-8 lg:py-10">
+  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-5 py-8 sm:px-8 lg:py-10">
     <div className="flex flex-col gap-2">
       <h1 className="text-3xl font-semibold tracking-tight">{t("profileTitle")}</h1>
       <p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">{t("profileDescription")}</p>

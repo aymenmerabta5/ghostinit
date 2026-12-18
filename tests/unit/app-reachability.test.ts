@@ -517,7 +517,7 @@ describe("generated application reachability", () => {
         "liveDescription",
         "refresh",
         "conversations",
-        "peerUserId",
+        "peerEmail",
         "start",
         "thread",
         "selectConversation",

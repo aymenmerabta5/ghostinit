@@ -14,7 +14,10 @@ export function verifyAuthChallenge(method: "authenticator" | "backup", input: {
 export function requestPasswordReset(email: string) { return identityClient.requestPasswordReset({ email, redirectTo: "/auth/reset-password" }); }
 export function resetPassword(input: { newPassword: string; token: string }) { return identityClient.resetPassword(input); }
 export function requestMagicLink(email: string) { return identityClient.requestMagicLink({ email, callbackURL: "/dashboard" }); }
-export function requestEmailVerification(email: string) { return identityClient.requestEmailVerification({ email, callbackURL: "/dashboard" }); }`
+export function requestEmailVerification(email: string) { return identityClient.requestEmailVerification({ email, callbackURL: "/dashboard" }); }
+export function signInWithEmailOtp(input: { email: string; otp: string }) { return identityClient.signInWithEmailOtp(input); }
+export function verifyEmailOtp(input: { email: string; otp: string }) { return identityClient.verifyEmailOtp(input); }
+export function signOut() { return identityClient.signOut(); }`
     : ""
 }
 `;

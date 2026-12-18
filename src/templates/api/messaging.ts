@@ -129,18 +129,18 @@ function sameStringSet(left: string[], right: string[]): boolean {
 }
 
 const repository: messaging.MessagingRepositoryPort = {
-  async userExists(userId) {
+  async findUserIdByEmail(email) {
     const rows = await db
       .select({ id: users.id })
       .from(users)
       .where(
         and(
-          eq(users.id, userId),
+          eq(users.email, email),
           or(eq(users.banned, false), isNull(users.banned), lte(users.banExpires, new Date())),
         ),
       )
       .limit(1);
-    return rows.length === 1;
+    return rows[0]?.id ?? null;
   },
   async createDirectConversation(firstUserId, secondUserId) {
     const directKey = [firstUserId, secondUserId].sort().join(":");
@@ -484,13 +484,13 @@ function getOrCreateContent(): string {
 import { z } from "zod";
 ${sharedImports}
 
-const contract = { getOrCreateConversation: oc.route({ method: "POST", path: "/messaging/conversations/find-or-create" }).input(z.object({ peerUserId: z.string().min(1) })).output(z.object({ id: z.string().min(1), createdBy: z.string().min(1), createdAt: z.date(), updatedAt: z.date() })) };
+const contract = { getOrCreateConversation: oc.route({ method: "POST", path: "/messaging/conversations/find-or-create" }).input(z.object({ peerEmail: z.string().trim().min(3).max(254).email() })).output(z.object({ id: z.string().min(1), createdBy: z.string().min(1), createdAt: z.date(), updatedAt: z.date() })) };
 export const messagingGetOrCreateConversationContract = contract.getOrCreateConversation;
 const implementer = implement<typeof contract, ApiContext>(contract);
 export const messagingGetOrCreateConversation = implementer.getOrCreateConversation.handler(async ({ input, context }) => {
   const user = await protectedProcedure(context);
   try {
-    return await createMessagingServiceForRequest().getOrCreateConversation(toMessagingActor(user), input.peerUserId);
+    return await createMessagingServiceForRequest().getOrCreateConversation(toMessagingActor(user), input.peerEmail);
   } catch (error) {
     return createServiceORPCError(error, { codeMap: ${errorMap}, fallbackMessage: "Unable to create conversation" });
   }

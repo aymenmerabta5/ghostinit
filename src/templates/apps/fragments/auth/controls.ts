@@ -16,17 +16,13 @@ export interface AuthOAuthButtonsProps {
 
 export function AuthOAuthButtons({ googleLabel, githubLabel, separatorLabel, onSelect, disabled = false }: AuthOAuthButtonsProps): React.JSX.Element {
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      {separatorLabel ? <div className="flex items-center gap-3"><span aria-hidden="true" className="h-px flex-1 bg-border" /><span className="text-xs font-medium text-muted-foreground">{separatorLabel}</span><span aria-hidden="true" className="h-px flex-1 bg-border" /></div> : null}
       <div className="grid grid-cols-2 gap-3">
         <Button type="button" variant="outline" disabled={disabled} onClick={() => void onSelect("google")}>{googleLabel}</Button>
         <Button type="button" variant="outline" disabled={disabled} onClick={() => void onSelect("github")}>{githubLabel}</Button>
       </div>
-      <div className="flex items-center gap-3 py-1">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">{separatorLabel}</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-    </>
+    </div>
   );
 }
 `;

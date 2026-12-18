@@ -13,7 +13,6 @@ import { destroyFixture, type RuntimeFixture } from "../helpers/cloudflare-runti
 import {
   captureWindowsProcessIdentity,
   isCapturedWindowsProcessLive,
-  resolveWindowsSystemExecutable,
   terminateProcessTree,
   type WindowsProcessRecord,
 } from "../helpers/process-tree.js";
@@ -33,6 +32,18 @@ async function finiteExit(record: WindowsProcessRecord): Promise<void> {
       throw new Error("Finite preview child did not exit; retaining fixture");
     await Bun.sleep(100);
   }
+}
+
+async function terminateCaptured(records: readonly WindowsProcessRecord[]): Promise<void> {
+  const unique = [...new Map(records.map((record) => [record.pid, record])).values()];
+  if (unique.length === 0) return;
+  const root = unique[0]!;
+  // The non-null exit code keeps the captured identities authoritative: the
+  // helper never treats the reusable root PID as a live process on its own.
+  await terminateProcessTree(
+    { pid: root.pid, exitCode: 1, signalCode: null } as ChildProcess,
+    unique,
+  );
 }
 
 async function fixture(
@@ -141,7 +152,9 @@ describe.skipIf(process.platform !== "win32")("Worker unexpected Windows preview
     } finally {
       releaseWorkerPreviewHandles(child);
       await waitUntil(() => child.exitCode !== null);
-      await Promise.all([...descendants, ...(await descendantIdentities(target))].map(finiteExit));
+      // Captured identities are verified, then terminated instead of waiting
+      // for the fixture descendants' natural lifetime to run out.
+      await terminateCaptured([...descendants, ...(await descendantIdentities(target))]);
       await bindings.restore(true);
       destroyFixture(target);
     }
@@ -180,7 +193,9 @@ describe.skipIf(process.platform !== "win32")("Worker unexpected Windows preview
     } finally {
       releaseWorkerPreviewHandles(child);
       await waitUntil(() => child.exitCode !== null);
-      await Promise.all([...descendants, ...(await descendantIdentities(target))].map(finiteExit));
+      // Captured identities are verified, then terminated instead of waiting
+      // for the fixture descendants' natural lifetime to run out.
+      await terminateCaptured([...descendants, ...(await descendantIdentities(target))]);
       await bindings.restore(true);
       destroyFixture(target);
     }
@@ -202,19 +217,9 @@ describe.skipIf(process.platform !== "win32")("Worker unexpected Windows preview
       child.stdin!.write("exit\n");
       await waitUntil(() => child.exitCode !== null);
       releaseWorkerPreviewHandles(child);
-      const remaining = await descendantIdentities(target);
-      for (const record of remaining) {
-        spawnSync(
-          resolveWindowsSystemExecutable("taskkill"),
-          ["/PID", String(record.pid), "/T", "/F"],
-          {
-            encoding: "utf8",
-            stdio: "ignore",
-            windowsHide: true,
-          },
-        );
-      }
-      await Promise.all(remaining.map(finiteExit));
+      // Identity-checked batch termination replaces per-PID taskkill plus a
+      // natural-lifetime wait for the still-running fixture descendants.
+      await terminateCaptured(await descendantIdentities(target));
       destroyFixture(target);
     }
   });
@@ -261,13 +266,10 @@ finally { releaseWorkerPreviewHandles(child); }
       const rootIdentity = await captureWindowsProcessIdentity(
         Number(readFileSync(join(target.root, ".root-ready"), "utf8")),
       );
-      await Promise.all(
-        [
-          ...descendants,
-          ...(await descendantIdentities(target)),
-          ...(rootIdentity ? [rootIdentity] : []),
-        ].map(finiteExit),
-      );
+      await terminateCaptured([...descendants, ...(await descendantIdentities(target))]);
+      // The root identity was captured after exit, so it may describe a reused
+      // PID; wait for it instead of authorizing termination from it.
+      if (rootIdentity) await finiteExit(rootIdentity);
       destroyFixture(target);
     }
   });

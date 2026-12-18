@@ -81,7 +81,7 @@ import type { SendMessageInput } from "./types";
 
 export function useStartConversationMutation(scope: MessagingCommandScope) {
   const client = useQueryClient();
-  return useMessagingCommandMutation(scope, "start", async (peerUserId: string): Promise<string> => (await orpcClient.messaging.getOrCreateConversation({ peerUserId })).id, (peerUserId) => peerUserId,
+  return useMessagingCommandMutation(scope, "start", async (peerEmail: string): Promise<string> => (await orpcClient.messaging.getOrCreateConversation({ peerEmail })).id, (peerEmail) => peerEmail,
     { onSuccess: () => { void client.invalidateQueries({ queryKey: ["messaging", "conversations"] }); } });
 }
 

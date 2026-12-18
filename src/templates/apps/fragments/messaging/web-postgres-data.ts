@@ -97,14 +97,14 @@ export function useSendMessage(conversationId: string) {
 
 export function useStartConversation() {
   const invalidate = useInvalidateConversations();
-  const mutation = useAuthOwnedMutation(async (peerUserId: string) => {
-    const conversation = await orpcClient.messaging.getOrCreateConversation({ peerUserId });
+  const mutation = useAuthOwnedMutation(async (peerEmail: string) => {
+    const conversation = await orpcClient.messaging.getOrCreateConversation({ peerEmail });
     if (typeof conversation.id !== "string") throw new Error("The conversation response did not include an id.");
     return conversation.id;
   }, { onSuccess: async () => { await invalidate(); } });
   return {
-    start: async (peerUserId: string): Promise<string | null> => {
-      const result = await mutation.run(peerUserId);
+    start: async (peerEmail: string): Promise<string | null> => {
+      const result = await mutation.run(peerEmail);
       if (result.status === "error") throw result.error;
       return result.status === "success" && result.isCurrent() ? result.data : null;
     },

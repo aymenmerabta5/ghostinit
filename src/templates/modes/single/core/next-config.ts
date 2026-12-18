@@ -59,7 +59,7 @@ export function singleNextConfigContent({
       : []),
     "const config: NextConfig = {",
     cacheComponentsConfigBlock(hasCloudflare),
-    nextMemoryExperimentalConfig(hasCloudflare),
+    nextMemoryExperimentalConfig(),
     nextServerExternalPackagesBlock(billingProviders, hasCloudflare),
     "  reactStrictMode: true,",
     "  poweredByHeader: false,",

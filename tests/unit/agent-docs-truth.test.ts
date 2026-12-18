@@ -303,9 +303,9 @@ describe("generated agent instructions tell the truth", () => {
             : hasCustomNextServer
               ? `bun ${config.mode === "single" ? "." : "../.."}/scripts/start-next-server.mjs ${config.runtime} dev`
               : config.runtime === "bun"
-                ? `${bunNext} dev --webpack`
+                ? `${bunNext} dev`
                 : "next dev";
-          const expectedBuild = `${hasCustomNextServer ? "bun run build:server && " : ""}${config.runtime === "bun" ? `${bunNext} build --webpack` : "next build"}`;
+          const expectedBuild = `${hasCustomNextServer ? "bun run build:server && " : ""}${config.runtime === "bun" ? `${bunNext} build` : "next build"}`;
           expect(scripts.dev).toBe(expectedDev);
           expect(scripts.build).toBe(
             hasIntegratedSingleHarness ? "bun scripts/build-with-harness.mjs" : expectedBuild,
@@ -389,10 +389,8 @@ describe("generated agent instructions tell the truth", () => {
       const ordinaryDoc = ordinary.find(({ path }) => path === "AGENTS.md")?.content ?? "";
       const messagingDoc = messaging.find(({ path }) => path === "AGENTS.md")?.content ?? "";
 
-      expect(ordinaryManifest.scripts?.dev).toBe(
-        "bun ./node_modules/next/dist/bin/next dev --webpack",
-      );
-      expect(ordinaryDoc).toContain("bun ./node_modules/next/dist/bin/next dev --webpack");
+      expect(ordinaryManifest.scripts?.dev).toBe("bun ./node_modules/next/dist/bin/next dev");
+      expect(ordinaryDoc).toContain("bun ./node_modules/next/dist/bin/next dev");
       expect(ordinaryDoc).not.toContain("oRPC WebSocket upgrade");
       const nextCommand = `bun ${mode === "single" ? "." : "../.."}/scripts/start-next-server.mjs bun dev`;
       expect(messagingManifest.scripts?.dev).toBe(nextCommand);

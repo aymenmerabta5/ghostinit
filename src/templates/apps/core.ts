@@ -105,7 +105,7 @@ function webPackage(
   const hasPdf = Boolean(addonMap && hasAddon(addonMap, "pdf"));
   const directDevelopmentCommand = hasWebSocketMessaging
     ? nextCustomServerDevCommand(runtime)
-    : nextRuntimeCommand(runtime, "dev", hasPdf);
+    : nextRuntimeCommand(runtime, "dev", hasPdf, hasCloudflare);
   return file(
     "apps/web/package.json",
     packageJson({
@@ -143,7 +143,7 @@ function webPackage(
           ? {
               // OpenNext invokes this only from inside cloudflare.mjs after the
               // wrapper has isolated the build environment.
-              "build:framework": nextRuntimeCommand(runtime, "build"),
+              "build:framework": nextRuntimeCommand(runtime, "build", false, true),
               "build:worker": "bun scripts/cloudflare.mjs build",
               preview: "bun --env-file=.dev.vars scripts/cloudflare.mjs preview",
               deploy: "bun scripts/cloudflare.mjs deploy",
@@ -303,7 +303,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 ${hasCloudflare ? 'if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();\n\n' : ""}
 const config: NextConfig = {
 ${cacheComponentsConfigBlock(hasCloudflare)}
-${nextMemoryExperimentalConfig(hasCloudflare)}
+${nextMemoryExperimentalConfig()}
 ${serverPackagesBlock}
   reactStrictMode: true,
   poweredByHeader: false,
@@ -343,7 +343,7 @@ import { withEve, type EveNextConfigFunction } from "eve/next";
 ${hasCloudflare ? 'if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();\n\n' : ""}
 const config: NextConfig = {
 ${cacheComponentsConfigBlock(hasCloudflare)}
-${nextMemoryExperimentalConfig(hasCloudflare)}
+${nextMemoryExperimentalConfig()}
 ${serverPackagesBlock}
   reactStrictMode: true,
   poweredByHeader: false,
@@ -381,7 +381,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 ${hasCloudflare ? 'if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();\n\n' : ""}
 const config: NextConfig = {
 ${cacheComponentsConfigBlock(hasCloudflare)}
-${nextMemoryExperimentalConfig(hasCloudflare)}
+${nextMemoryExperimentalConfig()}
 ${serverPackagesBlock}
   reactStrictMode: true,
   poweredByHeader: false,
@@ -405,7 +405,7 @@ export default withNextIntl(config);
 ${hasCloudflare ? 'if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();\n\n' : ""}
 const config: NextConfig = {
 ${cacheComponentsConfigBlock(hasCloudflare)}
-${nextMemoryExperimentalConfig(hasCloudflare)}
+${nextMemoryExperimentalConfig()}
 ${serverPackagesBlock}
   reactStrictMode: true,
   poweredByHeader: false,

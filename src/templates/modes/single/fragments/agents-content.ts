@@ -99,8 +99,8 @@ export function buildAgentsMdContent(
     ? "bun scripts/start-development.mjs"
     : usesCustomNextServer
       ? customNextServerCommand(runtime, "dev")
-      : nextRuntimeCommand(runtime, "dev", options.pdf);
-  const nextBuildCommand = `${usesCustomNextServer ? "bun run build:server && " : ""}${nextRuntimeCommand(runtime, "build", options.pdf)}`;
+      : nextRuntimeCommand(runtime, "dev", options.pdf, isCloudflare);
+  const nextBuildCommand = `${usesCustomNextServer ? "bun run build:server && " : ""}${nextRuntimeCommand(runtime, "build", options.pdf, isCloudflare)}`;
   const frameworkLabel = isTanstack
     ? `TanStack Start ${v.tanstackStart["@tanstack/react-start"]}`
     : `Next.js ${v.nextStack.next}`;
@@ -150,7 +150,7 @@ export function buildAgentsMdContent(
     `- TypeScript: ${v.typescript.typescript}. React: ${v.nextStack.react}.`,
     ...(hasWeb && !isTanstack
       ? [
-          "- Next development and builds executed by Bun use the supported Webpack compatibility profile; Node uses Turbopack. PDF-enabled Bun commands preload the declared renderer before Next initializes.",
+          "- Next development and production builds use Turbopack; only Cloudflare Worker builds keep the Webpack profile required by OpenNext. PDF-enabled Bun commands preload the declared renderer before Next initializes.",
         ]
       : []),
     `- Enabled capabilities: ${capabilities.length > 0 ? capabilities.join(", ") : "foundation only"}.`,

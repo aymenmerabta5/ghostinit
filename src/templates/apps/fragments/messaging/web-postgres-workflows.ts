@@ -10,24 +10,24 @@ import type { ConversationSummary } from "./model";
 export function useMessagingWorkspace(initialConversations: ConversationSummary[] = []) {
   const captureOwner = useAuthOwnedEffect();
   const [selected, setSelected] = useState<string | null>(null);
-  const form = useAppForm({ defaultValues: { peerId: "" }, onSubmit: async ({ value }): Promise<void> => { await startConversation(value.peerId); } });
-  const peerId = useStore(form.store, state => state.values.peerId);
-  const setPeerId = (value: string): void => { form.setFieldValue("peerId", value); };
+  const form = useAppForm({ defaultValues: { peerEmail: "" }, onSubmit: async ({ value }): Promise<void> => { await startConversation(value.peerEmail); } });
+  const peerEmail = useStore(form.store, state => state.values.peerEmail);
+  const setPeerEmail = (value: string): void => { form.setFieldValue("peerEmail", value); };
   const inbox = useConversations();
   const starter = useStartConversation();
   const conversations = inbox.data ?? ${next ? "initialConversations" : "[]"};
   ${next ? "" : "void initialConversations;"}
-  async function startConversation(requestedPeerId: string): Promise<void> {
-    if (!requestedPeerId.trim()) return;
+  async function startConversation(requestedPeerEmail: string): Promise<void> {
+    if (!requestedPeerEmail.trim()) return;
     const isCurrent = captureOwner();
     if (!isCurrent()) return;
     try {
-      const id = await starter.start(requestedPeerId.trim());
-      if (isCurrent() && id !== null) { setSelected(id); setPeerId(""); }
+      const id = await starter.start(requestedPeerEmail.trim());
+      if (isCurrent() && id !== null) { setSelected(id); setPeerEmail(""); }
     } catch { /* Mutation owns the current request error. */ }
   }
   return {
-    selected, setSelected, peerId, setPeerId, conversations,
+    selected, setSelected, peerEmail, setPeerEmail, conversations,
     conversationsLoading: inbox.isPending${next ? " && conversations.length === 0" : ""},
     conversationsError: Boolean(inbox.error), conversationsFetching: inbox.isFetching,
     refreshConversations: () => { void inbox.refetch(); },

@@ -57,7 +57,8 @@ describe("generated identity email-flow page lint", () => {
           ({ path }) => path === `${featureRoot}/components/${kind}-form.tsx`,
         )?.content;
         expect(view).toContain("export function EmailFlowView(");
-        expect(view).toContain("<form.SubmitButton");
+        expect(view).toContain("<codeForm.SubmitButton");
+        expect(view).toContain("<requestForm.SubmitButton");
       }
     }
   });

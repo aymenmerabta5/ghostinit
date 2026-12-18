@@ -25,7 +25,7 @@ import { SingleMarketingHero } from "@/components/marketing/hero";
 ${route}
   return (
     <main className="min-h-[100dvh] bg-background text-foreground">
-      <div className="mx-auto flex max-w-6xl flex-col gap-16 px-5 pt-6 sm:px-8 md:gap-20 lg:px-10">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-5 pt-6 pb-4 sm:px-8 md:gap-20 lg:px-10">
         <SingleMarketingHero />
         <SingleMarketingFeatures />
         <SingleMarketingClosing />
@@ -50,7 +50,7 @@ export function singleMarketingHeroComponentContent(
     router,
     "SingleMarketingHero",
     `${options.hasAuth ? linkImport(router) : ""}
-import { ArrowRight, Folder, FolderTree } from "lucide-react";
+import { ArrowRight, FolderTree } from "lucide-react";
 import { Button } from "@/components/ui/button";`,
     marketingHeroFragment(router, options, "single"),
     true,
@@ -74,10 +74,16 @@ export function singleMarketingClosingComponentContent(
   router: RouterType,
   options: SingleMarketingOptions = noMarketingCapabilities,
 ): string {
+  const footerImports = [
+    options.hasAuth || options.hasBilling ? linkImport(router) : "",
+    'import { BrandWordmark } from "@/components/brand-wordmark";',
+  ]
+    .filter(Boolean)
+    .join("\n");
   return wrapMarketingSection(
     router,
     "SingleMarketingClosing",
-    options.hasAuth || options.hasBilling ? linkImport(router) : "",
+    footerImports,
     `<>
       ${marketingQuickStartFragment(router)}
       ${marketingFooterFragment(router, options.hasBilling, options)}

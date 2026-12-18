@@ -6,7 +6,7 @@
 
 - Catalog-pinned Next 16 + React 19, RSC, Tailwind v4 + Base UI + shadcn, oRPC via route handlers `apps/web/src/app/api/`, client via `@orpc/client` + `@orpc/react-query`, env `NEXT_PUBLIC_*` client, output `.next/**`, turbo tasks Next.
 - Generated installs use `bunfig.toml` hoist=true for the supported Next workspace resolution path. Next uses the catalog TS7 CLI by default; do not set `experimental.useTypeScriptCli` to false.
-- Native Next output enables `experimental.webpackBuildWorker` to end compiler workers before its mandatory TypeScript phase, including when plugins add a Webpack hook. Preserve full build/runtime checks when changing plugins. Cloudflare keeps its separate configuration.
+- Keep Next's mandatory TypeScript phase (never `typescript.ignoreBuildErrors`) and preserve full build/runtime checks when changing plugins. Cloudflare keeps its separate Worker configuration.
 
 ### tanstack-start
 

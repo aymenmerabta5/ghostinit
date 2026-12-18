@@ -1,6 +1,7 @@
 // @allow-long 750: desired-state lifecycle, secrets, collisions, and recovery cases share one fixture
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -108,7 +109,14 @@ function options(root: string): GlobalOptions {
   };
 }
 
-async function writeGenerated(root: string, project: ProjectConfig): Promise<void> {
+const baseTrees = new Map<string, string>();
+const baseRoots: string[] = [];
+
+afterAll(() => {
+  for (const base of baseRoots.splice(0)) rmSync(base, { recursive: true, force: true });
+});
+
+async function writeTree(root: string, project: ProjectConfig): Promise<void> {
   const desired = projectConfigToDesired(project);
   const files = [
     ...generateProjectFiles(project, { dryRun: true }),
@@ -124,6 +132,25 @@ async function writeGenerated(root: string, project: ProjectConfig): Promise<voi
     managedFiles: files.map((file) => createManagedFileState(file.path, file.content)),
     acceptConfigChanges: true,
   });
+}
+
+/**
+ * Every test starts from the same generated tree for a given config but then
+ * mutates it independently. Prepare each config once and clone it per test:
+ * the test still reconciles a real on-disk project, without regenerating it
+ * twenty times.
+ */
+async function writeGenerated(root: string, project: ProjectConfig): Promise<void> {
+  const key = JSON.stringify(project);
+  let base = baseTrees.get(key);
+  if (!base) {
+    base = mkdtempSync(join(tmpdir(), "ghostinit-desired-sync-base-"));
+    baseRoots.push(base);
+    await writeTree(base, project);
+    baseTrees.set(key, base);
+  }
+  rmSync(root, { recursive: true, force: true });
+  cpSync(base, root, { recursive: true });
 }
 
 function updateCapabilities(root: string, enabled: boolean): void {

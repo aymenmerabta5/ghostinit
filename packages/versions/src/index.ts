@@ -224,6 +224,7 @@ export const ui = {
   "@fontsource-variable/geist": "5.3.0",
   "@fontsource-variable/geist-mono": "5.3.0",
   "@fontsource-variable/noto-sans-arabic": "5.3.0",
+  "@fontsource-variable/bricolage-grotesque": "5.3.1",
   shadcn: "4.23.0",
   "@base-ui/react": "1.9.0",
   "lucide-react": "1.79.0",

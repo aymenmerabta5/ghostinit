@@ -55,6 +55,26 @@ export function compactIdentityId(value: string): string {
   return value.length > 16 ? value.slice(0, 8) + "…" + value.slice(-4) : value;
 }
 
+export interface MemberIdentityLike {
+  userId: string;
+  name?: string | null;
+  email?: string | null;
+}
+
+/** Prefer a human name, then the account email, and only fall back to generic copy. */
+export function memberIdentityLabel(
+  member: MemberIdentityLike,
+  currentUser: { id: string; name: string | null } | null,
+  labels: { you: string; member: string },
+): string {
+  const name = member.name?.trim();
+  if (name) return name;
+  const email = member.email?.trim();
+  if (email) return email;
+  if (member.userId === currentUser?.id) return currentUser?.name?.trim() || labels.you;
+  return labels.member;
+}
+
 export function workspaceAccess(input: {
   organizationId: string | null;
   teamId: string | null;

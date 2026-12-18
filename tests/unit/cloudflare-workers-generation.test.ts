@@ -166,8 +166,9 @@ describe("Cloudflare Workers generated deployment contract", () => {
         expect(wrangler.observability).toEqual({ enabled: true });
 
         if (framework === "nextjs") {
-          expect(scripts["build:framework"]).toContain("next");
+          expect(scripts["build:framework"]).toContain("next build --webpack");
           expect(scripts["build:framework"]).not.toContain("cloudflare.mjs");
+          expect(buildWrapper).toContain('"dev", "--webpack"');
           const openNextVersion = cloudflareVersions["@opennextjs/aws"];
           expect(paths).toContain(`patches/@opennextjs+aws@${openNextVersion}.patch`);
           expect(content(plan, ".gitattributes")).toContain("patches/*.patch text eol=lf");

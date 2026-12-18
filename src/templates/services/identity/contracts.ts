@@ -55,6 +55,9 @@ export interface OrganizationMembership {
   id: string;
   organizationId: string;
   userId: string;
+  /** Display identity resolved from the owning users record when available. */
+  name: string | null;
+  email: string | null;
   role: OrganizationRole;
   createdAt: Date;
   updatedAt: Date;

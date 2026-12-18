@@ -84,7 +84,7 @@ import type { AttachmentDraft } from "./types";
 
 export function useStartConversationMutation(scope: MessagingCommandScope) {
   const start = useConvexMutation(api.messaging.getOrCreateConversation);
-  return useMessagingCommandMutation(scope, "start", async (peerUserId: string): Promise<string> => conversationSchema.parse(await start({ peerUserId }))._id, (peerUserId) => peerUserId);
+  return useMessagingCommandMutation(scope, "start", async (peerEmail: string): Promise<string> => conversationSchema.parse(await start({ peerEmail }))._id, (peerEmail) => peerEmail);
 }
 
 export function useSendMessageMutation(scope: MessagingCommandScope) {

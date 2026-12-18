@@ -60,8 +60,8 @@ describe("Next deployment runtime commands", () => {
         expect(webPackage.scripts).toMatchObject(
           runtime === "bun"
             ? {
-                dev: "bun ./node_modules/next/dist/bin/next dev --webpack",
-                build: "bun ./node_modules/next/dist/bin/next build --webpack",
+                dev: "bun ./node_modules/next/dist/bin/next dev",
+                build: "bun ./node_modules/next/dist/bin/next build",
                 start: "bun ./node_modules/next/dist/bin/next start",
               }
             : { dev: "next dev", build: "next build", start: "next start" },
@@ -146,7 +146,7 @@ if (child.status !== 0) process.exit(child.status ?? 1);
       childStderr: string;
     };
     expect(probe).toMatchObject({
-      args: ["dev", "--webpack"],
+      args: ["dev"],
       bunVersion: toolchainRuntime.bun,
       childStatus: 0,
       childStderr: "",

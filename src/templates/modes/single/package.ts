@@ -127,6 +127,8 @@ function buildDeps(
   deps["@fontsource-variable/geist"] = v.ui["@fontsource-variable/geist"];
   deps["@fontsource-variable/geist-mono"] = v.ui["@fontsource-variable/geist-mono"];
   deps["@fontsource-variable/noto-sans-arabic"] = v.ui["@fontsource-variable/noto-sans-arabic"];
+  deps["@fontsource-variable/bricolage-grotesque"] =
+    v.ui["@fontsource-variable/bricolage-grotesque"];
 
   if (hasApi) {
     deps["@orpc/server"] = `^${v.orpc["@orpc/server"]}`;
@@ -200,8 +202,8 @@ export function singlePackageJson(
     "oxlint --deny-warnings . && bun scripts/check-import-aliases.cjs && bun scripts/check-next-parity.cjs && bun scripts/check-navigation-imports.cjs";
   const scripts: Record<string, string> = isConvex
     ? {
-        dev: nextRuntimeCommand(runtime, "dev", hasPdf),
-        build: nextRuntimeCommand(runtime, "build", hasPdf),
+        dev: nextRuntimeCommand(runtime, "dev", hasPdf, hasCloudflare),
+        build: nextRuntimeCommand(runtime, "build", hasPdf, hasCloudflare),
         start: nextRuntimeCommand(runtime, "start", hasPdf),
         typecheck: "tsc --noEmit",
         test: "bun test",
@@ -222,8 +224,8 @@ export function singlePackageJson(
         "convex:codegen": "convex codegen",
       }
     : {
-        dev: nextRuntimeCommand(runtime, "dev", hasPdf),
-        build: nextRuntimeCommand(runtime, "build", hasPdf),
+        dev: nextRuntimeCommand(runtime, "dev", hasPdf, hasCloudflare),
+        build: nextRuntimeCommand(runtime, "build", hasPdf, hasCloudflare),
         start: nextRuntimeCommand(runtime, "start", hasPdf),
         typecheck: "tsc --noEmit",
         test: "bun test",
@@ -279,7 +281,7 @@ export function singlePackageJson(
     // so this does not recurse.
     scripts.build = "bun scripts/cloudflare.mjs build";
     scripts.start = "bun run preview";
-    scripts["build:framework"] = nextRuntimeCommand(runtime, "build");
+    scripts["build:framework"] = nextRuntimeCommand(runtime, "build", false, true);
     scripts["build:worker"] = "bun scripts/cloudflare.mjs build";
     scripts.preview = "bun --env-file=.dev.vars scripts/cloudflare.mjs preview";
     scripts.deploy = "bun scripts/cloudflare.mjs deploy";

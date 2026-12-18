@@ -19,7 +19,7 @@ export function expoAuthClientContent(
   return `import { createAuthClient } from "better-auth/react";
 import { expoClient } from "@better-auth/expo/client";
 ${isConvex ? 'import { convexClient } from "@convex-dev/better-auth/client/plugins";\n' : ""}import * as SecureStore from "expo-secure-store";
-import { ${isConvex ? "twoFactorClient" : "adminClient, twoFactorClient"}${hasEmail ? ", magicLinkClient" : ""} } from "better-auth/client/plugins";
+import { ${isConvex ? "twoFactorClient" : "adminClient, twoFactorClient"}${hasEmail ? ", magicLinkClient, emailOTPClient" : ""} } from "better-auth/client/plugins";
 import { env } from "${mode === "monorepo" ? "@repo/config/expo" : "@/lib/env/expo"}";
 
 function getBaseUrl(): string {
@@ -39,7 +39,7 @@ export const authClient = createAuthClient({
   baseURL: getBaseUrl(),
   plugins: [
     ${isConvex ? "convexClient(),\n    " : ""}twoFactorClient(),
-    ${hasEmail ? "magicLinkClient(),\n    " : ""}
+    ${hasEmail ? "magicLinkClient(),\n    emailOTPClient(),\n    " : ""}
     ${isConvex ? "" : "adminClient(),\n    "}expoClient({
       scheme: "${scheme}",
       storagePrefix: "${projectName}",

@@ -32,17 +32,19 @@ export const contractFoundation = {
     ],
     contrast: {
       minimumTextRatio: 4.5,
-      darkPrimaryForeground: "oklch(0.1949 0.0155 261.6)",
-      lightPrimaryForeground: "oklch(0.9965 0.0017 247.8)",
+      darkPrimaryForeground: "oklch(0.1850 0.0200 262)",
+      lightPrimaryForeground: "oklch(0.9880 0.0020 258)",
     },
   },
   typography: {
     sans: 'var(--font-geist-sans, -apple-system), BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
     mono: 'var(--font-geist-mono, ui-monospace), SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+    display:
+      'var(--font-bricolage, "Noto Sans Arabic Variable"), BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
     bodyRem: 0.9375,
     scaleRatio: 1.2,
     proseMaxCharacters: 65,
-    headingTrackingEm: -0.025,
+    headingTrackingEm: -0.03,
   },
   spacing: {
     unitRem: 0.25,
@@ -91,9 +93,10 @@ export const contractFoundation = {
   motion: {
     fastMs: 150,
     standardMs: 200,
+    entryMs: 640,
     easing: "cubic-bezier(0.25, 1, 0.5, 1)",
     reducedMotion: "required",
-    purpose: "state-only",
+    purpose: "state-and-entry",
   },
   shell: {
     topBar: "h-16 bg-card px-5 sm:px-8 lg:px-10",

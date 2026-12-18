@@ -253,8 +253,10 @@ describe("messaging and storage security generation matrix", () => {
 
     expect(boundary).toContain('import { isUserBanned, requireActor } from "./lib/auth"');
     expect(boundary.match(/await requireParticipant\(/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
-    expect(boundary).toContain("args: { peerUserId: v.string() }");
-    expect(boundary).toContain('ctx.db.normalizeId("users", args.peerUserId)');
+    expect(boundary).toContain("args: { peerEmail: v.string() }");
+    expect(boundary).toContain(
+      '.withIndex("by_email", (indexQuery) => indexQuery.eq("email", peerEmail))',
+    );
     expect(boundary).not.toContain("getAuthUserId");
     expect(boundary).not.toContain("generateUploadUrl");
     expect(boundary).not.toContain("registerAttachment");

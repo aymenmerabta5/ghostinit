@@ -139,7 +139,7 @@ export function useWorkspaceTeams(selection: WorkspaceSelection) {
     },
   });
   return {
-    form, memberForm, teamId, teams: teams.data ?? [], teamMembers: teamMembers.data ?? [],
+    form, memberForm, teamId, teams: teams.data ?? [], teamMembers: teamMembers.data ?? [], members: members.data ?? [],
     currentUser: permissions.currentUser, access: selection.access,
     membersReady: members.isSuccess && teamMembers.isSuccess,
     pending: create.isPending || activate.isPending || add.isPending || remove.isPending,

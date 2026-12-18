@@ -45,9 +45,9 @@
                         ]
                     },
     "summary":  {
-                    "auditedScopes":  176,
-                    "uniquePackages":  145,
-                    "latestScopes":  123,
+                    "auditedScopes":  177,
+                    "uniquePackages":  146,
+                    "latestScopes":  124,
                     "compatibilityHeldScopes":  53,
                     "uniqueCompatibilityHolds":  47,
                     "auditedLockfiles":  4,
@@ -9760,6 +9760,30 @@
                      "registryLatestPublishedAt":  "2026-10-09T08:52:43.788Z",
                      "eligibleLatest":  "1.9.0",
                      "eligibleLatestPublishedAt":  "2026-10-09T08:52:43.788Z"
+                 },
+                 {
+                     "scope":  "ui.@fontsource-variable/bricolage-grotesque",
+                     "group":  "ui",
+                     "key":  "@fontsource-variable/bricolage-grotesque",
+                     "package":  "@fontsource-variable/bricolage-grotesque",
+                     "source":  "catalog",
+                     "exists":  true,
+                     "currentDeprecated":  null,
+                     "status":  "latest",
+                     "pinned":  "5.3.1",
+                     "pinnedPublishedAt":  "2026-12-06T13:30:34.051Z",
+                     "registryLatest":  "5.3.2",
+                     "registryLatestPublishedAt":  "2026-12-12T12:22:55.793Z",
+                     "eligibleLatest":  "5.3.1",
+                     "eligibleLatestPublishedAt":  "2026-12-06T13:30:34.051Z",
+                     "auditWindow":  {
+                         "scope":  "ui.@fontsource-variable/bricolage-grotesque",
+                         "package":  "@fontsource-variable/bricolage-grotesque",
+                         "version":  "5.3.1",
+                         "publishedAt":  "2026-12-06T13:30:34.051Z",
+                         "auditedAt":  "2026-12-18T13:02:14.894Z",
+                         "cutoffAt":  "2026-12-11T13:02:14.894Z"
+                     }
                  },
                  {
                      "scope":  "ui.@fontsource-variable/geist",

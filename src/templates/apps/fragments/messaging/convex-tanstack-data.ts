@@ -39,7 +39,7 @@ export function useConvexConversations() {
 
 export function useStartConvexConversation() {
   const start = useMutation(api.messaging.getOrCreateConversation);
-  return async (peerUserId: string) => convexConversationSchema.parse(await start({ peerUserId }));
+  return async (peerEmail: string) => convexConversationSchema.parse(await start({ peerEmail }));
 }
 
 export function useConvexMessages(conversationId: Id<"conversations">) {

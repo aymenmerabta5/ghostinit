@@ -25,7 +25,8 @@ export type TransactionalEmailKind =
   | "verification"
   | "password-reset"
   | "welcome"
-  | "magic-link";
+  | "magic-link"
+  | "otp";
 
 export interface TransactionalEmailCopy {
   readonly subject: string;
@@ -90,7 +91,7 @@ export function emailDirection(locale: EmailLocale): "ltr" | "rtl" {
 
 function emailCopyKey(
   kind: TransactionalEmailKind,
-): "verification" | "passwordReset" | "welcome" | "magicLink" {
+): "verification" | "passwordReset" | "welcome" | "magicLink" | "otp" {
   if (kind === "password-reset") return "passwordReset";
   if (kind === "magic-link") return "magicLink";
   return kind;
