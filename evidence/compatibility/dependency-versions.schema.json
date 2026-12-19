@@ -40,6 +40,8 @@
             "required": [
               "package",
               "version",
+              "supersedes",
+              "justification",
               "appliesTo",
               "advisories",
               "reason",
@@ -48,6 +50,8 @@
             "properties": {
               "package": { "type": "string", "minLength": 1 },
               "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+              "supersedes": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+" },
+              "justification": { "enum": ["advisory", "deprecated"] },
               "appliesTo": {
                 "type": "array",
                 "minItems": 1,
@@ -56,13 +60,20 @@
               },
               "advisories": {
                 "type": "array",
-                "minItems": 1,
                 "uniqueItems": true,
                 "items": { "type": "string", "pattern": "^GHSA-[a-z0-9-]+$" }
               },
               "reason": { "type": "string", "minLength": 20 },
               "expiresAt": { "type": "string", "format": "date-time" }
-            }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "justification": { "const": "advisory" } } },
+                "then": {
+                  "properties": { "advisories": { "type": "array", "minItems": 1 } }
+                }
+              }
+            ]
           }
         }
       }

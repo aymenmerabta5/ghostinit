@@ -16,7 +16,18 @@ export type ReleaseAgeExceptionTarget = "expo" | "electron" | "cloudflare";
 export interface ReleaseAgeException {
   readonly package: string;
   readonly version: string;
+  /** Exact earlier release this exception replaces; must be lower than `version`. */
+  readonly supersedes: string;
   readonly appliesTo: readonly ReleaseAgeExceptionTarget[];
+  /**
+   * Why the seven-day delay may be skipped:
+   * - `advisory`: `supersedes` is affected by the named advisories and
+   *   `version` is their patched release.
+   * - `deprecated`: `supersedes` is deprecated upstream and `version` is its
+   *   supported successor (no advisory exists for a deprecation).
+   */
+  readonly justification: "advisory" | "deprecated";
+  /** Advisory identifiers affecting `supersedes`; required for `advisory`. */
   readonly advisories: readonly string[];
   readonly reason: string;
   /** After this instant the exception cannot bypass the release-age gate. */
@@ -31,17 +42,80 @@ export interface SupplyChainPolicy {
 /**
  * Minimum npm package age accepted by generated and host installs.
  *
- * Release-age exceptions are exact `package@version` records. They exist only
- * while a security-fixed release is still inside the seven-day window and no
- * older patched release exists. The matching override pins the same exact
- * version, and the generated auditor rejects every other resolved version, so
- * the name-based Bun exclusion cannot smuggle in an unreviewed release.
- * Expired exceptions remain immutable pins but no longer bypass the age gate.
+ * The seven-day delay applies to every package by default. A release-age
+ * exception is the only bypass: it is an exact `package@version` record that
+ * replaces one exact earlier release (`supersedes`), is scoped to the app
+ * targets that need it, states why the bypass is safe (an advisory affecting
+ * the replaced release, or its upstream deprecation), and expires. The
+ * matching override pins the same exact version, and the generated auditor
+ * rejects every other resolved version, so the name-based Bun exclusion
+ * cannot smuggle in an unreviewed release. Expired exceptions remain immutable
+ * pins but no longer bypass the age gate.
  */
 export const supplyChain = {
   minimumReleaseAgeSeconds: 604800,
   releaseAgeExceptions: [] as readonly ReleaseAgeException[],
 } as const satisfies SupplyChainPolicy;
+
+const EXACT_RELEASE = /^\d+\.\d+\.\d+$/;
+
+function compareExactRelease(left: string, right: string): number {
+  const [a = "", b = ""] = [left, right];
+  const leftParts = a.split(".").map(Number);
+  const rightParts = b.split(".").map(Number);
+  for (let index = 0; index < 3; index++) {
+    const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/**
+ * Fail closed on a malformed exception policy. Expiry is deliberately not
+ * rejected here: an expired exception is a valid immutable pin that simply
+ * stops bypassing the age gate.
+ */
+export function assertReleaseAgeExceptions(
+  exceptions: readonly ReleaseAgeException[],
+  targets: readonly ReleaseAgeExceptionTarget[] = ["expo", "electron", "cloudflare"],
+): void {
+  const seen = new Set<string>();
+  for (const exception of exceptions) {
+    const label = `${exception.package}@${exception.version}`;
+    if (!EXACT_RELEASE.test(exception.version) || !EXACT_RELEASE.test(exception.supersedes)) {
+      throw new Error(`Release-age exception ${label} must use exact x.y.z versions.`);
+    }
+    if (compareExactRelease(exception.supersedes, exception.version) >= 0) {
+      throw new Error(
+        `Release-age exception ${label} must supersede an older release (got ${exception.supersedes}).`,
+      );
+    }
+    if (seen.has(label)) throw new Error(`Duplicate release-age exception ${label}.`);
+    seen.add(label);
+    if (
+      exception.appliesTo.length === 0 ||
+      new Set(exception.appliesTo).size !== exception.appliesTo.length
+    ) {
+      throw new Error(`Release-age exception ${label} must list unique app targets.`);
+    }
+    for (const target of exception.appliesTo) {
+      if (!targets.includes(target)) {
+        throw new Error(`Release-age exception ${label} names unknown target ${target}.`);
+      }
+    }
+    if (exception.justification === "advisory" && exception.advisories.length === 0) {
+      throw new Error(`Release-age exception ${label} needs the advisories it fixes.`);
+    }
+    if (Number.isNaN(Date.parse(exception.expiresAt))) {
+      throw new Error(`Release-age exception ${label} has an invalid expiry.`);
+    }
+    if (exception.reason.trim().length === 0) {
+      throw new Error(`Release-age exception ${label} needs a reason.`);
+    }
+  }
+}
+
+assertReleaseAgeExceptions(supplyChain.releaseAgeExceptions);
 
 export const runtime = {
   bun: "1.4.5",

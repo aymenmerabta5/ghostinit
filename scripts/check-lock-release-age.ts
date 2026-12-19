@@ -54,6 +54,8 @@ function matchesReviewedReleaseAgeExceptions(value: unknown): boolean {
     if (!exception) return false;
     if (
       record.version !== exception.version ||
+      record.supersedes !== exception.supersedes ||
+      record.justification !== exception.justification ||
       record.expiresAt !== exception.expiresAt ||
       record.reason !== exception.reason ||
       JSON.stringify(record.appliesTo) !== JSON.stringify(exception.appliesTo) ||

@@ -86,6 +86,8 @@ interface VersionEvidence {
     releaseAgeExceptions: Array<{
       package: string;
       version: string;
+      supersedes: string;
+      justification: string;
       appliesTo: string[];
       advisories: string[];
       reason: string;
@@ -625,6 +627,8 @@ function matchesReviewedReleaseAgeExceptions(
     if (
       !exception ||
       record.version !== exception.version ||
+      record.supersedes !== exception.supersedes ||
+      record.justification !== exception.justification ||
       record.expiresAt !== exception.expiresAt ||
       record.reason !== exception.reason ||
       JSON.stringify(record.appliesTo) !== JSON.stringify(exception.appliesTo) ||
