@@ -1,3 +1,9 @@
+/**
+ * LEGACY / QUARANTINED: no composer emits these routes. The generated desktop
+ * app gets its auth routes from fragments/auth/native.ts
+ * (desktopAuthFeatureFiles). Kept only for the desktop compatibility
+ * facade; do not wire them into output.
+ */
 import { nativeI18nImportPath, nativeI18nTemplate } from "../../fragments/native-i18n.js";
 import type { DesktopMode } from "../model.js";
 
@@ -34,19 +40,19 @@ ${i18n.hookLine}
     finally { setPending(null); }
   }
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-background px-6 py-12">
-      <div className="flex w-full max-w-[27rem] flex-col gap-5">
+    <main className="grid min-h-full place-items-center px-6 py-10">
+      <div className="flex w-full max-w-[27.5rem] flex-col gap-5">
         <Link to="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />${i18n.child("signIn.backHome", "Back to home")}</Link>
-        <Card className="overflow-hidden p-0">
-          <CardHeader className="gap-2 px-6 pt-7 pb-6">
-            <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">${i18n.child("signIn.title", "Sign in")}</CardTitle>
+        <Card className="overflow-hidden p-0 shadow-surface ui-reveal-item">
+          <CardHeader className="gap-2 px-6 pt-7 pb-5">
+            <CardTitle as="h1" className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-balance sm:text-[2rem]">${i18n.child("signIn.title", "Sign in")}</CardTitle>
             <CardDescription className="text-[0.9375rem]">${i18n.child("signIn.emailDisabled", "Email/password sign-in is unavailable. Continue with a configured OAuth provider.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 px-6 pb-7">
             {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
             <div className="grid gap-3"><Button variant="outline" disabled={pending !== null} onClick={() => void signInWithOAuth("google")}>{pending === "google" ? ${i18n.value("signIn.oauthPending", "Opening…")} : ${i18n.value("signIn.oauthGoogle", "Continue with Google")}}</Button><Button variant="outline" disabled={pending !== null} onClick={() => void signInWithOAuth("github")}>{pending === "github" ? ${i18n.value("signIn.oauthPending", "Opening…")} : ${i18n.value("signIn.oauthGitHub", "Continue with GitHub")}}</Button></div>
           </CardContent>
-          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/40 px-6 py-4 text-sm">
+          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/30 px-6 py-4 text-sm">
             <span className="text-muted-foreground">${i18n.child("signIn.createAccountPrompt", "Don't have an account?")}</span>
             <Link to="/auth/sign-up" className="font-medium text-primary underline-offset-4 hover:underline">${i18n.child("signIn.createAccountLink", "Sign up")}</Link>
           </CardFooter>
@@ -111,12 +117,12 @@ ${i18n.hookLine}
     finally { setOauthPending(null); }
   }
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-background px-6 py-12">
-      <div className="flex w-full max-w-[27rem] flex-col gap-5">
+    <main className="grid min-h-full place-items-center px-6 py-10">
+      <div className="flex w-full max-w-[27.5rem] flex-col gap-5">
         <Link to="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />${i18n.child("signIn.backHome", "Back to home")}</Link>
-        <Card className="overflow-hidden p-0">
-          <CardHeader className="gap-2 px-6 pt-7 pb-6">
-            <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">${i18n.child("signIn.title", "Sign in")}</CardTitle>
+        <Card className="overflow-hidden p-0 shadow-surface ui-reveal-item">
+          <CardHeader className="gap-2 px-6 pt-7 pb-5">
+            <CardTitle as="h1" className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-balance sm:text-[2rem]">${i18n.child("signIn.title", "Sign in")}</CardTitle>
             <CardDescription className="text-[0.9375rem]">${i18n.child("signIn.description", "Enter your credentials.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5 px-6 pb-7">
@@ -130,7 +136,7 @@ ${i18n.hookLine}
             <div className="flex items-center gap-3"><span aria-hidden="true" className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">${i18n.child("signIn.or", "or")}</span><span aria-hidden="true" className="h-px flex-1 bg-border" /></div>
             <div className="grid gap-3"><Button variant="outline" disabled={credentialPending || oauthPending !== null} onClick={() => void signInWithOAuth("google")}>{oauthPending === "google" ? ${i18n.value("signIn.oauthPending", "Opening…")} : ${i18n.value("signIn.oauthGoogle", "Continue with Google")}}</Button><Button variant="outline" disabled={credentialPending || oauthPending !== null} onClick={() => void signInWithOAuth("github")}>{oauthPending === "github" ? ${i18n.value("signIn.oauthPending", "Opening…")} : ${i18n.value("signIn.oauthGitHub", "Continue with GitHub")}}</Button></div>
           </CardContent>
-          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/40 px-6 py-4 text-sm">
+          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/30 px-6 py-4 text-sm">
             <span className="text-muted-foreground">${i18n.child("signIn.createAccountPrompt", "Don't have an account?")}</span>
             <Link to="/auth/sign-up" className="font-medium text-primary underline-offset-4 hover:underline">${i18n.child("signIn.createAccountLink", "Sign up")}</Link>
           </CardFooter>
@@ -175,19 +181,19 @@ ${i18n.hookLine}
     finally { setPending(null); }
   }
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-background px-6 py-12">
-      <div className="flex w-full max-w-[27rem] flex-col gap-5">
+    <main className="grid min-h-full place-items-center px-6 py-10">
+      <div className="flex w-full max-w-[27.5rem] flex-col gap-5">
         <Link to="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />${i18n.child("signUp.backHome", "Back to home")}</Link>
-        <Card className="overflow-hidden p-0">
-          <CardHeader className="gap-2 px-6 pt-7 pb-6">
-            <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">${i18n.child("signUp.title", "Create account")}</CardTitle>
+        <Card className="overflow-hidden p-0 shadow-surface ui-reveal-item">
+          <CardHeader className="gap-2 px-6 pt-7 pb-5">
+            <CardTitle as="h1" className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-balance sm:text-[2rem]">${i18n.child("signUp.title", "Create account")}</CardTitle>
             <CardDescription className="text-[0.9375rem]">${i18n.child("signUp.emailDisabled", "Password signup is unavailable. Continue with a configured OAuth provider.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 px-6 pb-7">
             {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
             <div className="grid gap-3"><Button variant="outline" disabled={pending !== null} onClick={() => void signUpWithOAuth("google")}>{pending === "google" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGoogle", "Continue with Google")}}</Button><Button variant="outline" disabled={pending !== null} onClick={() => void signUpWithOAuth("github")}>{pending === "github" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGitHub", "Continue with GitHub")}}</Button></div>
           </CardContent>
-          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/40 px-6 py-4 text-sm">
+          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/30 px-6 py-4 text-sm">
             <span className="text-muted-foreground">${i18n.child("signUp.signInPrompt", "Already have an account?")}</span>
             <Link to="/auth/sign-in" className="font-medium text-primary underline-offset-4 hover:underline">${i18n.child("signUp.signInLink", "Sign in")}</Link>
           </CardFooter>
@@ -247,12 +253,12 @@ ${i18n.hookLine}
     finally { setOauthPending(null); }
   }
   return (
-    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-background px-6 py-12">
-      <div className="flex w-full max-w-[27rem] flex-col gap-5">
+    <main className="grid min-h-full place-items-center px-6 py-10">
+      <div className="flex w-full max-w-[27.5rem] flex-col gap-5">
         <Link to="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />${i18n.child("signUp.backHome", "Back to home")}</Link>
-        <Card className="overflow-hidden p-0">
-          <CardHeader className="gap-2 px-6 pt-7 pb-6">
-            <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">${i18n.child("signUp.title", "Create account")}</CardTitle>
+        <Card className="overflow-hidden p-0 shadow-surface ui-reveal-item">
+          <CardHeader className="gap-2 px-6 pt-7 pb-5">
+            <CardTitle as="h1" className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] text-balance sm:text-[2rem]">${i18n.child("signUp.title", "Create account")}</CardTitle>
             <CardDescription className="text-[0.9375rem]">${i18n.child("signUp.description", "Start your workspace.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5 px-6 pb-7">
@@ -267,7 +273,7 @@ ${i18n.hookLine}
             <div className="flex items-center gap-3"><span aria-hidden="true" className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">${i18n.child("signUp.or", "or")}</span><span aria-hidden="true" className="h-px flex-1 bg-border" /></div>
             <div className="grid gap-3"><Button variant="outline" disabled={credentialPending || oauthPending !== null} onClick={() => void signUpWithOAuth("google")}>{oauthPending === "google" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGoogle", "Continue with Google")}}</Button><Button variant="outline" disabled={credentialPending || oauthPending !== null} onClick={() => void signUpWithOAuth("github")}>{oauthPending === "github" ? ${i18n.value("signUp.oauthPending", "Opening…")} : ${i18n.value("signUp.oauthGitHub", "Continue with GitHub")}}</Button></div>
           </CardContent>
-          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/40 px-6 py-4 text-sm">
+          <CardFooter className="justify-center gap-1.5 border-t border-border/70 bg-muted/30 px-6 py-4 text-sm">
             <span className="text-muted-foreground">${i18n.child("signUp.signInPrompt", "Already have an account?")}</span>
             <Link to="/auth/sign-in" className="font-medium text-primary underline-offset-4 hover:underline">${i18n.child("signUp.signInLink", "Sign in")}</Link>
           </CardFooter>

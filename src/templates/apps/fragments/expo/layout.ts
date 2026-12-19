@@ -34,6 +34,10 @@ function expoProvidersContent(options: ExpoRootLayoutOptions = {}): string {
   const hasNotifications = options.hasNotifications ?? false;
   const isConvex = options.isConvex ?? false;
   const i18n = nativeI18nTemplate(hasI18n, "navigation");
+  // Screen titles are the only navigation-namespace consumers, and every titled
+  // screen is either auth-gated or the always-present feature-flags screen.
+  const usesNavigationTranslations = hasI18n && (hasAuth || hasFeatureFlags);
+  const navigationHookLine = usesNavigationTranslations ? i18n.hookLine : "";
   const authScreens = hasAuth
     ? `        <Stack.Protected guard={!isAuthenticated}>
           <Stack.Screen name="auth" options={{ headerShown: false }} />
@@ -79,10 +83,13 @@ ${hasMessaging ? `        <Stack.Screen name="(app)/messages" options={{ title: 
     ? 'import { PushNotificationObserver } from "@/hooks/use-push";'
     : "";
   const i18nImport = hasI18n
-    ? 'import { PlatformI18nProvider, useTranslations } from "@/lib/i18n";'
+    ? usesNavigationTranslations
+      ? 'import { PlatformI18nProvider, useTranslations } from "@/lib/i18n";'
+      : 'import { PlatformI18nProvider } from "@/lib/i18n";'
     : "";
   const authImport = hasAuth ? 'import { authClient } from "@/lib/auth-client";' : "";
   const headerImport = hasAuth ? 'import { Header } from "@/components/header";' : "";
+  const brandImport = hasAuth ? 'import { BrandWordmark } from "@/components/brand-wordmark";' : "";
   const nativeImport = hasAuth ? 'import { ActivityIndicator, View } from "react-native";' : "";
   const canonicalAuthImports = hasCanonicalAuth
     ? `import { useCanonicalQueryAuthScope } from "@/lib/query-auth-scope";
@@ -122,21 +129,21 @@ import { Text } from "@/components/ui/text";`
               "  const isAuthenticated = canonical.scope !== null;",
               "  const cacheScope = canonical.isPending || canonical.error ? null : nativeQueryCacheScope(canonical.scope);",
               "  const { isRestoring } = useOfflineSync(queryClient, cacheScope);",
-              `  if (canonical.error) return <View className="flex-1 items-center justify-center gap-3 bg-background p-6"><Text accessibilityRole="alert">${hasI18n ? '{commonT("error")}' : "Could not load your account."}</Text><Button onPress={canonical.retry}><Text>${hasI18n ? '{commonT("retry")}' : "Retry"}</Text></Button></View>;`,
-              `  if (canonical.isPending || isRestoring) return <View className="flex-1 items-center justify-center bg-background"><ActivityIndicator accessibilityLabel={${hasI18n ? 'commonT("loading")' : '"Loading account"'}} /></View>;`,
+              `  if (canonical.error) return <View className="flex-1 items-center justify-center gap-4 bg-background p-6"><Text accessibilityRole="alert" className="max-w-[34ch] text-center text-sm leading-5 text-muted-foreground">${hasI18n ? '{commonT("error")}' : "Could not load your account."}</Text><Button onPress={canonical.retry}><Text>${hasI18n ? '{commonT("retry")}' : "Retry"}</Text></Button></View>;`,
+              `  if (canonical.isPending || isRestoring) return <View className="flex-1 items-center justify-center gap-5 bg-background px-6"><BrandWordmark /><ActivityIndicator accessibilityLabel={${hasI18n ? 'commonT("loading")' : '"Loading account"'}} /></View>;`,
             ]
           : [
               "  const identityKey = queryAuthIdentitySignature(queryAuthIdentityFromSession(session));",
               "  const queryClient = useMemo(() => makeNativeQueryClient(), [identityKey]);",
               "  const isAuthenticated = Boolean(session?.user);",
               "  useOfflineSync(queryClient, null);",
-              `  if (sessionPending) return <View className="flex-1 items-center justify-center bg-background"><ActivityIndicator accessibilityLabel={${hasI18n ? 'commonT("loading")' : '"Loading account"'}} /></View>;`,
+              `  if (sessionPending) return <View className="flex-1 items-center justify-center gap-5 bg-background px-6"><BrandWordmark /><ActivityIndicator accessibilityLabel={${hasI18n ? 'commonT("loading")' : '"Loading account"'}} /></View>;`,
             ]),
       ].join("\n") + "\n"
     : '  const queryClient = useMemo(() => makeNativeQueryClient(), []);\n  useOfflineSync(queryClient, "public");\n';
 
   const navigation = `function AppNavigation() {
-${i18n.hookLine}${commonHook}${navigationState}
+${navigationHookLine}${commonHook}${navigationState}
   return (
     <QueryClientProvider client={queryClient}>
       <Stack${hasAuth ? " screenOptions={{ header: () => <Header /> }}" : ""}>
@@ -163,6 +170,7 @@ ${pushObserverImport}
 ${i18nImport}
 ${authImport}
 ${headerImport}
+${brandImport}
 ${nativeImport}
 ${canonicalAuthImports}
 

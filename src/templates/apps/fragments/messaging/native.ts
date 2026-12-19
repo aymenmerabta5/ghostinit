@@ -22,6 +22,15 @@ export function nativeMessagingFeatureFiles(
     database === "convex"
       ? nativeConvexMessagingDataFiles(target, mode, root)
       : nativePostgresMessagingDataFiles(target, mode, root);
+  const countSuffix = (suffix: string): number =>
+    dataFiles.filter((entry) => entry.path.endsWith(suffix)).length;
+  const queryFiles = countSuffix("/queries.ts");
+  const mutationFiles = countSuffix("/mutations.ts");
+  if (queryFiles !== 1 || mutationFiles !== 1) {
+    throw new Error(
+      `Native messaging ${database} data must own exactly one queries and mutations file, found ${queryFiles} and ${mutationFiles}`,
+    );
+  }
   return [
     ...dataFiles.map((entry) => ({
       ...entry,

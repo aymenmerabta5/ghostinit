@@ -115,6 +115,13 @@ export function resolveCreateConfig(input: CreateResolutionInput): CreateResolut
     if (input.withJobs === true) jobs = true;
   }
   storage = storage || messaging || input.billing.includes("manual");
+  // Billing is a server-backed capability. Domain resolution would enable auth
+  // and transport with warnings, so resolve the same effective selection here
+  // instead of rejecting a billing choice the domain accepts.
+  if (input.billing.length > 0) {
+    auth = true;
+    api = true;
+  }
   if (storage || notifications || jobs) {
     auth = true;
     api = true;

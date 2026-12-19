@@ -4,12 +4,20 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["bun", "node"],
     "paths": {
       "@/*": ["../src/*"],
       "@repo/versions": ["../packages/versions/src/index.ts"],
       "@repo/typescript-config/*": ["../tooling/typescript-config/*"]
     }
   },
-  "include": ["**/*"],
+  "include": [
+    "**/*",
+    // Tests import host sources directly; those sources rely on file-scoped
+    // ambient module declarations, so the declarations must be program roots.
+    "../src/**/*.d.ts"
+  ],
   "exclude": ["../node_modules", "fixtures", "../dist"]
 }

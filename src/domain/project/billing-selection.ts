@@ -12,6 +12,9 @@ export const BILLING_SELECTION_MESSAGE =
 
 /** Shared policy for flags, the wizard, persisted config, and domain resolution. */
 export function billingSelectionError(providers: readonly string[]): string | undefined {
+  if (new Set(providers).size !== providers.length) {
+    return `Duplicate billing providers are not valid; select each provider once. ${BILLING_SELECTION_MESSAGE}`;
+  }
   const unsupported = providers.filter(
     (provider) => !(BILLING_PROVIDERS as readonly string[]).includes(provider),
   );

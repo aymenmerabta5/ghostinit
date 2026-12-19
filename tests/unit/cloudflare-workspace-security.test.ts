@@ -74,15 +74,22 @@ function fixture(): { root: string; script: string } {
   return { root, script: join(root, "scripts/cloudflare-workspace.mjs") };
 }
 
-function run(root: string, script: string): ReturnType<typeof spawnSync> {
-  return spawnSync(process.execPath, [script, "build"], {
+const PRODUCTION_NATIVE_ENVIRONMENT = {
+  DESKTOP_API_URL: "https://desktop.example.test",
+  EXPO_PUBLIC_APP_URL: "https://mobile.example.test",
+  VITE_APP_URL: "https://desktop.example.test",
+};
+
+function run(
+  root: string,
+  script: string,
+  action: "build" | "dev" = "build",
+  environment: NodeJS.ProcessEnv = PRODUCTION_NATIVE_ENVIRONMENT,
+): ReturnType<typeof spawnSync> {
+  return spawnSync(process.execPath, [script, action], {
     cwd: root,
     encoding: "utf8",
-    env: testEnvironment({
-      DESKTOP_API_URL: "https://desktop.example.test",
-      EXPO_PUBLIC_APP_URL: "https://mobile.example.test",
-      VITE_APP_URL: "https://desktop.example.test",
-    }),
+    env: testEnvironment(environment),
     windowsHide: true,
   });
 }
@@ -112,6 +119,30 @@ describe("Cloudflare native workspace environment boundary", () => {
       expect(existsSync(join(root, "turbo-ran")), path).toBe(false);
       rmSync(target, { recursive: true, force: true });
     }
+  });
+
+  test("keeps loopback .dev.vars values out of the production build", () => {
+    const { root, script } = fixture();
+    const loopback = [
+      "EXPO_PUBLIC_APP_URL=http://localhost:3000",
+      "DESKTOP_API_URL=http://127.0.0.1:3000",
+      "VITE_APP_URL=http://localhost:3000",
+      "",
+    ].join("\n");
+    write(root, ".dev.vars", loopback);
+    write(root, "apps/web/.dev.vars", loopback);
+
+    const build = run(root, script, "build", {});
+    expect(build.status).not.toBe(0);
+    expect(`${build.stdout}${build.stderr}`).toContain(
+      "Missing native build variable: EXPO_PUBLIC_APP_URL (export the production value; .dev.vars is development-only)",
+    );
+    expect(existsSync(join(root, "turbo-ran"))).toBe(false);
+
+    // The same loopback values remain valid for local development.
+    const development = run(root, script, "dev", {});
+    expect(development.status, `${development.stdout}${development.stderr}`).toBe(0);
+    expect(existsSync(join(root, "turbo-ran"))).toBe(true);
   });
 
   test("allows documentation-only dotenv variants and reaches the fixed Turbo command", () => {

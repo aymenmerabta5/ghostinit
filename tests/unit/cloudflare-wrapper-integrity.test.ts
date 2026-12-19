@@ -611,6 +611,8 @@ describe("Cloudflare Convex wrapper integrity", () => {
     rmSync(join(fixture.root, ".fake-convex-output-nonbootstrap"));
     const codegen = runFixture(fixture, ["codegen"]);
     expect(codegen.status, output(codegen)).toBe(0);
+    // `convex codegen` does not accept --env-file; only dev/deploy receive it.
+    expect(readEvents(fixture.root, "convex-events.jsonl").at(-1)?.args).toEqual(["codegen"]);
     writeFileSync(join(fixture.root, ".fake-convex-output-nonbootstrap"), "inject\n");
     const driftedCodegen = runFixture(fixture, ["codegen"]);
     expect(driftedCodegen.status).not.toBe(0);

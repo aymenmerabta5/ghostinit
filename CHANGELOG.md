@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 Audit-driven fixes across host CLI and generated output.
 
@@ -44,6 +44,22 @@ Fixed:
   (matching devDeps and the husky pre-commit hook).
 - Generated `turbo.json` had no `start` task, so `bun run start` (and the
   Dockerfile CMD) failed. Both apps define `start`; the task is now declared.
+- Windows and macOS E2E process supervision now tracks detached process
+  scopes, accepts POSIX worker lock identities, canonicalizes security-repair
+  temp roots and Windows fixtures, and reports preview cleanup or early stdin
+  EOF causes instead of a bare failure. PostgreSQL worker shutdown is bounded
+  under load and its deadline is verified without waiting 30 seconds;
+  zombie-only process groups are certified after EPERM.
+- Remaining Windows, Cloudflare, Convex, and Expo gate failures were closed.
+- Release-age exceptions are accepted only as exact, expiry-bound records in
+  generated security evidence, with lookup maps typed by package name.
+- Generated Expo tooling drops the obsolete node-forge patch and floors
+  decode-uri-component; the override is recorded in dependency evidence.
+- Cloudflare Next.js output supports Next 16.4 with OpenNext 1.20.19.
+- Generated authentication schema aligns with better-auth 1.7.28.
+- Generated route skeletons, including admin, are split under the formatted
+  size limit; rendered links are non-native buttons in the template shell.
+- The agent model context window is pinned for offline compilation.
 
 Added:
 
@@ -75,6 +91,12 @@ Added:
 - Generated test corners: `desktop`, `single-tanstack`, `features`
   (eve+i18n+pdf+messaging+deploy=docker). Integration tests for `init` and
   `upgrade`.
+- Generated retrieval (RAG) capability: domain and application layer,
+  corpus/BM25/entity-graph schema, and a Postgres hybrid index adapter.
+- Profile route and route skeletons, Markdown agent replies, and auth screens
+  moved under `/auth` routes.
+- `Publish` workflow: publishes the verified release tarball to npm after CI
+  and E2E pass for the same commit on `master`.
 
 Changed:
 
@@ -106,6 +128,14 @@ Changed:
   location — runnable from repo root or `apps/web`.
 - Removed the orphaned `schemas/project-config.json` (never read by code,
   still shipped to npm) and dead code in the create path.
+- **Breaking:** the Eve surface was renamed to Harness.
+- Dependency pins were refreshed to age-eligible latest releases, with locks,
+  evidence, and reviewed patches regenerated; Stripe API date, HTTP-cache
+  override floor, and Eve/nitro version lines were validated afterwards.
+- Generated PDF and storage page surfaces were retired.
+- Generated UI was refined with OTP email authentication, Turbopack as the
+  Next development/build default, and a faster suite.
+- Host tests run across two worker processes in CI.
 
 ## 0.1.0 — 2026-07-13
 

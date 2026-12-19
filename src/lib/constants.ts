@@ -94,20 +94,35 @@ export {
 /* imported by reserved.ts to ensure single source.                  */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Workspace names already occupied in generated monorepos. `apps/*` targets
+ * (web, mobile, desktop) are workspaces too, so they stay reserved alongside
+ * the `packages/*` names that are emitted only for selected capabilities.
+ */
 export const RESERVED_WORKSPACE_PACKAGES = [
+  "analytics",
   "api",
   "auth",
+  "billing",
+  "cache",
   "config",
   "contracts",
   "database",
   "desktop",
+  "email",
+  "jobs-runtime",
   "kernel",
   "mobile",
   "modules",
   "observability",
+  "pdf",
+  "realtime",
+  "services",
+  "storage",
   "testing",
   "typescript-config",
   "ui",
+  "versions",
   "web",
   "workflows",
 ] as const;

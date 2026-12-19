@@ -57,12 +57,34 @@ export function SettingsScreen(): React.JSX.Element {
   const errors = useSurfaceTranslations("errors");
   const common = useSurfaceTranslations("common");
   ${hasApi ? 'const t = useSurfaceTranslations("settings");' : ""}
-  if (!identity.isPending && identity.error) return <main className="flex flex-col gap-3 p-6" role="alert"><h1>{errors("genericTitle")}</h1><p>{errors("genericDescription")}</p><Button className="self-start" onClick={() => void identity.retry()}>{common("retry")}</Button></main>;
+  if (!identity.isPending && identity.error) return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-8" role="alert">
+      <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em]">{errors("genericTitle")}</h1>
+      <p className="max-w-[60ch] text-sm text-muted-foreground">{errors("genericDescription")}</p>
+      <Button className="self-start" onClick={() => void identity.retry()}>{common("retry")}</Button>
+    </main>
+  );
 ${
   hasApi
-    ? `  if (identity.isPending) return <main className="p-6" aria-busy={true}><Skeleton className="h-8 w-48" /><Skeleton className="h-48 w-full" /></main>;
-  if (!identity.user) return <main className="p-6"><h1>{t("native.signInRequired")}</h1><Button render={<Link to="/" />} nativeButton={false}>{t("native.signIn")}</Button></main>;
-  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6"><div><p className="text-xs font-semibold text-primary">{t("native.kicker")}</p><h1 className="text-3xl font-semibold">{t("title")}</h1><p className="mt-2 text-sm text-muted-foreground">{t("description")}</p></div><Button className="self-start" variant="outline" render={<Link to="/workspace" />} nativeButton={false}>{t("native.organizations")}</Button><SettingsController key={identity.user.id} /></main>;`
+    ? `  if (identity.isPending) return <main className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-8" aria-busy={true}><Skeleton className="h-8 w-48" /><Skeleton className="h-48 w-full" /></main>;
+  if (!identity.user) return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col items-start gap-3 px-6 py-8">
+      <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em]">{t("native.signInRequired")}</h1>
+      <Button render={<Link to="/" />} nativeButton={false}>{t("native.signIn")}</Button>
+    </main>
+  );
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8">
+      <header className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("title")}</h1>
+          <p className="max-w-[60ch] text-sm text-muted-foreground">{t("description")}</p>
+        </div>
+        <Button className="shrink-0" variant="outline" render={<Link to="/workspace" />} nativeButton={false}>{t("native.organizations")}</Button>
+      </header>
+      <SettingsController key={identity.user.id} />
+    </main>
+  );`
     : "  return <BasicSettingsView user={identity.user} isPending={identity.isPending} isAuthenticated={Boolean(identity.user)} />;"
 }
 }

@@ -57,6 +57,9 @@ describe("Convex Better Auth email ownership", () => {
         expect(auth).toContain("sendOnSignUp: true");
         expect(auth).toContain("sendOnSignIn: true");
         expect(auth).toContain("sendVerificationEmail: async ({ user, url }, request)");
+        // Sign-up is covered by emailOTP; sign-in must actually honor sendOnSignIn.
+        expect(auth).toContain('includes("/sign-up/email")');
+        expect(auth).not.toContain('includes("/sign-in/email")');
         expect(auth).toContain("sendResetPassword: async ({ user, url }, request)");
         expect(auth).toContain(
           'enqueueAuthEmail("verification", user.email, url, authEmailLocale(request))',

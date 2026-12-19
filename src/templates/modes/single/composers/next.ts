@@ -26,6 +26,7 @@ import { nextRouteLoadingFiles } from "../../../apps/fragments/system/route-load
 
 import { singlePackageJson } from "../package.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
+import { audienceCapabilities } from "../../../shared/env/index.js";
 import { singleEnvFiles } from "../fragments/env.js";
 import { singleNextConfigContent } from "../core/next-config.js";
 import { singleGlobalsCss, singlePostCss } from "../core/css.js";
@@ -194,6 +195,7 @@ export function buildNextFiles(
         hasCloudflare,
         hasConvex: isConvex,
         billingProviders: effectiveBilling,
+        hasAnalytics,
       }),
     ),
   );
@@ -244,7 +246,7 @@ export function buildNextFiles(
     );
     files.push(file("src/app/dashboard/page.tsx", dashboardPageSingle(isConvex)));
     files.push(...singleDashboardFeatureFilesNext(hasBilling, hasApi && !isNone));
-    files.push(...profileFeatureFiles("single", "next"));
+    files.push(...profileFeatureFiles("single", "next", hasAdminApi));
     files.push(file("src/app/profile/page.tsx", nextProfilePageContent(isConvex, "single")));
     files.push(
       ...nextRouteLoadingFiles("src", {
@@ -282,7 +284,12 @@ export function buildNextFiles(
     );
     files.push(file("src/server/api/procedures/health.ts", singleApiHealthProcedureContent()));
     if (hasAuth) {
-      files.push(file("src/server/api/procedures/me.ts", singleApiMeProcedureContent()));
+      files.push(
+        file(
+          "src/server/api/procedures/me.ts",
+          singleApiMeProcedureContent(apiCapabilities.identity),
+        ),
+      );
     }
     files.push(
       file(
@@ -356,6 +363,8 @@ export function buildNextFiles(
       email: hasEmail,
       i18n: hasI18n,
       posts: hasAuth,
+      identity: apiCapabilities.identity,
+      messaging: hasMessaging,
     });
     for (const cf of convexAll) {
       if (cf.path.startsWith("convex/") || cf.path === "convex.json") {
@@ -467,12 +476,34 @@ export function buildNextFiles(
       auth: hasAuth,
     }),
   );
-  files.push(
-    filteredEnvExample(projectName, secrets, effectiveBilling, hasEmail, runtime, dbType, {
-      framework: "nextjs",
-      hasHarness,
-      hasMobile: false,
+  const envAudience = {
+    framework: "nextjs",
+    hasHarness,
+    hasMobile: false,
+    database: dbType,
+    capabilities: audienceCapabilities(addonMap, {
+      billing: effectiveBilling,
+      overrides: {
+        transport: hasApi,
+        auth: hasAuth,
+        analytics: hasAnalytics,
+        storage: hasAddon(addonMap, "storage"),
+        jobs: hasJobs,
+        agent: hasHarness,
+        email: hasEmail,
+      },
     }),
+  } as const;
+  files.push(
+    filteredEnvExample(
+      projectName,
+      secrets,
+      effectiveBilling,
+      hasEmail,
+      runtime,
+      dbType,
+      envAudience,
+    ),
   );
   files.push(
     filteredEnvLocal(
@@ -481,11 +512,7 @@ export function buildNextFiles(
       effectiveBilling,
       runtime,
       dbType,
-      {
-        framework: "nextjs",
-        hasHarness,
-        hasMobile: false,
-      },
+      envAudience,
       hasEmail,
     ),
   );

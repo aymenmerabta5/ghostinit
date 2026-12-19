@@ -25,29 +25,43 @@ import {
 export function tanstackApiFiles(
   addons?: AddonInstallerMap | BillingProviderName[] | Record<string, { inUse: boolean }>,
 ): TemplateFile[] {
-  const trustedCloudflareRuntime =
-    addons !== undefined &&
-    !Array.isArray(addons) &&
-    hasAddon(addons as AddonInstallerMap, "cloudflare");
+  const addonMap =
+    addons !== undefined && !Array.isArray(addons) ? (addons as AddonInstallerMap) : undefined;
+  const trustedCloudflareRuntime = hasAddon(addonMap, "cloudflare");
+  // Auth owns the better-auth HTTP handler; transport routes stay API-only.
+  // A project may select auth without the oRPC/OpenAPI transport.
+  const hasAuth = addonMap ? hasAddon(addonMap, "auth") : true;
+  const hasApi = addonMap ? hasAddon(addonMap, "api") : true;
   return [
-    authApiRoute(),
-    file(
-      "apps/web/src/server/http/auth.server.ts",
-      tanstackAuthServerHandlerContent("@repo/auth", trustedCloudflareRuntime),
-    ),
-    orpcApiRoute(),
-    file("apps/web/src/server/http/rpc.server.ts", tanstackRpcServerHandlerContent("@repo/api")),
-    openapiOperationsRoute(),
-    file(
-      "apps/web/src/server/http/openapi-operations.server.ts",
-      tanstackOpenApiOperationsServerContent("@repo/api"),
-    ),
-    healthApiRoute(),
-    openapiApiRoute(),
-    file(
-      "apps/web/src/server/http/openapi.server.ts",
-      tanstackOpenApiServerHandlerContent("@repo/api/openapi"),
-    ),
+    ...(hasAuth
+      ? [
+          authApiRoute(),
+          file(
+            "apps/web/src/server/http/auth.server.ts",
+            tanstackAuthServerHandlerContent("@repo/auth", trustedCloudflareRuntime),
+          ),
+        ]
+      : []),
+    ...(hasApi
+      ? [
+          orpcApiRoute(),
+          file(
+            "apps/web/src/server/http/rpc.server.ts",
+            tanstackRpcServerHandlerContent("@repo/api"),
+          ),
+          openapiOperationsRoute(),
+          file(
+            "apps/web/src/server/http/openapi-operations.server.ts",
+            tanstackOpenApiOperationsServerContent("@repo/api"),
+          ),
+          healthApiRoute(),
+          openapiApiRoute(),
+          file(
+            "apps/web/src/server/http/openapi.server.ts",
+            tanstackOpenApiServerHandlerContent("@repo/api/openapi"),
+          ),
+        ]
+      : []),
   ];
 }
 

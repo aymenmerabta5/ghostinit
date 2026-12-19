@@ -1,11 +1,12 @@
 /**
  * Webhook providers factory — composes webhook route content from provider fragments.
  *
- * SSOT: BillingProviderName and BILLING_PROVIDER_NAMES derived from
- * providers/interface/types.ts (template) which mirrors BILLING_PROVIDERS
- * from src/lib/constants.ts (CLI). Adding 5th provider:
+ * SSOT: BillingProviderName and BILLING_PROVIDER_NAMES are defined in
+ * domain/model.ts (template), which mirrors BILLING_PROVIDERS from
+ * src/lib/constants.ts (CLI). providers/interface/types.ts only re-exports it.
+ * Adding 5th provider:
  *   - add folder src/templates/billing/providers/<name>/ with core files
- *   - update BILLING_PROVIDER_NAMES in providers/interface/types.ts
+ *   - update BILLING_PROVIDER_NAMES in domain/model.ts
  *   - add src/templates/billing/webhooks/<name>.ts or providers/<name>.ts
  *   - register in contentFor switch + contentMap if needed
  *   - loop registry in allWebhookFiles already uses SSOT
@@ -181,20 +182,22 @@ export function webhookFilesForProvider(
   provider: BillingProviderName,
   mode: WebhookMode = "monorepo",
   frameworks: WebhookFramework[] = ["next", "tanstack"],
+  database: DatabaseProvider | string = "postgres",
 ): TemplateFile[] {
-  return frameworks.map((fw) => webhookContent(provider, fw, mode));
+  return frameworks.map((fw) => webhookContent(provider, fw, mode, database));
 }
 
 export function allWebhookFiles(
   mode: WebhookMode = "monorepo",
   frameworks: WebhookFramework[] = ["next", "tanstack"],
+  database: DatabaseProvider | string = "postgres",
 ): TemplateFile[] {
   // SSOT loop — mirrors billing/index.ts loadBillingRegistry pattern
   const providers: BillingProviderName[] = [...BILLING_PROVIDER_NAMES] as BillingProviderName[];
   const out: TemplateFile[] = [];
   for (const p of providers) {
     for (const fw of frameworks) {
-      out.push(webhookContent(p, fw, mode));
+      out.push(webhookContent(p, fw, mode, database));
     }
   }
   return out;

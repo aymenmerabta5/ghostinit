@@ -1,3 +1,5 @@
+import { billingProvidersForClientOperation } from "../../../domain/capabilities/billing-provider-operations.js";
+
 export function billingClientMutationsContent(router: "next" | "tanstack" = "next"): string {
   const transport =
     router === "next"
@@ -68,6 +70,8 @@ export function useBillingActions() {
 }
 
 export function billingPaymentLinkHookContent(): string {
+  const [paymentLinkProvider] = billingProvidersForClientOperation("billing.payment-link.v1");
+  if (!paymentLinkProvider) throw new Error("No billing provider supports payment links");
   return `"use client";
 import * as React from "react";
 import { useAppForm } from "@/components/ui/form";
@@ -85,7 +89,7 @@ export function usePaymentLinkForm(allowed: boolean) {
     onSubmit: async ({ value }) => {
       if (!allowed || busy.current) return;
       busy.current = true;
-      try { await mutation.run({ provider: "chargily", name: value.name.trim(), price: value.price.trim() }); }
+      try { await mutation.run({ provider: "${paymentLinkProvider}", name: value.name.trim(), price: value.price.trim() }); }
       finally { busy.current = false; }
     },
   });

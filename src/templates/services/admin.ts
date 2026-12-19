@@ -9,7 +9,7 @@ function serviceRoot(mode: ProjectMode): string {
 function contractsContent(): string {
   return `import "server-only";
 
-export const ADMIN_USER_ROLES = ["user", "admin"] as const;
+export const ADMIN_USER_ROLES = ["user", "admin", "superAdmin"] as const;
 export type AdminUserRole = (typeof ADMIN_USER_ROLES)[number];
 
 export interface AdminActor {
@@ -126,23 +126,36 @@ export type AdminPolicyErrorCode =
   | "ADMIN_SELF_ACTION"
   | "ADMIN_LAST_ADMIN";
 
+function isAdministrativeRole(role: AdminUserRole): boolean {
+  return role === "admin" || role === "superAdmin";
+}
+
 export function assertAdminActor(actor: AdminActor): void {
   if (actor.banned) throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_ACTOR_BANNED", "Suspended accounts cannot administer users");
-  if (actor.role !== "admin") throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_FORBIDDEN", "Administrator access is required");
+  if (!isAdministrativeRole(actor.role)) throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_FORBIDDEN", "Administrator access is required");
 }
 
 export function assertCanChangeRole(actor: AdminActor, target: AdminUser, role: AdminUserRole, adminCount: number): void {
   assertAdminActor(actor);
-  if (actor.id === target.id && role !== "admin") {
-    throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_SELF_ACTION", "You cannot remove your own administrator role");
+  if (role === "superAdmin" && actor.role !== "superAdmin") {
+    throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_FORBIDDEN", "Only a super administrator can grant that role");
   }
-  if (target.role === "admin" && role !== "admin" && adminCount <= 1) {
+  if (target.role === "superAdmin" && actor.role !== "superAdmin") {
+    throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_FORBIDDEN", "Only a super administrator can change a super administrator");
+  }
+  if (actor.id === target.id && role !== actor.role) {
+    throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_SELF_ACTION", "You cannot change your own administrator role");
+  }
+  if (isAdministrativeRole(target.role) && role === "user" && adminCount <= 1) {
     throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_LAST_ADMIN", "The final administrator cannot be demoted");
   }
 }
 
 export function assertCanChangeBan(actor: AdminActor, target: AdminUser): void {
   assertAdminActor(actor);
+  if (target.role === "superAdmin" && actor.role !== "superAdmin") {
+    throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_FORBIDDEN", "Only a super administrator can change a super administrator");
+  }
   if (actor.id === target.id) {
     throw new AdminServiceError<AdminPolicyErrorCode>("ADMIN_SELF_ACTION", "You cannot change your own suspension state");
   }
@@ -172,6 +185,9 @@ export function createAdminService({ identity, audit, userCreation, now = () => 
     },
     async createUser(actor: AdminActor, input: CreateAdminUserInput) {
       assertAdminActor(actor);
+      if (input.role === "superAdmin" && actor.role !== "superAdmin") {
+        throw new AdminServiceError("ADMIN_FORBIDDEN", "Only a super administrator can create a super administrator");
+      }
       const occurredAt = now();
       if (userCreation) {
         return await userCreation.createUserWithAudit({ actor, input, occurredAt });
@@ -196,7 +212,8 @@ export function createAdminService({ identity, audit, userCreation, now = () => 
       assertAdminActor(actor);
       const target = await identity.getUser(targetId);
       if (!target) throw new AdminServiceError("ADMIN_USER_NOT_FOUND", "User not found");
-      const adminCount = target.role === "admin" && role !== "admin" ? await identity.countAdmins() : 2;
+      const demotesAdministrator = (target.role === "admin" || target.role === "superAdmin") && role === "user";
+      const adminCount = demotesAdministrator ? await identity.countAdmins() : Number.MAX_SAFE_INTEGER;
       assertCanChangeRole(actor, target, role, adminCount);
       await identity.changeRole(targetId, role);
       await audit.record({
@@ -261,7 +278,7 @@ export interface BetterAuthAdminApi {
         searchField?: "email";
         searchOperator?: "contains";
         filterField?: "role";
-        filterValue?: "admin";
+        filterValue?: AdminUserRole;
         filterOperator?: "eq";
       };
     }): Promise<{ users: BetterAuthAdminUser[]; total: number }>;
@@ -285,7 +302,7 @@ export interface BetterAuthAdminApi {
 }
 
 function toAdminRole(role: unknown): AdminUserRole {
-  return role === "admin" ? "admin" : "user";
+  return role === "admin" || role === "superAdmin" ? role : "user";
 }
 
 function toAdminUser(user: { id: string; name: string; email: string; role?: unknown; banned?: boolean | null }): AdminUser {
@@ -318,11 +335,19 @@ export function createBetterAuthAdminIdentityPort(auth: BetterAuthAdminApi, head
       return user ? toAdminUser(user) : null;
     },
     async countAdmins() {
-      const result = await auth.api.listUsers({
-        headers,
-        query: { limit: 100, filterField: "role", filterValue: "admin", filterOperator: "eq" },
-      });
-      return result.total;
+      // The privileged set includes super administrators; counting only
+      // "admin" would let the final principal be demoted.
+      const [admins, superAdmins] = await Promise.all([
+        auth.api.listUsers({
+          headers,
+          query: { limit: 1, filterField: "role", filterValue: "admin", filterOperator: "eq" },
+        }),
+        auth.api.listUsers({
+          headers,
+          query: { limit: 1, filterField: "role", filterValue: "superAdmin", filterOperator: "eq" },
+        }),
+      ]);
+      return admins.total + superAdmins.total;
     },
     async changeRole(userId, role) {
       await auth.api.setRole({ headers, body: { userId, role } });

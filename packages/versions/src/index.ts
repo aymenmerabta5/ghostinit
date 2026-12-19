@@ -40,35 +40,7 @@ export interface SupplyChainPolicy {
  */
 export const supplyChain = {
   minimumReleaseAgeSeconds: 604800,
-  releaseAgeExceptions: [
-    {
-      package: "cross-spawn",
-      version: "7.1.2",
-      appliesTo: ["expo", "electron", "cloudflare"],
-      advisories: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh"],
-      reason:
-        "The first patched 7.x release is still inside the seven-day window; 8.0.0 is ESM-only and outside the Node floor.",
-      expiresAt: "2026-12-19T00:00:00.000Z",
-    },
-    {
-      package: "tar",
-      version: "8.0.2",
-      appliesTo: ["electron"],
-      advisories: [
-        "GHSA-7c32-79xj-j3jp",
-        "GHSA-25mm-r35j-6hgm",
-        "GHSA-wpwg-r92p-fjjh",
-        "GHSA-rgjp-p5j7-w36x",
-        "GHSA-qv2w-fc3h-pm27",
-        "GHSA-p96f-8xj2-g85p",
-        "GHSA-mpg7-vg3p-wc3m",
-        "GHSA-mhqm-9wj8-w7r4",
-      ],
-      reason:
-        "tar 7.x has no patched release for the current extraction advisories; electron-builder 26.18.1 builds successfully with tar 8.0.2.",
-      expiresAt: "2026-12-19T00:00:00.000Z",
-    },
-  ],
+  releaseAgeExceptions: [] as readonly ReleaseAgeException[],
 } as const satisfies SupplyChainPolicy;
 
 export const runtime = {
@@ -220,6 +192,17 @@ export const styling = {
   autoprefixer: "10.7.0", // only used if legacy pipeline required
 } as const;
 
+/**
+ * Web motion stack. Motion drives entrance, stagger, and presence in client
+ * primitives; GSAP with @gsap/react choreographs the landing schematic.
+ * 15.0.3 is inside the seven-day release window, so 15.0.2 is the eligible pin.
+ */
+export const motion = {
+  motion: "15.0.2",
+  gsap: "3.15.1",
+  "@gsap/react": "2.1.2",
+} as const;
+
 export const ui = {
   "@fontsource-variable/geist": "5.3.0",
   "@fontsource-variable/geist-mono": "5.3.0",
@@ -269,6 +252,12 @@ export const eve = {
   // Agent transcript Markdown: streaming-safe GFM with Shiki code blocks.
   streamdown: "2.8.1",
   "@streamdown/code": "2.0.1",
+  // AI Gateway catalog metadata, not npm package versions. Pinning the model
+  // id and context window keeps agent compilation independent of a network
+  // fetch to /v1/models/catalog. Both are registered as non-npm values in
+  // evidence/compatibility/dependency-versions.json.
+  harnessModel: "anthropic/claude-sonnet-5",
+  harnessModelContextWindowTokens: "1000000",
 } as const;
 
 export const billing = {
@@ -427,6 +416,7 @@ export const catalog = {
   ...tanstackStart,
   ...cloudflare,
   ...styling,
+  ...motion,
   ...ui,
   ...tooling,
   ...testing,

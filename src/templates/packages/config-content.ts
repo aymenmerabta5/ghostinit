@@ -6,6 +6,10 @@ export interface ServerEnvTemplateOptions {
   hasCache: boolean;
   hasNotifications: boolean;
   hasHarness?: boolean;
+  /** Auth is selected, so BETTER_AUTH_URL and BETTER_AUTH_SECRET are emitted. */
+  hasAuth?: boolean;
+  /** Feature flags share BETTER_AUTH_SECRET even when auth is not selected. */
+  hasFeatureFlags?: boolean;
 }
 
 const WEB_PUBLIC_NAMES = [
@@ -196,6 +200,9 @@ function configuredDesktopApiUrl(
   ) {
     throw new Error("DESKTOP_API_URL must not include credentials, a query, or a fragment");
   }
+  if (parsed.pathname !== "/") {
+    throw new Error("DESKTOP_API_URL must be an origin without a path");
+  }
   if (
     parsed.protocol !== "https:" &&
     !(parsed.protocol === "http:" && !options.isPackaged && loopback.has(parsed.hostname))
@@ -234,19 +241,21 @@ function databaseServerSchema(database: ConfigDatabase): string {
   if (database === "convex") {
     return `    CONVEX_DEPLOYMENT: z.string().min(1).optional(),
     CONVEX_URL: z.string().url(),
-    CONVEX_SITE_URL: z.string().url().optional(),
+    // Required: Convex auth HTTP actions must never silently reuse the frontend SITE_URL.
+    CONVEX_SITE_URL: z.string().url(),
 `;
   }
   if (database === "none") return "";
   return `    DATABASE_URL: z.string().min(1).optional(),
     POSTGRES_USER: z.string().min(1).default("postgres"),
-    POSTGRES_PASSWORD: z.string().min(1),
+    // Required only when DATABASE_URL is absent; assertDatabaseCredentials enforces that pair.
+    POSTGRES_PASSWORD: z.string().min(1).optional(),
     POSTGRES_HOST: z.string().min(1).default("localhost"),
     POSTGRES_PORT: z.string().regex(/^\\d+$/).default("5432"),
     POSTGRES_DB: z.string().min(1).default("ghostinit"),
     DATABASE_SSL: z.enum(["true", "false"]).default("false"),
     DATABASE_SSL_CA: z.string().optional(),
-    DATABASE_POOL_SIZE: z.string().regex(/^\\d+$/).default("20").transform((value) => Number.parseInt(value, 10)),\n`;
+    DATABASE_POOL_SIZE: z.string().regex(/^\\d+$/).default("20").transform((value) => Number.parseInt(value, 10)).refine((value) => Number.isInteger(value) && value >= 1 && value <= 100, "DATABASE_POOL_SIZE must be an integer between 1 and 100"),\n`;
 }
 
 function databaseServerRuntime(database: ConfigDatabase): string {
@@ -269,6 +278,16 @@ function databaseServerRuntime(database: ConfigDatabase): string {
 }
 
 export function serverSchemaContent(options: ServerEnvTemplateOptions): string {
+  const hasAuth = options.hasAuth ?? true;
+  const hasFeatureFlags = options.hasFeatureFlags ?? false;
+  // Mirror the .env emitters exactly: the URL belongs to auth only, while the
+  // secret is also the trusted-mutation key for feature flags. Requiring either
+  // in a project that never emits it makes @repo/config/server throw at import.
+  const authSchemaLines = [
+    ...(hasAuth || hasFeatureFlags ? ["    BETTER_AUTH_SECRET: z.string().min(32),"] : []),
+    ...(hasAuth ? ["    BETTER_AUTH_URL: z.string().url(),"] : []),
+  ];
+  const authSchema = authSchemaLines.length > 0 ? `${authSchemaLines.join("\n")}\n` : "";
   const emailSchema = options.hasEmail
     ? `    RESEND_API_KEY: z.string().min(1).default("REPLACE_WITH_RESEND_API_KEY"),
     EMAIL_FROM: z.string().min(1).default("noreply@example.com"),
@@ -282,12 +301,34 @@ export function serverSchemaContent(options: ServerEnvTemplateOptions): string {
   const notificationSchema = options.hasNotifications
     ? `    NOTIFICATION_TOKEN_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),\n`
     : "";
+  // The AI Gateway credential is validated lazily by the Harness runtime
+  // (agent/hooks/require-ai-gateway.ts), not at module import: @repo/config/server
+  // is imported by auth, database, email and analytics, so a placeholder here
+  // must never take the marketing shell or sign-in down. The placeholder is
+  // still rejected before any model call.
   const harnessSchema = options.hasHarness
-    ? `    AI_GATEWAY_API_KEY: z.string().min(1).default("REPLACE_WITH_AI_GATEWAY_API_KEY"),
-    HARNESS_INTERNAL_AUTH_SECRET: z.string().min(32),
+    ? `    AI_GATEWAY_API_KEY: z.preprocess((value) => (typeof value === "string" && (value.trim() === "" || value.startsWith("REPLACE_WITH")) ? undefined : value), z.string().min(1).optional()),
+    HARNESS_INTERNAL_AUTH_SECRET: z.string().min(32).refine((value) => !value.startsWith("REPLACE_WITH"), "HARNESS_INTERNAL_AUTH_SECRET must be a real secret, not a placeholder"),
     EVE_NEXT_PRODUCTION_ORIGIN: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
     EVE_NEXT_PRODUCTION_PORT: z.coerce.number().int().min(1).max(65535).default(4274),\n`
     : "";
+  const databaseCredentialsGuard =
+    options.database === "postgres"
+      ? `
+/**
+ * Cross-field Postgres rule: a complete DATABASE_URL wins; otherwise the pool
+ * builder uses the discrete POSTGRES_* parts and the password is mandatory.
+ */
+export function assertDatabaseCredentials(value: {
+  readonly DATABASE_URL?: string | undefined;
+  readonly POSTGRES_PASSWORD?: string | undefined;
+}): void {
+  if (!value.DATABASE_URL && !value.POSTGRES_PASSWORD) {
+    throw new Error("POSTGRES_PASSWORD is required when DATABASE_URL is not configured");
+  }
+}
+`
+      : "";
 
   return `import { z } from "zod";
 
@@ -295,9 +336,7 @@ export const serverSchema = {
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     APP_NAME: z.string().min(1).default("GhostInit App"),
     SITE_URL: z.string().url().default("http://localhost:3000"),
-${databaseServerSchema(options.database)}    BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.string().url(),
-    GOOGLE_CLIENT_ID: z.string().min(1).default("REPLACE_WITH_GOOGLE_CLIENT_ID"),
+${databaseServerSchema(options.database)}${authSchema}    GOOGLE_CLIENT_ID: z.string().min(1).default("REPLACE_WITH_GOOGLE_CLIENT_ID"),
     GOOGLE_CLIENT_SECRET: z.string().min(1).default("REPLACE_WITH_GOOGLE_CLIENT_SECRET"),
     GITHUB_CLIENT_ID: z.string().min(1).default("REPLACE_WITH_GITHUB_CLIENT_ID"),
     GITHUB_CLIENT_SECRET: z.string().min(1).default("REPLACE_WITH_GITHUB_CLIENT_SECRET"),
@@ -337,10 +376,19 @@ ${cacheSchema}    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
     UPLOADS_DIR: z.string().min(1).default("./data/uploads"),
     DESKTOP_API_URL: z.string().url().optional(),
 } as const;
-`;
+${databaseCredentialsGuard}`;
 }
 
 export function serverRuntimeContent(options: ServerEnvTemplateOptions): string {
+  const hasAuth = options.hasAuth ?? true;
+  const hasFeatureFlags = options.hasFeatureFlags ?? false;
+  const authRuntimeLines = [
+    ...(hasAuth || hasFeatureFlags
+      ? ["    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,"]
+      : []),
+    ...(hasAuth ? ["    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,"] : []),
+  ];
+  const authRuntime = authRuntimeLines.length > 0 ? `${authRuntimeLines.join("\n")}\n` : "";
   const emailRuntime = options.hasEmail
     ? `    RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
@@ -355,8 +403,11 @@ export function serverRuntimeContent(options: ServerEnvTemplateOptions): string 
     EVE_NEXT_PRODUCTION_ORIGIN: process.env.EVE_NEXT_PRODUCTION_ORIGIN,
     EVE_NEXT_PRODUCTION_PORT: process.env.EVE_NEXT_PRODUCTION_PORT,\n`
     : "";
+  const credentialsImport = options.database === "postgres" ? "assertDatabaseCredentials, " : "";
+  const credentialsGuard =
+    options.database === "postgres" ? "\nassertDatabaseCredentials(env);\n" : "";
   return `import { createEnv } from "@t3-oss/env-core";
-import { serverSchema } from "./server-schema.js";
+import { ${credentialsImport}serverSchema } from "./server-schema.js";
 
 export const env = createEnv({
   server: serverSchema,
@@ -364,9 +415,7 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     APP_NAME: process.env.APP_NAME,
     SITE_URL: process.env.SITE_URL,
-${databaseServerRuntime(options.database)}    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
-    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+${databaseServerRuntime(options.database)}${authRuntime}    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID,
     GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET,
@@ -409,7 +458,7 @@ ${notificationRuntime}${harnessRuntime}    JOB_WORKER_ID: process.env.JOB_WORKER
     DESKTOP_API_URL: process.env.DESKTOP_API_URL,
   },
 });
-
+${credentialsGuard}
 export type ServerEnv = typeof env;
 `;
 }

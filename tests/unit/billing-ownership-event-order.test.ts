@@ -293,6 +293,20 @@ describe("billing ownership and ordered financial effects", () => {
     });
   }
 
+  it("breaks equal-timestamp subscription and checkout ties by status rank instead of downgrading", () => {
+    for (const provider of ["chargily", "paddle", "polar"] as const) {
+      const content = webhookContent(provider, "next", "monorepo", "postgres").content;
+      expect(content, provider).toContain("CASE");
+      expect(content, provider).toContain("WHEN 'canceled' THEN 3");
+      expect(content, provider).toContain("WHEN 'active' THEN 2");
+    }
+    for (const provider of ["chargily", "paddle", "stripe"] as const) {
+      const content = webhookContent(provider, "next", "monorepo", "postgres").content;
+      expect(content, provider).toContain("WHEN 'completed' THEN 3");
+      expect(content, provider).toContain("WHEN 'failed' THEN 2");
+    }
+  });
+
   it("uses stable provider reconciliation before non-idempotent checkout creation", () => {
     const files = billingFiles("monorepo", "bun", {
       billing: { inUse: true },

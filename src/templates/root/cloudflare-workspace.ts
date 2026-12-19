@@ -60,10 +60,12 @@ if ((localInputs[0] === null) !== (localInputs[1] === null)) {
 if (localInputs[0] && localInputs[1] && JSON.stringify(localInputs[0]) !== JSON.stringify(localInputs[1])) {
   throw new Error("Root and web .dev.vars files diverged; reconcile them before running workspace commands");
 }
-if (localInputs[0]) {
+// .dev.vars holds loopback development origins. A production build validates
+// non-loopback HTTPS endpoints, so it must receive explicit shell/CI values
+// instead of inheriting local defaults that can only fail that validation.
+if (action === "dev" && localInputs[0]) {
   for (const [key, value] of localInputs[0]) {
-    // An explicit CI/shell value is authoritative for production. Local
-    // defaults must never replace it with the loopback value in .dev.vars.
+    // An explicit shell value stays authoritative even in development.
     if (isNativePublicKey(key.toUpperCase()) && environment[key] === undefined) {
       environment[key] = value;
     }
@@ -74,7 +76,12 @@ const WEBSOCKET_KEYS = new Set(["EXPO_PUBLIC_WS_URL", "VITE_WS_URL"]);
 function validatedEndpoint(key, required) {
   const value = environment[key];
   if (!value || value.includes("REPLACE_WITH_")) {
-    if (required) throw new Error("Missing native build variable: " + key);
+    if (required) {
+      throw new Error(
+        "Missing native build variable: " + key +
+          (action === "build" ? " (export the production value; .dev.vars is development-only)" : ""),
+      );
+    }
     return;
   }
   let url;

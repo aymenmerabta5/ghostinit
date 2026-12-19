@@ -188,7 +188,7 @@ function toAdminUser(user: ConvexAdminUser): admin.AdminUser {
     id: user.authId,
     name: user.name ?? null,
     email: user.email,
-    role: user.role === "admin" ? "admin" : "user",
+    role: user.role === "admin" || user.role === "superAdmin" ? user.role : "user",
     banned: user.banned === true,
   };
 }
@@ -206,10 +206,16 @@ async function listAllUsers(): Promise<ConvexAdminUser[]> {
   return users;
 }
 
-async function createUserThroughVerifiedAdmin(input: admin.CreateAdminUserInput): Promise<admin.AdminUser> {
+async function createUserThroughVerifiedAdmin(input: admin.CreateAdminUserInput, headers: Headers): Promise<admin.AdminUser> {
+  // Better Auth's rate-limit rule requires one valid X-Forwarded-For value
+  // when TRUSTED_PROXY=true. Reuse the real request's proxy-supplied address
+  // instead of dropping it on this synthetic sign-up request.
+  const requestHeaders = new Headers({ "content-type": "application/json" });
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (forwardedFor) requestHeaders.set("x-forwarded-for", forwardedFor);
   const response = await auth.handler(new Request("http://ghostinit.local/api/auth/sign-up/email", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: requestHeaders,
     body: JSON.stringify({ email: input.email, name: input.name, password: input.password }),
   }));
   if (!response.ok) throw new admin.AdminServiceError("ADMIN_CREATE_FAILED", "Unable to create user");
@@ -218,13 +224,13 @@ async function createUserThroughVerifiedAdmin(input: admin.CreateAdminUserInput)
   if (!userId || !result.user?.email) {
     throw new admin.AdminServiceError("ADMIN_CREATE_FAILED", "The identity provider returned an invalid user");
   }
-  if (input.role === "admin") {
-    await fetchAuthMutation(api.users.setRoleByAuthId, { authId: userId, role: "admin" });
+  if (input.role !== "user") {
+    await fetchAuthMutation(api.users.setRoleByAuthId, { authId: userId, role: input.role });
   }
   return { id: userId, email: result.user.email, name: result.user.name ?? null, role: input.role, banned: false };
 }
 
-export function createAdminServiceForRequest(_headers: Headers): admin.AdminService {
+export function createAdminServiceForRequest(headers: Headers): admin.AdminService {
   const identity: admin.AdminIdentityPort = {
     async listUsers(input) {
       const all = await listAllUsers();
@@ -240,9 +246,9 @@ export function createAdminServiceForRequest(_headers: Headers): admin.AdminServ
       return user ? toAdminUser(user) : null;
     },
     async countAdmins() {
-      return (await listAllUsers()).filter((user) => user.role === "admin" && user.banned !== true).length;
+      return (await listAllUsers()).filter((user) => (user.role === "admin" || user.role === "superAdmin") && user.banned !== true).length;
     },
-    createUser: createUserThroughVerifiedAdmin,
+    createUser: (input) => createUserThroughVerifiedAdmin(input, headers),
     async changeRole(userId, role) {
       await fetchAuthMutation(api.users.setRoleByAuthId, { authId: userId, role });
     },
@@ -273,7 +279,7 @@ const adminUserSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   email: z.string().email(),
-  role: z.enum(["user", "admin"]),
+  role: z.enum(["user", "admin", "superAdmin"]),
   banned: z.boolean(),
 });
 
@@ -322,7 +328,7 @@ const adminUserSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   email: z.string().email(),
-  role: z.enum(["user", "admin"]),
+  role: z.enum(["user", "admin", "superAdmin"]),
   banned: z.boolean(),
 });
 
@@ -381,7 +387,7 @@ const contract = {
       CONFLICT: { message: "The user changed concurrently" },
     })
     .input(z.object({ userId: z.string().min(1), role: z.enum(["user", "admin"]) }))
-    .output(z.object({ id: z.string(), role: z.enum(["user", "admin"]) })),
+    .output(z.object({ id: z.string(), role: z.enum(["user", "admin", "superAdmin"]) })),
 };
 
 export const adminChangeRoleContract = contract.changeRole;

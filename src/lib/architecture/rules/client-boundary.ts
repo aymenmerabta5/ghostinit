@@ -5,7 +5,7 @@
 
 import type { ArchitectureFinding, PackageInfo } from "../types.js";
 import { SERVER_ONLY_BILLING_PACKAGES } from "../constants.js";
-import { getBasePackage } from "../utils.js";
+import { classificationPath, getBasePackage } from "../utils.js";
 import {
   isFeatureComponentFile,
   isFeatureDataAdapterFile,
@@ -14,6 +14,17 @@ import {
   isFeatureProviderViewFile,
   isVendorDirectImport,
 } from "./vendor.js";
+
+/** Auth client entries that are browser-safe even though their package is server-rooted. */
+export function isBrowserSafeAuthClientImport(specifier: string): boolean {
+  const normalized = specifier.replace(/\\/g, "/");
+  return (
+    normalized === "better-auth/react" ||
+    normalized.startsWith("better-auth/client/") ||
+    normalized === "@repo/auth/client" ||
+    normalized.startsWith("@repo/auth/client/")
+  );
+}
 
 const FEATURE_SERVER_PACKAGES = new Set([
   "@repo/api",
@@ -41,7 +52,7 @@ export function checkServerOnlyClient(
   _source?: string,
   resolvedTarget?: string,
 ): void {
-  const normalizedFile = file.replace(/\\/g, "/");
+  const normalizedFile = classificationPath(file);
   const isFeature = isFeatureFile(normalizedFile);
 
   // Feature components are prop-driven presentation. Enforce this whether or not
@@ -82,7 +93,9 @@ export function checkServerOnlyClient(
 
   const isDesktopRenderer =
     file.includes("apps/desktop/src/renderer") || file.includes("src/renderer");
-  if (!directives.has("use client") && !isDesktopRenderer) return;
+  const isClientBoundary =
+    directives.has("use client") || isDesktopRenderer || isAuthClientFile(normalizedFile);
+  if (!isClientBoundary) return;
 
   // Desktop renderer is treated as client-side: must not import server-only packages.
   // Only better-auth/react (client) via ../lib/auth.ts is allowed — direct @repo/auth is forbidden.
@@ -92,6 +105,22 @@ export function checkServerOnlyClient(
   const isDesktopRendererFile = isDesktopRenderer;
 
   if (imp === "better-auth/react" || imp.startsWith("better-auth/client/")) return;
+  // The auth client entrypoint is browser-safe; the server root stays forbidden.
+  // Desktop keeps its stricter single adapter (`lib/auth.ts` -> better-auth/react).
+  if (!isDesktopRendererFile && isBrowserSafeAuthClientImport(imp)) return;
+
+  // The Better Auth root and its server plugins/adapters are server-only even
+  // though the package as a whole is a vendor dependency.
+  if (basePkg === "better-auth") {
+    findings.push({
+      id: "client-imports-server-only",
+      severity: "HIGH",
+      message: `Client-side file imports the Better Auth server entrypoint: ${imp} - use better-auth/react or better-auth/client`,
+      file,
+      rule: "client-boundary",
+    });
+    return;
+  }
 
   if (imp === "@repo/config/server") {
     findings.push({
@@ -155,21 +184,28 @@ function isOrpcClientAdapter(file: string): boolean {
   return /(?:^|\/)(?:apps\/[^/]+\/)?src\/(?:renderer\/)?lib\/orpc\.[cm]?[jt]sx?$/.test(file);
 }
 
+/** Auth client transports are browser code even without a `use client` directive. */
+function isAuthClientFile(file: string): boolean {
+  return /(?:^|\/)(?:apps\/[^/]+\/)?src\/(?:renderer\/)?lib\/auth-client\.[cm]?[jt]sx?$/.test(file);
+}
+
 function isFeatureServerImport(imp: string, resolvedTarget?: string): boolean {
   const normalized = imp.replace(/\\/g, "/");
+  if (isBrowserSafeAuthClientImport(normalized)) return false;
+  const path = classificationPath(normalized);
   const base = getBasePackage(normalized);
   return (
     FEATURE_SERVER_PACKAGES.has(normalized) ||
     FEATURE_SERVER_PACKAGES.has(base) ||
-    normalized.startsWith("node:") ||
-    normalized.startsWith("bun:") ||
-    normalized === "next/headers" ||
-    normalized === "next/server" ||
-    /(?:^|\/)(?:server|services|db|database)(?:\/|$)/.test(normalized) ||
-    (/(?:^|\/)providers(?:\/|$)/.test(normalized) && !isFeatureProviderViewFile(resolvedTarget)) ||
-    normalized.includes("/billing/providers/") ||
-    normalized.includes("convex/_generated/server") ||
-    normalized === "convex/server" ||
+    path.startsWith("node:") ||
+    path.startsWith("bun:") ||
+    path === "next/headers" ||
+    path === "next/server" ||
+    /(?:^|\/)(?:server|services|db|database)(?:\/|$)/.test(path) ||
+    (/(?:^|\/)providers(?:\/|$)/.test(path) && !isFeatureProviderViewFile(resolvedTarget)) ||
+    path.includes("/billing/providers/") ||
+    path.includes("convex/_generated/server") ||
+    path === "convex/server" ||
     isVendorDirectImport(normalized)
   );
 }
@@ -178,12 +214,15 @@ function isPresentationDataImport(imp: string, resolvedTarget?: string): boolean
   const normalized = imp.replace(/\\/g, "/");
   if (isFeatureServerImport(normalized, resolvedTarget)) return true;
   if (isFeatureRemoteAdapterImport(normalized)) return true;
+  const path = classificationPath(normalized);
 
   return (
-    /(?:^|\/)(?:queries|mutations)(?:\.[cm]?[jt]sx?)?$/.test(normalized) ||
-    /(?:^|\/)lib\/(?:orpc|query-client|auth-client)(?:\.[cm]?[jt]sx?)?$/.test(normalized) ||
-    normalized.includes("convex/_generated/api") ||
-    normalized.includes("/services/") ||
-    (normalized.includes("/providers/") && !isFeatureProviderViewFile(resolvedTarget))
+    /(?:^|\/)(?:queries|mutations)(?:\.[cm]?[jt]sx?)?$/.test(path) ||
+    /(?:^|\/)lib\/(?:orpc|query-client|auth-client|server-functions)(?:\.[cm]?[jt]sx?)?$/.test(
+      path,
+    ) ||
+    path.includes("convex/_generated/api") ||
+    path.includes("/services/") ||
+    (path.includes("/providers/") && !isFeatureProviderViewFile(resolvedTarget))
   );
 }

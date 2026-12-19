@@ -46,6 +46,29 @@ export function utilitiesCssContent(): string {
   outline-style: solid;
   outline-width: 2px;
 }
+
+@utility ui-press {
+  transition: transform var(--duration-fast) var(--ease-standard);
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+@utility ui-lift {
+  transition:
+    transform var(--duration-standard) var(--ease-standard),
+    box-shadow var(--duration-standard) var(--ease-standard),
+    border-color var(--duration-standard) var(--ease-standard);
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--elevation-popover);
+    }
+  }
+  &:active {
+    transform: translateY(0);
+  }
+}
 `;
 }
 
@@ -72,8 +95,113 @@ export function baseContractCssContent(): string {
 `;
 }
 
+/**
+ * Web-only signature layer. Native compositions never import this file, so
+ * pseudo-elements and background images stay off the React Native path.
+ */
+export function webSignatureCssContent(): string {
+  return `@layer components {
+  /* A hairline that fades at both ends so it reads the same in LTR and RTL. */
+  .ui-rule {
+    block-size: 1px;
+    background-image: linear-gradient(to right, transparent, var(--border) 14%, var(--border) 86%, transparent);
+  }
+
+  /* The one chromatic gesture: a prism edge drawn from the chart spectrum. */
+  .ui-spectral {
+    background-image: linear-gradient(100deg, var(--chart-1), var(--chart-3) 52%, var(--chart-4));
+  }
+
+  /* Technical-drawing corner ticks. Two logical corners, no image assets. */
+  .ui-frame {
+    position: relative;
+  }
+  .ui-frame::before,
+  .ui-frame::after {
+    content: "";
+    position: absolute;
+    inline-size: 10px;
+    block-size: 10px;
+    pointer-events: none;
+    border-color: color-mix(in oklch, var(--primary) 55%, transparent);
+  }
+  .ui-frame::before {
+    inset-block-start: -1px;
+    inset-inline-start: -1px;
+    border-block-start: 1px solid;
+    border-inline-start: 1px solid;
+  }
+  .ui-frame::after {
+    inset-block-end: -1px;
+    inset-inline-end: -1px;
+    border-block-end: 1px solid;
+    border-inline-end: 1px solid;
+  }
+
+  /* Ambient spectral bloom behind hero fields and teaching empty states. */
+  .ui-halo {
+    position: relative;
+    isolation: isolate;
+  }
+  .ui-halo::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 44% at 32% 38%, color-mix(in oklch, var(--chart-1) 18%, transparent), transparent 72%),
+      radial-gradient(34% 40% at 66% 42%, color-mix(in oklch, var(--chart-3) 14%, transparent), transparent 74%),
+      radial-gradient(30% 36% at 52% 68%, color-mix(in oklch, var(--chart-4) 12%, transparent), transparent 76%);
+    animation: ui-spectral-drift 26s var(--ease-standard) infinite alternate;
+  }
+
+  /* Shimmer keeps a loading region legible without a second color. */
+  .ui-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+  .ui-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklch, var(--card) 70%, transparent), transparent);
+    animation: ui-shimmer 1.6s var(--ease-standard) infinite;
+  }
+
+  /* One orchestrated entrance per surface, in reading order. */
+  .ui-stagger > * {
+    animation: ui-rise var(--duration-entry) var(--ease-entry) both;
+  }
+  .ui-stagger > *:nth-child(2) { animation-delay: 60ms; }
+  .ui-stagger > *:nth-child(3) { animation-delay: 120ms; }
+  .ui-stagger > *:nth-child(4) { animation-delay: 180ms; }
+  .ui-stagger > *:nth-child(5) { animation-delay: 240ms; }
+  .ui-stagger > *:nth-child(6) { animation-delay: 300ms; }
+}
+
+@keyframes ui-spectral-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); opacity: 0.75; }
+  to { transform: translate3d(3%, 2%, 0) scale(1.1); opacity: 1; }
+}
+
+@keyframes ui-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-halo::before,
+  .ui-shimmer::after,
+  .ui-stagger > * {
+    animation: none;
+  }
+}
+`;
+}
+
 export function webBaseCssContent(): string {
-  return `${baseLayer}\n`;
+  return `${baseLayer}\n${webSignatureCssContent()}`;
 }
 
 export function nativeBaseTsContent(): string {
@@ -136,6 +264,17 @@ export function adapterCssContent(adapter: UiAdapterId): string {
 `;
 }
 
+/**
+ * Portable entrypoint behind `stylesImport`. It deliberately excludes DOM
+ * resets and native composition so any selected adapter can import the base.
+ */
+export function portableStylesIndexCssContent(): string {
+  return `@import "./theme.css";
+@import "./utilities.css";
+@import "./base.contract.css";
+`;
+}
+
 export function compatibilityThemeCssContent(): string {
   return `/* Compatibility entrypoint. The OKLCH --background tokens and @theme inline mapping live in styles/theme.css. */
 @import "./styles/theme.css";
@@ -150,6 +289,14 @@ export function designStyleSources(
   const hasWeb = adapters.some((adapter) => webAdapters.has(adapter));
   const hasNative = selected.has("expo");
   const sources: DesignStyleSource[] = [
+    {
+      id: "composition.portable",
+      kind: "composition",
+      path: `${layout.stylesRoot}/index.css`,
+      importPath: layout.stylesImport,
+      content: portableStylesIndexCssContent(),
+      adapter: null,
+    },
     {
       id: "tokens.theme",
       kind: "tokens",

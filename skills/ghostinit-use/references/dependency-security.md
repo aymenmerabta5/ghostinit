@@ -48,7 +48,9 @@ boundary. Unsupported ranges, prereleases, downgrades, and incompatible changes
 are not silently widened. There is no `--latest` fallback.
 
 All resolved releases must satisfy the existing seven-day (`604800` second)
-minimum age and public-registry integrity policy. The exclusion list stays empty.
+minimum age and public-registry integrity policy. Exclusions are limited to the
+exact reviewed, expiry-bound entries in the typed supply-chain policy (empty
+unless one is selected); an automatic repair never adds one.
 A published security fix younger than seven days remains blocked until eligible;
 report that blocker. Review any incompatible upgrade as separate authorized work.
 Existing reviewed patches count only after the canonical installed audit proves

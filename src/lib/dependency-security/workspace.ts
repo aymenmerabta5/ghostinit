@@ -4,7 +4,7 @@ import { isSecurityManifestPath } from "../../domain/dependency-security/resolut
 import { FsTransaction } from "../fs.js";
 import { validateManifestDependencies, validateSecurityBunfig } from "./configuration.js";
 import type { DependencySecurityPolicy } from "./runtime-types.js";
-import { invalid, isRecord, parseJson, record } from "./validation.js";
+import { invalid, isRecord, parseJson, record, sameFilesystemPath } from "./validation.js";
 
 export const SECURITY_JOURNAL_PATH = ".ghostinit/security-installation.json";
 const FORBIDDEN = new Set([
@@ -104,7 +104,11 @@ export async function snapshotSecurityWorkspace(
 ): Promise<SecurityWorkspaceSnapshot> {
   const root = resolve(cwd);
   const info = await lstat(root);
-  if (!info.isDirectory() || info.isSymbolicLink() || (await realpath(root)) !== root)
+  if (
+    !info.isDirectory() ||
+    info.isSymbolicLink() ||
+    !sameFilesystemPath(await realpath(root), root)
+  )
     invalid("project root must be a canonical directory");
   const files = new Map<string, string | null>();
   const read = async (path: string): Promise<string | null> => {

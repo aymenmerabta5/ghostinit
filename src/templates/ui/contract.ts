@@ -4,6 +4,8 @@ import { contractFoundation } from "./contract-foundation.js";
 import type { ResolvedDesignSystemApp, ResolvedUiLayout, UiAdapterId } from "./layout.js";
 import { designStyleSources, type DesignStyleSource } from "./styles.js";
 
+export const designSystemContractPath = ".ghostinit/design-system-contract.json";
+
 function sha256(content: string): string {
   return createHash("sha256").update(content).digest("hex");
 }
@@ -138,7 +140,60 @@ export function designSystemContractFiles(
   contract: Record<string, unknown>,
 ): TemplateFile[] {
   return [
-    file(".ghostinit/design-system-contract.json", designSystemContractJsonContent(contract)),
+    file(designSystemContractPath, designSystemContractJsonContent(contract)),
     file(layout.contractPath, designSystemContractModuleContent(contract)),
   ];
+}
+
+export interface ReattestedDesignSystemContract {
+  readonly contractJson: string;
+  readonly modulePath: string;
+  readonly moduleContent: string;
+}
+
+/**
+ * Rebind fixture source hashes to the bytes the generation pipeline actually
+ * ships. Templates are formatted after rendering, so a hash taken at template
+ * time would attest pre-format CSS while the emitted file is formatted. The
+ * caller supplies the final content of every planned path. Returns null when
+ * the document is not a contract, has no typed mirror, or is already accurate.
+ */
+export function reattestDesignSystemContract(
+  contractJson: string,
+  contentByPath: ReadonlyMap<string, string>,
+): ReattestedDesignSystemContract | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(contractJson);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const contract = parsed as Record<string, unknown>;
+  if (!Array.isArray(contract.fixtures)) return null;
+  const layout = contract.layout as Record<string, unknown> | undefined;
+  const modulePath = typeof layout?.contractPath === "string" ? layout.contractPath : null;
+  if (!modulePath) return null;
+
+  let changed = false;
+  const fixtures = contract.fixtures.map((fixture: unknown) => {
+    if (!fixture || typeof fixture !== "object" || Array.isArray(fixture)) return fixture;
+    const entry = fixture as Record<string, unknown>;
+    const source = entry.source;
+    if (typeof source !== "string" || typeof entry.sourceHash !== "string") return fixture;
+    const content = contentByPath.get(source);
+    if (content === undefined) return fixture;
+    const sourceHash = sha256(content);
+    if (sourceHash === entry.sourceHash) return fixture;
+    changed = true;
+    return { ...entry, sourceHash };
+  });
+  if (!changed) return null;
+
+  const next = { ...contract, fixtures };
+  return {
+    contractJson: designSystemContractJsonContent(next),
+    modulePath,
+    moduleContent: designSystemContractModuleContent(next),
+  };
 }

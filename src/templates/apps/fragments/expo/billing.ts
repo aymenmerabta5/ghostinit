@@ -3,6 +3,17 @@ import { billingClientProviderOptions } from "../billing/client-capabilities.js"
 import { nativeI18nTemplate } from "../native-i18n.js";
 import { manualMobileContent, manualMobilePageContent } from "../../../billing/ui/manual/mobile.js";
 
+/**
+ * Manual-only Expo billing reuses the manual page composition as the feature
+ * screen so the route stays a thin re-export like every other billing config.
+ */
+export function expoManualBillingScreenContent(hasI18n = false): string {
+  return manualMobilePageContent("single", hasI18n).replace(
+    "export default function BillingScreen",
+    "export function BillingScreen",
+  );
+}
+
 export function expoBillingContent(
   mode: "monorepo" | "single" = "monorepo",
   selectedProviders: readonly BillingProviderName[] = [],
@@ -142,7 +153,7 @@ ${i18n.hookLine}
   const [linkPrice, setLinkPrice] = React.useState("");
   const subscriptions = React.useMemo(() => snapshot.data?.subscriptions.flatMap((value) => subscriptionView(value) ?? []) ?? [], [snapshot.data]);
   const invoices = React.useMemo(() => snapshot.data?.invoices.flatMap((value) => invoiceView(value) ?? []) ?? [], [snapshot.data]);
-  const role = applicationIdentity.data?.user?.role ?? "";
+  const role = applicationIdentity.data?.user?.banned ? null : applicationIdentity.data?.user?.role;
   const isAdmin = role === "admin" || role === "superAdmin";
   const busy = checkout.isPending || portal.isPending || paymentLink.isPending;
 
@@ -190,18 +201,63 @@ ${i18n.hookLine}
   }
 
   return (
-    <ScrollView className="flex-1 bg-background">
-      <View className="w-full max-w-[960px] self-center gap-5 p-5">
-        <View className="flex-row items-center justify-between"><View className="gap-1"><Text className="text-2xl font-bold tracking-tight">${i18n.child("title", "Billing")}</Text><Text className="text-sm text-muted-foreground">${i18n.child("mobileDescription", "Secure checkout and account billing through the typed application API.")}</Text></View><Link href="/dashboard" asChild><Button variant="outline"><Text>${i18n.child("dashboard", "Dashboard")}</Text></Button></Link></View>
+    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="pb-12">
+      <View className="w-full max-w-[960px] self-center gap-6 px-5 pt-6">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="min-w-0 flex-1 gap-1">
+            <Text accessibilityRole="header" className="text-[26px] font-semibold leading-tight tracking-tight">${i18n.child("title", "Billing")}</Text>
+            <Text className="text-sm leading-5 text-muted-foreground">${i18n.child("mobileDescription", "Secure checkout and account billing through the typed application API.")}</Text>
+          </View>
+          <Link href="/dashboard" asChild><Button variant="ghost" size="sm"><Text>${i18n.child("dashboard", "Dashboard")}</Text></Button></Link>
+        </View>
         {actionError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>{actionError}</AlertDescription></Alert> : null}
         {snapshot.error ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>${i18n.child("dataUnavailable", "Billing data is unavailable")}</AlertDescription></Alert> : null}
-        {!isAuthenticated ? <Card><CardHeader><CardTitle>${i18n.child("signInRequired", "Sign in required")}</CardTitle><CardDescription>${i18n.child("signInDescription", "Billing data and actions are actor-owned.")}</CardDescription></CardHeader></Card> : null}
+        {!isAuthenticated ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>${i18n.child("signInRequired", "Sign in required")}</CardTitle>
+              <CardDescription>${i18n.child("signInDescription", "Billing data and actions are actor-owned.")}</CardDescription>
+            </CardHeader>
+          </Card>
+        ) : null}
         ${hasManual ? "<ManualMobilePayments />" : ""}
         <View className="gap-3">
-          {SELECTED_PROVIDERS.map((provider) => <Card key={provider.id}><CardHeader><CardTitle>{provider.label}</CardTitle><CardDescription>${i18n.child("providerDescription", "Only server-selected provider capabilities are exposed.")}</CardDescription></CardHeader><CardContent className="gap-3"><View className="flex-row flex-wrap gap-2"><Button disabled={!isAuthenticated || busy} onPress={() => startCheckout(provider.id)}><Text>${i18n.child("startCheckout", "Start checkout")}</Text></Button>{provider.portal ? <Button variant="outline" disabled={!isAuthenticated || busy} onPress={() => openPortal(provider.id)}><Text>${i18n.child("openPortal", "Open portal")}</Text></Button> : null}</View>{provider.paymentLink ? isAdmin ? <View className="gap-2"><Text className="text-sm font-medium">${i18n.child("paymentLinkName", "Payment-link name")}</Text><Input accessibilityLabel={${i18n.value("paymentLinkName", "Payment-link name")}} value={linkName} onChangeText={setLinkName} placeholder={${i18n.value("paymentLinkName", "Payment-link name")}} /><Text className="text-sm font-medium">${i18n.child("providerPriceId", "Provider price ID")}</Text><Input accessibilityLabel={${i18n.value("providerPriceId", "Provider price ID")}} value={linkPrice} onChangeText={setLinkPrice} placeholder={${i18n.value("providerPriceId", "Provider price ID")}} autoCapitalize="none" /><Button variant="outline" disabled={busy} onPress={() => createPaymentLink(provider.id)}><Text>${i18n.child("createPaymentLink", "Create payment link")}</Text></Button></View> : <Text className="text-xs text-muted-foreground">${i18n.child("adminPaymentLinks", "Merchant administrators can create payment links.")}</Text> : null}</CardContent></Card>)}
+          {SELECTED_PROVIDERS.map((provider) =>
+            <Card key={provider.id}>
+              <CardHeader>
+                <CardTitle>{provider.label}</CardTitle>
+                <CardDescription>${i18n.child("providerDescription", "Only server-selected provider capabilities are exposed.")}</CardDescription>
+              </CardHeader>
+              <CardContent className="gap-3">
+                <View className="flex-row flex-wrap gap-2">
+                  <Button disabled={!isAuthenticated || busy} onPress={() => startCheckout(provider.id)}><Text>${i18n.child("startCheckout", "Start checkout")}</Text></Button>
+                  {provider.portal ? <Button variant="outline" disabled={!isAuthenticated || busy} onPress={() => openPortal(provider.id)}><Text>${i18n.child("openPortal", "Open portal")}</Text></Button> : null}
+                </View>
+                {provider.paymentLink ? isAdmin ? (
+                  <View className="gap-2">
+                    <Text className="text-sm font-medium">${i18n.child("paymentLinkName", "Payment-link name")}</Text>
+                    <Input accessibilityLabel={${i18n.value("paymentLinkName", "Payment-link name")}} value={linkName} onChangeText={setLinkName} placeholder={${i18n.value("paymentLinkName", "Payment-link name")}} />
+                    <Text className="text-sm font-medium">${i18n.child("providerPriceId", "Provider price ID")}</Text>
+                    <Input accessibilityLabel={${i18n.value("providerPriceId", "Provider price ID")}} value={linkPrice} onChangeText={setLinkPrice} placeholder={${i18n.value("providerPriceId", "Provider price ID")}} autoCapitalize="none" />
+                    <Button variant="outline" disabled={busy} onPress={() => createPaymentLink(provider.id)}><Text>${i18n.child("createPaymentLink", "Create payment link")}</Text></Button>
+                  </View>
+                ) : <Text className="text-xs leading-4 text-muted-foreground">${i18n.child("adminPaymentLinks", "Merchant administrators can create payment links.")}</Text> : null}
+              </CardContent></Card>)}
         </View>
-        <Card><CardHeader><CardTitle>${i18n.child("subscriptions", "Subscriptions")}</CardTitle><CardDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</CardDescription></CardHeader><CardContent className="gap-2">{snapshot.isPending ? <ActivityIndicator accessibilityLabel={${i18n.value("loadingSubscriptions", "Loading subscriptions")}} /> : subscriptions.length === 0 ? snapshot.error ? null : <Text className="text-sm text-muted-foreground">${i18n.child("noSubscriptionsTitle", "No subscriptions yet.")}</Text> : subscriptions.map((item) => <View key={item.id} className="flex-row items-center justify-between rounded-lg border border-border px-3 py-2"><View className="gap-1"><Text className="text-sm">{item.provider}</Text>{item.currentPeriodEnd ? <Text className="text-xs text-muted-foreground">${renews}</Text> : null}</View><Badge variant={item.status === "past_due" ? "destructive" : "secondary"}><Text className="text-xs">{formatBillingSubscriptionStatus(item.status${hasI18n ? ", t" : ""})}</Text></Badge></View>)}</CardContent></Card>
-        <Card><CardHeader><CardTitle>${i18n.child("invoices", "Invoices")}</CardTitle><CardDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</CardDescription></CardHeader><CardContent className="gap-2">{snapshot.isPending ? <ActivityIndicator accessibilityLabel={${i18n.value("invoices", "Invoices")}} /> : invoices.length === 0 ? snapshot.error ? null : <Text className="text-sm text-muted-foreground">${i18n.child("noInvoices", "No invoices yet.")}</Text> : invoices.map((item) => <View key={item.id} className="flex-row items-center justify-between rounded-lg border border-border px-3 py-2"><Text className="text-sm">{item.provider} · {formatBillingInvoiceAmount(item, locale)}</Text><Badge variant={item.paid ? "secondary" : "destructive"}><Text className="text-xs">{formatBillingInvoiceStatus(item.status${hasI18n ? ", t" : ""})}</Text></Badge></View>)}</CardContent></Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>${i18n.child("subscriptions", "Subscriptions")}</CardTitle>
+            <CardDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</CardDescription>
+          </CardHeader>
+          <CardContent className="gap-2">{snapshot.isPending ? <ActivityIndicator accessibilityLabel={${i18n.value("loadingSubscriptions", "Loading subscriptions")}} /> : subscriptions.length === 0 ? snapshot.error ? null : <Text className="text-sm leading-5 text-muted-foreground">${i18n.child("noSubscriptionsTitle", "No subscriptions yet.")}</Text> : subscriptions.map((item) => <View key={item.id} className="flex-row items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-3 py-2.5"><View className="min-w-0 flex-1 gap-0.5"><Text className="text-sm font-medium">{item.provider}</Text>{item.currentPeriodEnd ? <Text className="text-xs text-muted-foreground">${renews}</Text> : null}</View><Badge variant={item.status === "past_due" ? "destructive" : "secondary"}><Text className="text-xs">{formatBillingSubscriptionStatus(item.status${hasI18n ? ", t" : ""})}</Text></Badge></View>)}</CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>${i18n.child("invoices", "Invoices")}</CardTitle>
+            <CardDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</CardDescription>
+          </CardHeader>
+          <CardContent className="gap-2">{snapshot.isPending ? <ActivityIndicator accessibilityLabel={${i18n.value("invoices", "Invoices")}} /> : invoices.length === 0 ? snapshot.error ? null : <Text className="text-sm leading-5 text-muted-foreground">${i18n.child("noInvoices", "No invoices yet.")}</Text> : invoices.map((item) => <View key={item.id} className="flex-row items-center justify-between gap-3 rounded-lg border border-border/70 bg-background px-3 py-2.5"><View className="min-w-0 flex-1 gap-0.5"><Text className="text-sm font-medium">{item.provider}</Text><Text className="text-xs text-muted-foreground">{formatBillingInvoiceAmount(item, locale)}</Text></View><Badge variant={item.paid ? "secondary" : "destructive"}><Text className="text-xs">{formatBillingInvoiceStatus(item.status${hasI18n ? ", t" : ""})}</Text></Badge></View>)}</CardContent>
+        </Card>
         <Button variant="outline" disabled={!isAuthenticated || snapshot.isFetching} onPress={() => void snapshot.refetch()}><Text>${i18n.child("refresh", "Refresh billing")}</Text></Button>
       </View>
     </ScrollView>

@@ -5,9 +5,62 @@
 import { ExitCode } from "../lib/errors.js";
 import { loadState } from "../lib/state.js";
 import { lockPath } from "../lib/lock.js";
-import { existsSync } from "node:fs";
+import { lstat, readFile } from "node:fs/promises";
 import { envelope, printJson } from "../lib/json.js";
 import type { GlobalOptions } from "./types.js";
+
+/**
+ * Mirrors the default lease TTL in `src/lib/lock.ts`. Status is read-only and
+ * must not import the lease protocol's private constants; an owner file whose
+ * mtime heartbeat is older than this is takeover-eligible, not active.
+ */
+const LOCK_TTL_MS = 5 * 60 * 1000;
+
+export interface ProjectLockStatus {
+  exists: boolean;
+  state: "absent" | "active" | "stale" | "unreadable";
+  takeoverEligible: boolean;
+  ageMs?: number;
+  expiresInMs?: number;
+  owner?: { pid?: number; startTime?: string; host?: string };
+}
+
+/** Read-only view of the lock protocol's takeover eligibility. */
+export async function inspectProjectLock(root: string): Promise<ProjectLockStatus> {
+  const file = lockPath(root);
+  let metadata;
+  try {
+    metadata = await lstat(file);
+  } catch (error) {
+    if ((error as { code?: string })?.code === "ENOENT") {
+      return { exists: false, state: "absent", takeoverEligible: false };
+    }
+    return { exists: true, state: "unreadable", takeoverEligible: false };
+  }
+  const ageMs = Math.max(0, Date.now() - metadata.mtimeMs);
+  const takeoverEligible = ageMs > LOCK_TTL_MS;
+  let owner: ProjectLockStatus["owner"];
+  try {
+    const parsed = JSON.parse(await readFile(file, "utf8")) as Record<string, unknown>;
+    if (parsed && typeof parsed === "object") {
+      owner = {
+        ...(typeof parsed.pid === "number" ? { pid: parsed.pid } : {}),
+        ...(typeof parsed.startTime === "string" ? { startTime: parsed.startTime } : {}),
+        ...(typeof parsed.host === "string" ? { host: parsed.host } : {}),
+      };
+    }
+  } catch {
+    // A malformed owner file is still governed by its heartbeat mtime.
+  }
+  return {
+    exists: true,
+    state: takeoverEligible ? "stale" : "active",
+    takeoverEligible,
+    ageMs,
+    expiresInMs: Math.max(0, LOCK_TTL_MS - ageMs),
+    ...(owner && Object.keys(owner).length > 0 ? { owner } : {}),
+  };
+}
 
 interface StatusReport {
   project: string;
@@ -16,6 +69,10 @@ interface StatusReport {
   modules: string[];
   generatedAt: string;
   lockActive: boolean;
+  lockState?: ProjectLockStatus["state"];
+  lockAgeMs?: number;
+  lockExpiresInMs?: number;
+  lockOwner?: ProjectLockStatus["owner"];
   // verbose fields
   mode?: string;
   framework?: string;
@@ -41,7 +98,10 @@ interface StatusReport {
 export async function statusCommand(_args: string[], options: GlobalOptions): Promise<number> {
   const start = Date.now();
   const state = await loadState(options.cwd);
-  const lockActive = existsSync(lockPath(options.cwd));
+  // A stale owner file is takeover-eligible, not an active lease. Reporting it
+  // as active makes operators wait for a lock that acquireLock would replace.
+  const lock = await inspectProjectLock(options.cwd);
+  const lockActive = lock.state === "active" || lock.state === "unreadable";
 
   const isVerbose = Boolean(options.verbose);
   const isList = Boolean(options.list);
@@ -53,6 +113,10 @@ export async function statusCommand(_args: string[], options: GlobalOptions): Pr
     modules: state?.modules ?? [],
     generatedAt: state?.generatedAt ?? "",
     lockActive,
+    lockState: lock.state,
+    lockAgeMs: lock.ageMs,
+    lockExpiresInMs: lock.expiresInMs,
+    lockOwner: lock.owner,
     stateSchemaVersion: state?.schemaVersion,
     sourceStateVersion: state?.sourceVersion,
     configChanged: state?.configChanged,
@@ -145,7 +209,11 @@ export async function statusCommand(_args: string[], options: GlobalOptions): Pr
       options.logger.info(`Generated at: ${report.generatedAt || "unknown"}`);
     }
     options.logger.info(`Modules: ${(report.modules || []).join(", ") || "none"}`);
-    options.logger.info(`Lock active: ${report.lockActive}`);
+    options.logger.info(
+      report.lockState === "stale"
+        ? `Lock: stale (takeover-eligible, ${Math.ceil((report.lockAgeMs ?? 0) / 1000)}s old)`
+        : `Lock active: ${report.lockActive}`,
+    );
     if (isVerbose) {
       options.logger.info(`Run with --json for full machine-readable output`);
     }

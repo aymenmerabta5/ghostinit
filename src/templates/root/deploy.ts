@@ -1,4 +1,4 @@
-// @allow-long 750: deployment matrix keeps Docker, Fly, runtime-loader, and process supervision semantics together
+// @allow-long 774: deployment matrix keeps Docker, Fly, runtime-loader, and process supervision semantics together
 import type {
   AppName,
   DatabaseProvider,
@@ -6,6 +6,7 @@ import type {
   FrameworkName,
   ProjectMode,
 } from "../../lib/addons.js";
+import { ENV_PLACEHOLDERS } from "../../lib/env-manifest.js";
 import { file, type TemplateFile } from "../shared.js";
 import * as v from "../versions.js";
 import { productionProcessSupervisorContent } from "./process-supervisor.js";
@@ -172,17 +173,22 @@ function run(args) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+// turbo.json does not declare VERCEL, yet the harness preset and the skipped
+// standalone Agent build branch on it. Loose env mode hashes the complete
+// environment so local and Vercel builds never share a cache entry.
+const cacheEnvironment = process.env.VERCEL ? ["--env-mode=loose"] : [];
+
 // Next/withEve owns its service build on Vercel. Every other hosted Agent
 // topology needs the standalone agent artifact before the web build starts.
 if (HAS_HOSTED_HARNESS && (!process.env.VERCEL || FRAMEWORK === "tanstack-start")) {
-  run(["x", "--no-install", "turbo", "run", "build", "--filter=" + HARNESS_PACKAGE_NAME]);
+  run(["x", "--no-install", "turbo", "run", "build", ...cacheEnvironment, "--filter=" + HARNESS_PACKAGE_NAME]);
 }
 
 // Deploying the web host must never package sibling Expo/Electron clients.
 // The trailing ellipsis includes the web package's complete dependency closure.
 const filters = ["--filter=web..."];
 if (HAS_HOSTED_HARNESS) filters.push("--filter=!" + HARNESS_PACKAGE_NAME);
-run(["x", "--no-install", "turbo", "run", "build", ...filters]);
+run(["x", "--no-install", "turbo", "run", "build", ...cacheEnvironment, ...filters]);
 `;
 }
 
@@ -206,7 +212,6 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const ROOT_NODE_MODULES = join(ROOT, "node_modules");
 const NATIVE_ONLY_NAMES = new Set([
-  "@better-auth/expo",
   "electron",
   "electron-builder",
   "electron-store",
@@ -224,10 +229,39 @@ const NATIVE_ONLY_PREFIXES = [
   "expo-",
   "react-native-",
 ];
+// Native-oriented packages that are nonetheless safe in the web server graph:
+// @better-auth/expo is a Better Auth plugin imported by @repo/auth's server entry
+// when a mobile client shares the workspace. Bun's hoisted install can place it
+// in the web dependency closure even though only native workspaces use its
+// clients. Each allowance is accepted only while the root or a workspace
+// manifest declares it as a runtime dependency; a stray copy still fails the
+// boundary.
+const WORKSPACE_SERVER_ALLOWANCES = new Set(["@better-auth/expo"]);
 
 function fail(message) {
   console.error(message);
   process.exit(1);
+}
+
+function declaredWorkspaceDependencies() {
+  const declared = new Set();
+  const manifestPaths = [join(ROOT, "package.json")];
+  for (const parent of ["apps", "packages", "tooling"]) {
+    const parentRoot = join(ROOT, parent);
+    if (!existsSync(parentRoot)) continue;
+    for (const workspace of readdirSync(parentRoot, { withFileTypes: true })) {
+      if (!workspace.isDirectory()) continue;
+      manifestPaths.push(join(parentRoot, workspace.name, "package.json"));
+    }
+  }
+  for (const manifestPath of manifestPaths) {
+    if (!existsSync(manifestPath)) continue;
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+      for (const name of Object.keys(manifest[field] ?? {})) declared.add(name);
+    }
+  }
+  return declared;
 }
 
 function packageManifests(packageRoot) {
@@ -279,7 +313,9 @@ for (const packageRoot of packageRoots) {
   }
 }
 
+const workspaceDeclarations = declaredWorkspaceDependencies();
 const nativeOnly = new Set();
+const undeclaredAllowances = new Set();
 for (const manifest of manifests) {
   if (!existsSync(manifest)) continue;
   const parsed = JSON.parse(readFileSync(manifest, "utf8"));
@@ -293,12 +329,21 @@ for (const manifest of manifests) {
   ) {
     nativeOnly.add(name);
   }
+  if (WORKSPACE_SERVER_ALLOWANCES.has(name) && !workspaceDeclarations.has(name)) {
+    undeclaredAllowances.add(name);
+  }
 }
 
 if (nativeOnly.size > 0) {
   fail(
     "Web runtime dependency boundary contains native-only packages: " +
       [...nativeOnly].sort().join(", "),
+  );
+}
+if (undeclaredAllowances.size > 0) {
+  fail(
+    "Web runtime dependency boundary contains native-oriented packages with no workspace declaration: " +
+      [...undeclaredAllowances].sort().join(", "),
   );
 }
 `;
@@ -366,7 +411,7 @@ function dockerfileContent(
       ? `RUN mkdir -p ${writablePaths.join(" ")} && chown -R ${runtimeUser} ${writablePaths.join(" ")}\n`
       : "";
   const harnessRuntimeEnv = hasHostedWebHarness(profile)
-    ? "ENV EVE_NEXT_PRODUCTION_PORT=4274\n"
+    ? `ENV EVE_NEXT_PRODUCTION_PORT=${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT}\n`
     : "";
   const storageRuntimeEnv = hasPersistentPostgresStorage(profile)
     ? "ENV UPLOADS_DIR=/app/data/uploads\n"
@@ -404,6 +449,9 @@ ${lockfileGuard}
 ${lockAudit}
 RUN bun install --frozen-lockfile
 
+# BuildKit excludes secret contents from the layer cache key. This argument is
+# referenced by the build step so a changed value invalidates that layer.
+ARG GHOSTINIT_BUILD_CONFIG_DIGEST=unset
 ${dockerBuildInstruction(deploymentBuildCommand(profile))}
 ${productionInstall}${nativeApplicationPrune}
 
@@ -441,6 +489,9 @@ ${lockfileGuard}
 ${lockAudit}
 RUN bun install --frozen-lockfile
 
+# BuildKit excludes secret contents from the layer cache key. This argument is
+# referenced by the build step so a changed value invalidates that layer.
+ARG GHOSTINIT_BUILD_CONFIG_DIGEST=unset
 ${dockerBuildInstruction(deploymentBuildCommand(profile))}
 ${productionInstall}${nativeApplicationPrune}
 
@@ -497,6 +548,8 @@ apps/*/out
 **/.ghostinit.lock
 .env*
 **/.env*
+.dev.vars*
+**/.dev.vars*
 .npmrc
 **/.npmrc
 .netrc
@@ -511,9 +564,10 @@ function flyTomlContent(projectName: string, profile: DeploymentProfile): string
   const hasWeb = profile.apps.includes("web");
   const hostedHarness = hasHostedWebHarness(profile);
   const keepsHarnessSchedulesWarm = hostedHarness;
-  const pdfMachineLimit = profile.pdf
-    ? `  # PDF admission is process-local; keep the application at one machine until a shared adapter is configured.
-  max_machines_running = 1
+  const pdfReplicaGuidance = profile.pdf
+    ? `  # PDF admission is process-local. fly.toml cannot cap the machine count:
+  # deploy with \`fly deploy --ha=false\` and keep one app machine with
+  # \`fly scale count app=1\` until a shared transactional adapter is configured.
 `
     : "";
   const processes = hostedHarness
@@ -537,7 +591,7 @@ function flyTomlContent(projectName: string, profile: DeploymentProfile): string
   auto_stop_machines = ${keepsHarnessSchedulesWarm ? "false" : "true"}
   auto_start_machines = true
   min_machines_running = ${keepsHarnessSchedulesWarm ? "1" : "0"}
-${pdfMachineLimit}  processes = ["app"]
+${pdfReplicaGuidance}  processes = ["app"]
 
 [http_service.concurrency]
   type = "connections"
@@ -555,6 +609,8 @@ ${pdfMachineLimit}  processes = ["app"]
     : "";
   const harnessMount = hostedHarness
     ? `
+# Fly mounts a fresh volume root-owned while the image runs as 1000:1000.
+# Run the one-time chown Machine from docs/FLY_DEPLOYMENT.md before deploying.
 [[mounts]]
   source = "harness_workflow_data"
   destination = "${harnessWorkflowDataPath(profile)}"
@@ -562,7 +618,9 @@ ${pdfMachineLimit}  processes = ["app"]
   processes = ["app"]
 `
     : "";
-  const harnessEnvironment = hostedHarness ? '  EVE_NEXT_PRODUCTION_PORT = "4274"\n' : "";
+  const harnessEnvironment = hostedHarness
+    ? `  EVE_NEXT_PRODUCTION_PORT = "${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT}"\n`
+    : "";
   return `app = "${sanitized}"
 primary_region = "iad"
 kill_signal = "SIGTERM"
@@ -583,22 +641,32 @@ ${harnessMount}${webService}
 `;
 }
 
+function vercelCommandPrefix(profile: DeploymentProfile): string {
+  // Vercel runs install and build from the configured Root Directory. In a
+  // monorepo that is apps/web, while bun.lock, the shared guard, and the Turbo
+  // graph live at the repository root, so commands return there first.
+  return profile.mode === "monorepo" ? "cd ../.. && " : "";
+}
+
 function vercelJsonContent(runtime: "node" | "bun", profile: DeploymentProfile): string {
   const isTanStack = profile.framework === "tanstack-start";
+  // Vercel ranks package.json engines over bunVersion. The generated web
+  // manifest (Next monorepo) and the single-mode root manifest declare
+  // engines.node when the Agent is enabled, so bunVersion there would advertise
+  // a Bun function runtime Vercel does not select. Install/build stay Bun-managed.
+  const manifestPinsNode =
+    profile.agent === true && (profile.mode === "single" || profile.framework === "nextjs");
+  const selectsBunFunctionRuntime = runtime === "bun" && !manifestPinsNode;
   return JSON.stringify(
     {
       $schema: "https://openapi.vercel.sh/vercel.json",
       framework: isTanStack ? null : "nextjs",
-      ...(runtime === "bun" ? { bunVersion: vercelBunRuntimeSelector() } : {}),
-      buildCommand: vercelGuardedBunCommand(deploymentBuildCommand(profile)),
-      installCommand: vercelGuardedInstallCommand(),
-      outputDirectory: isTanStack
-        ? profile.mode === "single"
-          ? ".vercel/output"
-          : "apps/web/.vercel/output"
-        : profile.mode === "single"
-          ? ".next"
-          : "apps/web/.next",
+      ...(selectsBunFunctionRuntime ? { bunVersion: vercelBunRuntimeSelector() } : {}),
+      buildCommand: `${vercelCommandPrefix(profile)}${vercelGuardedBunCommand(deploymentBuildCommand(profile))}`,
+      installCommand: `${vercelCommandPrefix(profile)}${vercelGuardedInstallCommand()}`,
+      // Relative to the Vercel Root Directory: apps/web in a monorepo, the
+      // repository root in single mode.
+      outputDirectory: isTanStack ? ".vercel/output" : ".next",
     },
     null,
     2,
@@ -686,7 +754,10 @@ export function deployFiles(
       ...operationalHealthFiles,
       file("Dockerfile", dockerfileContent(projectName, runtime, profile)),
       file(".dockerignore", dockerignoreContent()),
-      file("compose.production.yml", productionComposeContent(projectName, workflowPath)),
+      file(
+        "compose.production.yml",
+        productionComposeContent(projectName, workflowPath, profile.database),
+      ),
       file(
         "docs/DOCKER_DEPLOYMENT.md",
         dockerDeploymentGuideContent(
@@ -694,6 +765,8 @@ export function deployFiles(
           v.runtime.bun,
           workflowPath,
           requiresSingleReplica,
+          profile.database,
+          profile.auth !== false,
         ),
       ),
     ];
@@ -712,7 +785,20 @@ export function deployFiles(
       file("fly.toml", flyTomlContent(projectName, profile)),
       file(
         "docs/FLY_DEPLOYMENT.md",
-        flyDeploymentGuideContent(v.runtime.bun, requiresSingleReplica),
+        flyDeploymentGuideContent(
+          v.runtime.bun,
+          requiresSingleReplica,
+          profile.database,
+          projectName,
+          workflowPath,
+          profile.auth !== false,
+          {
+            framework: profile.framework,
+            notifications: profile.notifications,
+            cache: profile.cache,
+            agent: profile.agent,
+          },
+        ),
       ),
     ];
   }
@@ -720,17 +806,23 @@ export function deployFiles(
     return [
       ...supportFiles,
       ...harnessLifecycleFiles,
+      // Root start/start:production scripts reference this supervisor for
+      // Agent, jobs, and storage profiles even when Vercel does not execute it.
+      ...productionFiles,
       ...buildFiles,
       ...lockfileGuardFiles,
-      file("vercel.json", vercelJsonContent(runtime, profile)),
-      ...(runtime === "bun"
-        ? [
-            file(
-              "docs/VERCEL_DEPLOYMENT.md",
-              vercelDeploymentGuideContent(vercelBunRuntimeSelector(), v.runtime.bun),
-            ),
-          ]
-        : []),
+      file(
+        profile.mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json",
+        vercelJsonContent(runtime, profile),
+      ),
+      file(
+        "docs/VERCEL_DEPLOYMENT.md",
+        vercelDeploymentGuideContent(
+          runtime === "bun" ? vercelBunRuntimeSelector() : undefined,
+          v.runtime.bun,
+          profile,
+        ),
+      ),
     ];
   }
   return [...supportFiles, ...harnessLifecycleFiles, ...productionFiles];

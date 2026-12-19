@@ -104,7 +104,7 @@ const MINIMUM_RELEASE_AGE_SECONDS = 604800;
 // Exact package@version exceptions. Bun's install exclusion is name-based, so
 // the lock verifier below rejects every resolution outside these exact pins.
 const RELEASE_AGE_EXCEPTIONS = new Map<string, { version: string; expiresAt: string }>([
-  ["cross-spawn", { version: "7.1.2", expiresAt: "2026-12-19T00:00:00.000Z" }],
+
 ]);
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
 const LOCK_EVIDENCE_PATH = "dependency-lock-evidence.json";

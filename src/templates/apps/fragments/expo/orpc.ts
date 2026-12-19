@@ -27,12 +27,13 @@ function getBaseUrl(): string {
     if (!value) continue;
     try {
       const parsed = new URL(value);
-      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && !parsed.username && !parsed.password) {
+      const loopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]";
+      if ((parsed.protocol === "https:" || (parsed.protocol === "http:" && loopback)) && !parsed.username && !parsed.password) {
         return parsed.toString().replace(/\\/$/, "");
       }
     } catch {}
   }
-  throw new Error("EXPO_PUBLIC_API_URL must be a trusted HTTP(S) API URL");
+  throw new Error("EXPO_PUBLIC_API_URL must use HTTPS or a loopback development origin");
 }
 
 export const authClient = createAuthClient({
@@ -94,12 +95,13 @@ function getBaseUrl(): string {
     if (!value) continue;
     try {
       const parsed = new URL(value);
-      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && !parsed.username && !parsed.password) {
+      const loopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]";
+      if ((parsed.protocol === "https:" || (parsed.protocol === "http:" && loopback)) && !parsed.username && !parsed.password) {
         return parsed.toString().replace(/\\/$/, "");
       }
     } catch {}
   }
-  throw new Error("EXPO_PUBLIC_API_URL must be a trusted HTTP(S) API URL");
+  throw new Error("EXPO_PUBLIC_API_URL must use HTTPS or a loopback development origin");
 }
 
 const link = new RPCLink({

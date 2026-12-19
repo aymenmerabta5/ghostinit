@@ -17,7 +17,7 @@ function profileCard(): string {
   return `"use client";
 import type * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { useProfileIdentity } from "./use-profile-identity";
@@ -29,7 +29,21 @@ export function ProfileCard({ initialUser }: { initialUser?: SettingsUser }): Re
   const common = useSurfaceTranslations("common");
   const errors = useSurfaceTranslations("errors");
   const identity = useProfileIdentity(initialUser);
-  if (identity.pending) return <Card role="status" aria-busy={true} aria-label={common("loading")}><CardHeader><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-56" /></CardHeader><CardContent className="flex flex-col gap-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-9 w-36" /></CardContent></Card>;
+  if (identity.pending) return (
+    <Card role="status" aria-busy={true} aria-label={common("loading")}>
+      <div className="grid gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center gap-4"><Skeleton className="size-12 rounded-full" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-5 w-32" /><Skeleton className="h-4 w-44" /></div></div>
+          <Skeleton className="h-4 w-full max-w-56" />
+          <div className="flex flex-col gap-3"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-20" /><Skeleton className="h-5 w-24" /></div>
+        </div>
+        <div className="flex flex-col gap-4 lg:border-s lg:border-border/60 lg:ps-10">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-10 w-36" />
+        </div>
+      </div>
+    </Card>
+  );
   if (!identity.user) return <Alert role="alert" variant={identity.error ? "destructive" : "default"}><AlertTitle>{errors(identity.error ? "genericTitle" : "unauthorizedTitle")}</AlertTitle><AlertDescription>{errors(identity.error ? "genericDescription" : "unauthorizedDescription")}</AlertDescription></Alert>;
   return <ProfileEditor key={identity.user.id} user={identity.user} />;
 }
@@ -124,8 +138,18 @@ ${hasEmail ? 'import { PasswordCard } from "./password-card";\nimport { TwoFacto
 ${hasSessions ? 'import { SessionsCard } from "./sessions-card";' : ""}
 ${hasPasskey ? 'import { PasskeyCard } from "./passkey-card";' : ""}
 ${securityContent ? 'import { SecurityNavigationSection } from "./components/security-navigation-section";' : ""}
+function SettingsSection({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <div className="mt-10 min-w-0 border-t border-border/60 pt-10 sm:mt-12 sm:pt-12">{children}</div>;
+}
 export function SettingsController(): React.JSX.Element {
-  return <div className="flex min-w-0 flex-col gap-6"><ProfileCard />${hasEmail ? '<div className="grid items-start gap-6 xl:grid-cols-2"><PasswordCard /><TwoFactorCard /></div>' : ""}${hasPasskey ? "<PasskeyCard />" : ""}${hasSessions ? "<SessionsCard />" : ""}${securityContent ? "<SecurityNavigationSection />" : ""}<DangerZoneCard /></div>;
+  return <div className="flex min-w-0 flex-col">
+    <ProfileCard />
+    ${hasEmail ? '<SettingsSection><div className="grid gap-10 xl:grid-cols-2 xl:gap-0"><div className="min-w-0 xl:pe-10"><PasswordCard /></div><div className="min-w-0 border-t border-border/60 pt-10 xl:border-s xl:border-t-0 xl:ps-10 xl:pt-0"><TwoFactorCard /></div></div></SettingsSection>' : ""}
+    ${hasPasskey ? "<SettingsSection><PasskeyCard /></SettingsSection>" : ""}
+    ${hasSessions ? "<SettingsSection><SessionsCard /></SettingsSection>" : ""}
+    ${securityContent ? "<SettingsSection><SecurityNavigationSection /></SettingsSection>" : ""}
+    <SettingsSection><DangerZoneCard /></SettingsSection>
+  </div>;
 }
 `,
     ),

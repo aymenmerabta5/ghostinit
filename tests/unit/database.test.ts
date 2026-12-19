@@ -1,10 +1,12 @@
 import { describe, it, expect } from "bun:test";
-import { databasePackage } from "../../src/templates/database";
-import { convexDatabaseFiles } from "../../src/templates/database/convex";
+import { parseSync } from "oxc-parser";
+import { databasePackage, startDatabaseFiles } from "../../src/templates/database";
+import { convexDatabaseFiles, convexStartDatabaseFiles } from "../../src/templates/database/convex";
 import { databaseComposerFiles } from "../../src/templates/modes/monorepo/database-composer";
 import {
   serverDbIndexSingle,
   serverDbIndexSingleNone,
+  serverDrizzleConfigSingle,
 } from "../../src/templates/modes/single/server/db";
 
 describe("database package template", () => {
@@ -26,6 +28,34 @@ describe("database package template", () => {
     expect(index).toContain('env.DATABASE_SSL === "true"');
   });
 
+  it("passes the application TLS policy to drizzle-kit migrations", () => {
+    const files = databasePackage();
+    const drizzle =
+      files.find((f) => f.path === "packages/database/drizzle.config.ts")?.content ?? "";
+
+    expect(drizzle).toContain('process.env.DATABASE_SSL === "true"');
+    expect(drizzle).toContain("process.env.DATABASE_SSL_CA");
+    expect(drizzle).toContain("rejectUnauthorized: true");
+    expect(drizzle).toContain("rejectConnectionStringTlsOverrides(connectionString)");
+    expect(drizzle).toContain("dbCredentials: sslCredentials()");
+    expect(drizzle).toContain("host: parsed.hostname");
+    expect(drizzle).toContain('database: decodeURIComponent(parsed.pathname.replace(/^\\//, ""))');
+  });
+
+  it("persists a generated Postgres password so the app can authenticate", () => {
+    const script = startDatabaseFiles("portable-app")[0]?.content ?? "";
+
+    expect(script).toContain('touch "$ENV_FILE"');
+    expect(script).toContain("POSTGRES_PASSWORD=");
+    expect(script).toContain('mv "$tmp_env" "$ENV_FILE"');
+    expect(script).toContain(
+      'echo "Generated random Postgres password and wrote POSTGRES_PASSWORD to $ENV_FILE" >&2',
+    );
+    expect(script).not.toContain(
+      "Generated random Postgres password (store in .env.local POSTGRES_PASSWORD)",
+    );
+  });
+
   it("keeps single-mode Postgres TLS, credential encoding, and pool bounds in parity", () => {
     const index = serverDbIndexSingle();
 
@@ -37,6 +67,17 @@ describe("database package template", () => {
     expect(index).toContain("configuredPoolSize > 100");
     expect(index).toContain("rejectConnectionStringTlsOverrides(connectionString)");
     expect(index).toContain("normalized.startsWith('ssl')");
+  });
+
+  it("keeps single-mode drizzle-kit migrations on the application TLS policy", () => {
+    const drizzle = serverDrizzleConfigSingle();
+
+    expect(drizzle).toContain("process.env.DATABASE_SSL === 'true'");
+    expect(drizzle).toContain("process.env.DATABASE_SSL_CA");
+    expect(drizzle).toContain("rejectUnauthorized: true");
+    expect(drizzle).toContain("rejectConnectionStringTlsOverrides(connectionString)");
+    expect(drizzle).toContain("dbCredentials: sslCredentials()");
+    expect(drizzle).toContain("host: parsed.hostname");
   });
 });
 
@@ -61,6 +102,151 @@ describe("Convex database health", () => {
   });
 });
 
+describe("Convex auth lifecycle wiring", () => {
+  it("only references post-composed messaging and identity tables when declared", () => {
+    const withFeatures = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+      identity: true,
+      messaging: true,
+    });
+    const auth = withFeatures.find((entry) => entry.path === "convex/auth.ts")?.content ?? "";
+
+    expect(auth).toContain('import { purgeIdentityUserData } from "./identity/lifecycle";');
+    expect(auth).toContain("await purgeIdentityUserData(ctx, existing._id);");
+    expect(parseSync("convex/auth.ts", auth).errors).toEqual([]);
+    for (const table of [
+      "conversations",
+      "conversationParticipants",
+      "messages",
+      "messageAttachments",
+      "attachmentUploadIntents",
+      "typingIndicators",
+    ]) {
+      expect(auth, table).toContain(`query("${table}")`);
+    }
+
+    const withoutFeatures = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+    });
+    const plainAuth =
+      withoutFeatures.find((entry) => entry.path === "convex/auth.ts")?.content ?? "";
+    expect(plainAuth).not.toContain("purgeIdentityUserData");
+    expect(plainAuth).not.toContain('query("conversations")');
+  });
+
+  it("registers auth routes through the component CORS router", () => {
+    const files = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+    });
+    const http = files.find((entry) => entry.path === "convex/http.ts")?.content ?? "";
+
+    expect(http).toContain("authComponent.registerRoutes(http, createAuth, {");
+    expect(http).toContain('allowedHeaders: ["Cookie", "Expo-Origin"]');
+    expect(http).not.toContain('pathPrefix: "/api/auth/"');
+  });
+
+  it("requires CONVEX_SITE_URL instead of silently falling back to SITE_URL", () => {
+    const files = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+    });
+    const auth = files.find((entry) => entry.path === "convex/auth.ts")?.content ?? "";
+
+    expect(auth).toContain('requireHttpOrigin("CONVEX_SITE_URL", requireEnv("CONVEX_SITE_URL"))');
+    expect(auth).not.toContain("process.env.CONVEX_SITE_URL ?? siteUrl");
+  });
+
+  it("represents superAdmin and enforces it everywhere admin is enforced", () => {
+    const files = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: true,
+    });
+    const schema = files.find((entry) => entry.path === "convex/schema.ts")?.content ?? "";
+    const users = files.find((entry) => entry.path === "convex/users.ts")?.content ?? "";
+    const lib = files.find((entry) => entry.path === "convex/lib/auth.ts")?.content ?? "";
+    const posts = files.find((entry) => entry.path === "convex/posts.ts")?.content ?? "";
+
+    expect(schema).toContain('v.literal("superAdmin")');
+    expect(users).toContain('v.literal("superAdmin")');
+    expect(lib).toContain("export function isAdminRole");
+    expect(lib).toContain('role === "superAdmin"');
+    expect(lib).toContain("if (!isAdminRole(actor.role))");
+    expect(posts).not.toContain('actor.role !== "admin"');
+    expect(posts).toContain("!isAdminRole(actor.role)");
+  });
+});
+
+describe("Convex capability wiring", () => {
+  it("owns messaging tables and lifecycle indexes in the schema renderer", () => {
+    const withMessaging = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+      messaging: true,
+    });
+    const messagingSchema =
+      withMessaging.find((entry) => entry.path === "convex/schema.ts")?.content ?? "";
+    const auth = withMessaging.find((entry) => entry.path === "convex/auth.ts")?.content ?? "";
+
+    expect(messagingSchema).toContain("conversations: defineTable");
+    expect(messagingSchema).toContain('.index("by_senderId", ["senderId"])');
+    expect(messagingSchema).toContain('.index("by_userId", ["userId"])');
+    expect(auth).toContain('.withIndex("by_senderId"');
+    expect(auth).toContain('.withIndex("by_userId"');
+
+    const withoutMessaging = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+    });
+    const plainSchema =
+      withoutMessaging.find((entry) => entry.path === "convex/schema.ts")?.content ?? "";
+    expect(plainSchema).not.toContain("conversations: defineTable");
+  });
+
+  it("revokes provider and identity sessions when an admin bans a user", () => {
+    const withIdentity = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+      identity: true,
+    });
+    const users = withIdentity.find((entry) => entry.path === "convex/users.ts")?.content ?? "";
+    expect(users).toContain("components.betterAuth.adapter.deleteMany");
+    expect(users).toContain('model: "session"');
+    expect(users).toContain('field: "userId", operator: "eq", value: target.authId');
+    expect(users).toContain('.query("identitySessions")');
+
+    const withoutIdentity = convexDatabaseFiles("demo", "bun", "monorepo", {
+      auth: true,
+      billing: false,
+      posts: false,
+    });
+    const plainUsers =
+      withoutIdentity.find((entry) => entry.path === "convex/users.ts")?.content ?? "";
+    expect(plainUsers).toContain("components.betterAuth.adapter.deleteMany");
+    expect(plainUsers).not.toContain('.query("identitySessions")');
+  });
+
+  it("prints the deployment env the Convex auth and email modules actually read", () => {
+    const script = convexStartDatabaseFiles("demo", { email: true })[0]?.content ?? "";
+    expect(script).toContain("convex env set TRUSTED_PROXY true");
+    expect(script).toContain("convex env set RESEND_API_KEY");
+    expect(script).toContain("convex env set EMAIL_FROM");
+
+    const withoutEmail = convexStartDatabaseFiles("demo")[0]?.content ?? "";
+    expect(withoutEmail).not.toContain("RESEND_API_KEY");
+  });
+});
+
 describe("database=none contracts", () => {
   it("emits an import-compatible, fail-closed monorepo database without unsafe syntax", () => {
     const files = databaseComposerFiles("demo", "bun", undefined, "none");
@@ -78,6 +264,21 @@ describe("database=none contracts", () => {
     expect(disabled).toContain("database is disabled (--database none)");
     expect(index).toContain('export const db = disabledDatabaseValue("db")');
     expect(index).toContain("twoFactors");
+    expect(index).not.toMatch(/\btwoFactor\b/);
+    expect(schema).not.toMatch(/\btwoFactor\b/);
+    for (const name of [
+      "prices",
+      "productRelations",
+      "priceRelations",
+      "subscriptionRelations",
+      "checkoutRelations",
+      "invoiceRelations",
+      "licenseKeyRelations",
+      "customerRelations",
+    ]) {
+      expect(index, name).toContain(name);
+      expect(schema, name).toContain(name);
+    }
     expect(index).toContain("organizationRoles");
     expect(schema).not.toContain('from "./auth.js"');
   });

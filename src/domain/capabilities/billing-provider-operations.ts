@@ -1,11 +1,10 @@
 import { deepFreeze } from "../project/canonical.js";
 import { BILLING_PROVIDERS, type BillingProvider } from "../project/choices.js";
 
-const commonOperations = [
-  "billing.checkout.v1",
-  "billing.invoices.v1",
-  "billing.subscriptions.v1",
-] as const;
+const commonOperations = ["billing.checkout.v1", "billing.subscriptions.v1"] as const;
+// Only providers whose webhook path persists invoice rows may promise invoices.
+// Chargily is checkout-only: it has no invoice resource or producer.
+const invoiceOperations = ["billing.invoices.v1"] as const;
 
 export interface BillingProviderClientBinding {
   readonly provider: BillingProvider;
@@ -14,10 +13,19 @@ export interface BillingProviderClientBinding {
 
 /** Provider-specific UI promises, separate from the shared webhook/snapshot contract. */
 export const BILLING_PROVIDER_CLIENT_BINDINGS = deepFreeze([
-  { provider: "stripe", operationIds: [...commonOperations, "billing.portal.v1"] },
+  {
+    provider: "stripe",
+    operationIds: [...commonOperations, ...invoiceOperations, "billing.portal.v1"],
+  },
   { provider: "chargily", operationIds: [...commonOperations, "billing.payment-link.v1"] },
-  { provider: "paddle", operationIds: [...commonOperations, "billing.portal.v1"] },
-  { provider: "polar", operationIds: [...commonOperations, "billing.portal.v1"] },
+  {
+    provider: "paddle",
+    operationIds: [...commonOperations, ...invoiceOperations, "billing.portal.v1"],
+  },
+  {
+    provider: "polar",
+    operationIds: [...commonOperations, ...invoiceOperations, "billing.portal.v1"],
+  },
   {
     provider: "manual",
     operationIds: [

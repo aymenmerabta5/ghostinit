@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Text, TextClassContext } from "./text";
 
 const buttonVariants = tv({
-  base: "inline-flex flex-row items-center justify-center rounded-md gap-2 focus:border-ring",
+  base: "inline-flex flex-row items-center justify-center rounded-lg gap-2 ui-press focus:border-ring",
   variants: {
     variant: {
       default: "bg-primary active:bg-primary/90",
@@ -17,9 +17,9 @@ const buttonVariants = tv({
       link: "bg-transparent",
     },
     size: {
-      default: "h-11 px-4",
+      default: "h-11 px-5",
       sm: "min-h-11 px-3",
-      lg: "h-11 px-8",
+      lg: "h-12 px-8",
       icon: "size-11",
     },
   },

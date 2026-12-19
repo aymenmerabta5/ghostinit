@@ -13,7 +13,7 @@ ${accessImport}
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ context, location }) => {
     const result = await requireProtectedRoute(context.queryClient);
-    if (!result.protectedSession.user || !isAdminRole(result.protectedSession.user.role)) {
+    if (!result.protectedSession.user || !isAdminRole(result.protectedSession.user.role) || result.protectedSession.user.banned === true) {
       throw redirect({ to: "/" });
     }
     if (location.pathname === "/admin") throw redirect({ to: "/admin/users" });
@@ -47,6 +47,7 @@ function AdminUsersPage(): React.JSX.Element {
 }
 function createRouteContent(): string {
   return `import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminCreateUserFeature, useAdminUsersTranslations } from "@/features/admin-users";
 
@@ -56,17 +57,20 @@ function AdminCreateUserPage(): React.JSX.Element {
   const router = useRouter();
   const translate = useAdminUsersTranslations();
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">{translate("create.shellTitle")}</h1>
-          <p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">{translate("create.shellDescription")}</p>
-        </div>
-        <Button className="w-auto self-start" variant="outline" size="sm" render={<Link to="/admin/users" />} nativeButton={false}>
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+      <header className="ui-stagger flex flex-col gap-4">
+        <Button className="w-auto self-start" variant="ghost" size="sm" render={<Link to="/admin/users" />} nativeButton={false}>
+          <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
           {translate("create.back")}
         </Button>
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{translate("create.shellTitle")}</h1>
+          <p className="max-w-[60ch] text-base leading-7 text-muted-foreground">{translate("create.shellDescription")}</p>
+        </div>
       </header>
-      <div className="w-full max-w-2xl"><AdminCreateUserFeature onCreated={() => void router.navigate({ to: "/admin/users" })} /></div>
+      <div className="w-full max-w-2xl">
+        <AdminCreateUserFeature onCreated={() => void router.navigate({ to: "/admin/users" })} />
+      </div>
     </main>
   );
 }

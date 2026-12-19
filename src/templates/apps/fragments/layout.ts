@@ -50,6 +50,7 @@ async function LocalizedApp({ children }: Readonly<{ children: React.ReactNode }
     : `export const metadata: Metadata = {
   title: "GhostInit App",
   description: "A clear foundation for your next application.",
+  applicationName: "GhostInit",
 };`;
 
   return `import * as React from "react";
@@ -69,7 +70,7 @@ export default function RootLayout({
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
       ${documentHead}
-      <body className="antialiased bg-background text-foreground">
+      <body className="min-h-dvh antialiased bg-background text-foreground">
         ${providers}
       </body>
     </html>
@@ -103,15 +104,20 @@ import { defaultLocale, localeDirection, type Locale } from '../i18n/config.js'`
   const documentSignature = hasI18n
     ? "function RootDocument({ children, locale = defaultLocale }: { children: React.ReactNode; locale?: Locale }) {"
     : "function RootDocument({ children }: { children: React.ReactNode }) {";
-  const htmlAttributes = hasI18n ? "lang={locale} dir={localeDirection[locale]}" : 'lang="en"';
+  const htmlAttributes = hasI18n
+    ? "lang={locale} dir={localeDirection[locale]}"
+    : 'lang="en" dir="ltr"';
   const fallbackDocumentOpen = hasI18n
     ? "    <RootDocument locale={locale}>"
     : "    <RootDocument>";
   const headDeclaration = hasI18n ? "  head: ({ loaderData }) => ({" : "  head: () => ({";
   const headMetadata = hasI18n
     ? `      { title: localeMetadata[loaderData ?? defaultLocale].title },
-      { name: 'description', content: localeMetadata[loaderData ?? defaultLocale].description },`
-    : `      { title: 'GhostInit App' },`;
+      { name: 'description', content: localeMetadata[loaderData ?? defaultLocale].description },
+      { name: 'color-scheme', content: 'light dark' },`
+    : `      { title: 'GhostInit App' },
+      { name: 'description', content: 'A clear foundation for your next application.' },
+      { name: 'color-scheme', content: 'light dark' },`;
 
   return `/// <reference types="vite/client" />
 import * as React from 'react'
@@ -191,7 +197,7 @@ ${documentSignature}
       <head>
         <HeadContent />
       </head>
-      <body className="antialiased bg-background text-foreground">
+      <body className="min-h-dvh antialiased bg-background text-foreground">
         {children}
         <Scripts />
       </body>

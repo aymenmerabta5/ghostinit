@@ -20,7 +20,7 @@ export const TabsList = React.forwardRef<
     ref={ref}
     data-slot="tabs-list"
     className={cn(
-      "inline-flex min-h-11 max-w-full items-center justify-center gap-1 rounded-lg border border-border bg-muted p-1 text-muted-foreground",
+      "inline-flex min-h-11 max-w-full items-center justify-center gap-1 rounded-full border border-border bg-muted p-1 text-muted-foreground",
       className,
     )}
     {...props}
@@ -36,7 +36,7 @@ export const TabsTrigger = React.forwardRef<
     ref={ref}
     data-slot="tabs-trigger"
     className={cn(
-      "inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-background transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-card data-[active]:text-foreground data-[active]:shadow-control data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-control",
+      "inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium ring-offset-background transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-card data-[active]:text-foreground data-[active]:shadow-control data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-control",
       className,
     )}
     {...props}
@@ -173,7 +173,7 @@ Table.displayName = "Table";
 
 export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} data-slot="table-header" className={cn("bg-muted/60 [&_tr]:border-b", className)} {...props} />
+    <thead ref={ref} data-slot="table-header" className={cn("bg-muted/40 [&_tr]:border-b", className)} {...props} />
   ),
 );
 TableHeader.displayName = "TableHeader";
@@ -197,7 +197,7 @@ export const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttribut
     <tr
       ref={ref}
       data-slot="table-row"
-      className={cn("border-b border-border transition-colors hover:bg-muted/50 data-[state=selected]:bg-accent/60", className)}
+      className={cn("border-b border-border transition-colors hover:bg-muted/40 data-[state=selected]:bg-accent/60", className)}
       {...props}
     />
   ),

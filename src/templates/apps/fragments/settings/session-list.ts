@@ -10,6 +10,7 @@ export interface IdentitySessionItem {
   id: string;
   userAgent?: string | null;
   ipAddress?: string | null;
+  createdAt?: string | number | Date;
   expiresAt: string | number | Date;
 }
 
@@ -57,27 +58,39 @@ export function SessionList({
     () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
     [locale],
   );
-  if (isLoading) return <div className="divide-y rounded-lg border" aria-busy="true" aria-label={t("sessions.loading")}>
-    {Array.from({ length: 3 }).map((_, index) => <div key={index} className="flex items-center justify-between gap-4 p-4"><Skeleton className="h-4 w-40" /><Skeleton className="h-8 w-20" /></div>)}
+  if (isLoading) return <div role="status" className="divide-y divide-border/70" aria-busy="true" aria-label={t("sessions.loading")}>
+    {Array.from({ length: 3 }).map((_, index) => <div key={index} className="flex items-center justify-between gap-4 py-4"><div className="flex flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-56" /></div><Skeleton className="h-10 w-20" /></div>)}
   </div>;
-  if (sessions.length === 0) return <p className="text-sm text-muted-foreground">{t("sessions.empty")}</p>;
-  return <div className="divide-y rounded-lg border">{sessions.map((session) => {
+  return <div className="divide-y divide-border/70">{sessions.map((session) => {
     const isCurrent = session.id === currentSessionId;
     const isRevoking = pendingSessionId === session.id;
     const device = sessionDevice(session.userAgent);
     const ipAddress = session.ipAddress?.trim();
+    const detailId = "session-detail-" + session.id;
     const deviceLabel = device.browser && device.platform
       ? t("sessions.deviceSummary", { browser: device.browser, platform: device.platform })
       : device.browser ?? device.platform ?? t("sessions.unknownDevice");
-    return <div key={session.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="truncate text-sm font-medium"><bdi>{deviceLabel}</bdi></span>
-        <span className="text-xs leading-5 text-muted-foreground">{ipAddress ? <><bdi>{ipAddress}</bdi>{" • "}</> : null}{t("sessions.expiresAt", { date: dateFormatter.format(new Date(session.expiresAt)) })}</span>
+    return <div key={session.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-sm font-medium"><bdi>{deviceLabel}</bdi></span>
+          {isCurrent ? <Badge variant="secondary">{t("sessions.current")}</Badge> : null}
+        </div>
+        <span id={detailId} className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs leading-5 text-muted-foreground">
+          {ipAddress ? <bdi>{ipAddress}</bdi> : null}
+          {session.createdAt ? <span>{t("sessions.createdAt", { date: dateFormatter.format(new Date(session.createdAt)) })}</span> : null}
+          <span>{t("sessions.expiresAt", { date: dateFormatter.format(new Date(session.expiresAt)) })}</span>
+        </span>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {isCurrent ? <Badge variant="secondary">{t("sessions.current")}</Badge> : null}
-        <Button size="sm" variant="outline" disabled={isCurrent || isRevoking} onClick={() => onRevoke(session.id)}>{isRevoking ? t("sessions.revoking") : t("sessions.revoke")}</Button>
-      </div>
+      <Button
+        className="w-auto shrink-0 self-start sm:self-center"
+        variant="outline"
+        disabled={isCurrent || isRevoking}
+        aria-describedby={detailId}
+        onClick={() => onRevoke(session.id)}
+      >
+        {isRevoking ? t("sessions.revoking") : t("sessions.revoke")}
+      </Button>
     </div>;
   })}</div>;
 }

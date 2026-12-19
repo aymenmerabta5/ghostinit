@@ -54,6 +54,7 @@ export {
   desktopUiSelectContent,
   desktopUiSeparatorContent,
   desktopUiSkeletonContent,
+  desktopUiSpinnerContent,
   desktopUiTextareaContent,
   desktopUseAuthContent,
   desktopUseAuthStubContent,

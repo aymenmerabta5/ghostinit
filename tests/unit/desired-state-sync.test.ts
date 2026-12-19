@@ -21,7 +21,7 @@ import {
 } from "../../src/lib/project-config";
 import { syncCommand } from "../../src/commands/sync";
 import { Logger } from "../../src/lib/logger";
-import { ConflictError, IncompatibleSchemaError, LockError } from "../../src/lib/errors";
+import { ConflictError, ExitCode, IncompatibleSchemaError, LockError } from "../../src/lib/errors";
 import { acquireLock } from "../../src/lib/lock";
 import {
   applyReconcilePlan,
@@ -35,9 +35,17 @@ import {
   CLOUDFLARE_HIDDEN_ENVIRONMENT_FILE,
   dotenvFieldsEqual,
   MAX_DOTENV_FILE_BYTES,
+  parseDotenvAssignments,
 } from "../../src/lib/dotenv";
 
 const notificationPath = "packages/services/src/notifications/service.ts";
+
+/** Sets a dotenv key, appending it when the generated environment omits it. */
+function withDotenvValue(content: string, key: string, value: string): string {
+  const pattern = new RegExp(`^${key}=.*$`, "m");
+  if (pattern.test(content)) return content.replace(pattern, `${key}=${value}`);
+  return `${content.trimEnd()}\n${key}=${value}\n`;
+}
 
 function config(enabled: boolean): ProjectConfig {
   return {
@@ -279,6 +287,14 @@ describe("V2 desired-state sync", () => {
 
     renameSync(join(root, ".env.local"), join(root, ".dev.vars"));
     renameSync(join(root, "apps", "web", ".env.local"), join(root, "apps", "web", ".dev.vars"));
+    // apps/web/.env.local was generated under the public-only app-local policy.
+    // The Worker wrapper requires both .dev.vars mirrors to agree, so migrate the
+    // web mirror explicitly from the root authority instead of expecting a bare
+    // rename to satisfy the mirror contract.
+    writeFileSync(
+      join(root, "apps", "web", ".dev.vars"),
+      readFileSync(join(root, ".dev.vars"), "utf8"),
+    );
     expect(await syncCommand([], options(root))).toBe(0);
     state = await loadState(root);
     expect(state?.files[".env.local"]).toBeUndefined();
@@ -355,18 +371,20 @@ describe("V2 desired-state sync", () => {
     await writeGenerated(root, cloudflareConfig("none"));
     const persistentAuthSecret = "persistent-auth-secret-value-that-must-not-rotate";
     const customPrivateValue = "operator-owned-private-value";
-    const rootEnvironment = readFileSync(join(root, ".env.local"), "utf8")
-      .replace(/^BETTER_AUTH_SECRET=.*$/m, `BETTER_AUTH_SECRET=${persistentAuthSecret}`)
-      .concat(
-        [
-          "CONVEX_DEPLOYMENT=dev:existing-worker",
-          "CONVEX_URL=https://existing-worker.convex.cloud",
-          "CONVEX_SITE_URL=https://existing-worker.convex.site",
-          "NEXT_PUBLIC_CONVEX_URL=https://existing-worker.convex.cloud",
-          `CUSTOM_PRIVATE_VALUE=${customPrivateValue}`,
-          "",
-        ].join("\n"),
-      );
+    const rootEnvironment = withDotenvValue(
+      readFileSync(join(root, ".env.local"), "utf8"),
+      "BETTER_AUTH_SECRET",
+      persistentAuthSecret,
+    ).concat(
+      [
+        "CONVEX_DEPLOYMENT=dev:existing-worker",
+        "CONVEX_URL=https://existing-worker.convex.cloud",
+        "CONVEX_SITE_URL=https://existing-worker.convex.site",
+        "NEXT_PUBLIC_CONVEX_URL=https://existing-worker.convex.cloud",
+        `CUSTOM_PRIVATE_VALUE=${customPrivateValue}`,
+        "",
+      ].join("\n"),
+    );
     const reorderedWebEnvironment = `${rootEnvironment
       .trimEnd()
       .split(/\r?\n/)
@@ -418,17 +436,11 @@ describe("V2 desired-state sync", () => {
     const webPath = join(root, "apps/web/.env.local");
     writeFileSync(
       rootPath,
-      readFileSync(rootPath, "utf8").replace(
-        /^BETTER_AUTH_SECRET=.*$/m,
-        `BETTER_AUTH_SECRET=${rootSecret}`,
-      ),
+      withDotenvValue(readFileSync(rootPath, "utf8"), "BETTER_AUTH_SECRET", rootSecret),
     );
     writeFileSync(
       webPath,
-      readFileSync(webPath, "utf8").replace(
-        /^BETTER_AUTH_SECRET=.*$/m,
-        `BETTER_AUTH_SECRET=${webSecret}`,
-      ),
+      withDotenvValue(readFileSync(webPath, "utf8"), "BETTER_AUTH_SECRET", webSecret),
     );
     writeDesiredConfig(root, cloudflareConvexAuthConfig("cloudflare"));
     renameSync(rootPath, join(root, ".dev.vars"));
@@ -454,10 +466,10 @@ describe("V2 desired-state sync", () => {
     expect(readFileSync(join(root, "apps/web/.dev.vars"), "utf8")).toContain(webSecret);
     expect(readFileSync(join(root, ".ghostinit/state.json"), "utf8")).toBe(stateBefore);
 
-    writeFileSync(
-      join(root, "apps/web/.dev.vars"),
-      readFileSync(join(root, "apps/web/.dev.vars"), "utf8").replace(webSecret, rootSecret),
-    );
+    // Explicit reconciliation: the root mirror is the complete authority (the
+    // web mirror was public-only before the deploy transition), so make the two
+    // mirrors identical rather than guessing per-field authority.
+    writeFileSync(join(root, "apps/web/.dev.vars"), readFileSync(join(root, ".dev.vars"), "utf8"));
     state = await loadState(root);
     const reconciled = await buildReconcilePlan(root, state!, { operation: "sync" });
     expect(reconciled.conflicts.map(({ reason }) => reason)).not.toContain(
@@ -665,6 +677,34 @@ describe("V2 desired-state sync", () => {
     expect(readFileSync(join(root, ".ghostinit/state.json"), "utf8")).toBe(stateText);
   });
 
+  test("duplicated dotenv keys are replaced at the effective occurrence", async () => {
+    await writeGenerated(root, config(false));
+    const envPath = join(root, ".env.local");
+    const original = readFileSync(envPath, "utf8");
+    // The parser reads the LAST assignment, so the placeholder shadows the
+    // operator value. A first-match replace would overwrite the real value and
+    // leave the placeholder effective.
+    writeFileSync(
+      envPath,
+      `${original.trimEnd()}\nBETTER_AUTH_SECRET=operator-real\nBETTER_AUTH_SECRET=REPLACE_WITH_A_STRONG_SECRET_AT_LEAST_32_CHARS\n`,
+    );
+    const state = (await loadState(root))!;
+    const plan = await buildReconcilePlan(root, state, { operation: "sync" });
+    expect(plan.secretOperations.map(({ reference }) => reference)).toContain(
+      "auth.session-secret",
+    );
+
+    await applyReconcilePlan(root, state, plan, "sync", {
+      entropy: () => "minted-effective-secret",
+    });
+
+    const content = readFileSync(envPath, "utf8");
+    expect(content).toContain("BETTER_AUTH_SECRET=operator-real\n");
+    expect(parseDotenvAssignments(content).get("BETTER_AUTH_SECRET")).toBe(
+      "minted-effective-secret",
+    );
+  });
+
   test("disable fails closed when a managed capability file was edited", async () => {
     await writeGenerated(root, config(true));
     updateCapabilities(root, false);
@@ -737,6 +777,45 @@ describe("V2 desired-state sync", () => {
     expect(recovered?.pendingOperation).toBeNull();
     expect(recovered?.migrationHistory.at(-1)?.id).toBe("recovery-fixture");
     expect(existsSync(join(root, ...notificationPath.split("/")))).toBe(false);
+  }, 300_000); // production-size reconcile under a slow disk exceeds the 100s suite default
+
+  test("recovers a pending operation whose committed changes left an empty reconcile plan", async () => {
+    await writeGenerated(root, config(false));
+    const state = await loadState(root);
+    expect(state).toBeDefined();
+    // Bring the raw fixture to the canonical desired state once, so the next
+    // plan is genuinely empty.
+    const initialPlan = await buildReconcilePlan(root, state!, { operation: "sync" });
+    await applyReconcilePlan(root, state!, initialPlan, "sync");
+    const reconciled = await loadState(root);
+    expect(reconciled?.pendingOperation).toBeNull();
+    const plan = await buildReconcilePlan(root, reconciled!, { operation: "sync" });
+    expect(plan.creates).toHaveLength(0);
+    expect(plan.rewrites).toHaveLength(0);
+    expect(plan.deletions).toHaveLength(0);
+    expect(plan.moves).toHaveLength(0);
+    expect(plan.secretOperations).toHaveLength(0);
+
+    // Crash window: the transaction committed but the final state save (which
+    // clears pendingOperation) never ran.
+    await saveStateV2(root, reconciled!, {
+      desiredConfig: reconciled!.desiredConfig,
+      replaceFiles: reconciled!.files,
+      pendingOperation: {
+        id: "empty-plan-recovery",
+        kind: "sync",
+        startedAt: new Date().toISOString(),
+        configHash: plan.configHash,
+        planHash: plan.planHash,
+        changes: [],
+      },
+    });
+
+    expect(await syncCommand([], { ...options(root), check: true })).toBe(ExitCode.DRIFT);
+    expect(await syncCommand([], options(root))).toBe(0);
+    const recovered = await loadState(root);
+    expect(recovered?.pendingOperation).toBeNull();
+    expect(recovered?.migrationHistory.at(-1)?.id).toBe("empty-plan-recovery");
   });
 
   test("apply rejects a managed file edited after deletion planning", async () => {
@@ -825,10 +904,17 @@ describe("V2 desired-state sync", () => {
       const absolute = join(root, ...path.split("/"));
       if (!existsSync(absolute)) continue;
       const content = readFileSync(absolute, "utf8");
-      expect(content).toContain(`BETTER_AUTH_SECRET=${existingAuth}`);
-      expect(content).toContain(`POSTGRES_PASSWORD=${existingPostgres}`);
       if (path === ".env.local") {
+        // The root mirror owns server secrets and materialized self-issued values.
+        expect(content).toContain(`BETTER_AUTH_SECRET=${existingAuth}`);
+        expect(content).toContain(`POSTGRES_PASSWORD=${existingPostgres}`);
         expect(content).toContain(`NOTIFICATION_TOKEN_ENCRYPTION_KEY=${generatedNotificationKey}`);
+      } else {
+        // App-local mirrors carry only client-safe public values; server secrets
+        // stay in the root .env.local and are inherited at runtime.
+        expect(content).not.toContain("BETTER_AUTH_SECRET=");
+        expect(content).not.toContain("POSTGRES_PASSWORD=");
+        expect(content).not.toContain("NOTIFICATION_TOKEN_ENCRYPTION_KEY=");
       }
       for (const [field, placeholder] of vendorBefore.get(path) ?? []) {
         expect(content).toContain(`${field}=${placeholder}`);
@@ -837,6 +923,18 @@ describe("V2 desired-state sync", () => {
     const persisted = readFileSync(join(root, ".ghostinit/state.json"), "utf8");
     expect(persisted).not.toContain(existingAuth);
     expect(persisted).not.toContain(generatedNotificationKey);
+  });
+
+  test("materializes self-issued secrets without expanding dollar tokens", async () => {
+    await writeGenerated(root, config(false));
+    updateCapabilities(root, true);
+    const state = (await loadState(root))!;
+    const plan = await buildReconcilePlan(root, state, { operation: "sync" });
+    expect(plan.secretOperations.length).toBeGreaterThan(0);
+    const minted = "mint$&value$$kept$`and$'";
+    await applyReconcilePlan(root, state, plan, "sync", { entropy: () => minted });
+    const content = readFileSync(join(root, ".env.local"), "utf8");
+    expect(content).toContain(`NOTIFICATION_TOKEN_ENCRYPTION_KEY=${minted}`);
   });
 
   test("secret materialization failure publishes neither desired files nor state", async () => {

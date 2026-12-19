@@ -4,6 +4,8 @@ import {
   rmSync,
   existsSync,
   readFileSync,
+  readdirSync,
+  renameSync,
   writeFileSync,
   symlinkSync,
   utimesSync,
@@ -371,5 +373,371 @@ describe("FsTransaction", () => {
       /changed while the staged deletion was being applied/,
     );
     expect(readFileSync(path, "utf8")).toBe("peer edit\n");
+  });
+
+  it("honors staged writes and deletes in the in-memory overlay", async () => {
+    writeFileSync(join(root, "gone.txt"), "old\n");
+    const tx = new FsTransaction(root);
+    await tx.write("new.txt", "fresh\n");
+    await tx.delete("gone.txt");
+
+    expect(await tx.exists("new.txt")).toBe(true);
+    expect(await tx.readText("new.txt")).toBe("fresh\n");
+    // The overlay is the transaction's view: a staged delete must hide the
+    // on-disk bytes from later reads in the same transaction.
+    expect(await tx.exists("gone.txt")).toBe(false);
+    expect(await tx.readText("gone.txt")).toBeUndefined();
+
+    await tx.rollback();
+    expect(await tx.exists("gone.txt")).toBe(true);
+    expect(await tx.readText("gone.txt")).toBe("old\n");
+  });
+
+  it("recovers the only copy from a stale rollback container left by a crash", async () => {
+    const container = ".ghostinit-rollback-12345678-1234-1234-1234-123456789abc";
+    mkdirSync(join(root, container));
+    writeFileSync(join(root, container, "target"), "crash-victim.txt");
+    writeFileSync(join(root, container, "displaced"), "original bytes\n");
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, container), old, old);
+
+    const result = await new FsTransaction(root).cleanupStaleRollback();
+    expect(result).toEqual({ recovered: [container], removed: [], unrecovered: [] });
+    expect(readFileSync(join(root, "crash-victim.txt"), "utf8")).toBe("original bytes\n");
+    expect(existsSync(join(root, container))).toBe(false);
+  });
+
+  it("never overwrites newer bytes and never deletes an unowned rollback container", async () => {
+    const collided = ".ghostinit-rollback-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    writeFileSync(join(root, "target.txt"), "newer bytes\n");
+    mkdirSync(join(root, collided));
+    writeFileSync(join(root, collided, "target"), "target.txt");
+    writeFileSync(join(root, collided, "displaced"), "older bytes\n");
+
+    const unowned = ".ghostinit-rollback-bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    mkdirSync(join(root, unowned));
+    writeFileSync(join(root, unowned, "displaced"), "unknown owner\n");
+
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, collided), old, old);
+    utimesSync(join(root, unowned), old, old);
+
+    const result = await new FsTransaction(root).cleanupStaleRollback();
+    expect(result.unrecovered.sort()).toEqual([collided, unowned].sort());
+    expect(readFileSync(join(root, "target.txt"), "utf8")).toBe("newer bytes\n");
+    expect(readFileSync(join(root, collided, "displaced"), "utf8")).toBe("older bytes\n");
+    expect(readFileSync(join(root, unowned, "displaced"), "utf8")).toBe("unknown owner\n");
+  });
+
+  it("removes an empty stale rollback container", async () => {
+    const container = ".ghostinit-rollback-dddddddd-dddd-dddd-dddd-dddddddddddd";
+    mkdirSync(join(root, container));
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, container), old, old);
+
+    const result = await new FsTransaction(root).cleanupStaleRollback();
+    expect(result).toEqual({ recovered: [], removed: [container], unrecovered: [] });
+    expect(existsSync(join(root, container))).toBe(false);
+  });
+
+  it("leaves a fresh rollback container for its live transaction", async () => {
+    const container = ".ghostinit-rollback-cccccccc-cccc-cccc-cccc-cccccccccccc";
+    mkdirSync(join(root, container));
+    writeFileSync(join(root, container, "target"), "live.txt");
+    writeFileSync(join(root, container, "displaced"), "live bytes\n");
+
+    const result = await new FsTransaction(root).cleanupStaleRollback();
+    expect(result).toEqual({ recovered: [], removed: [], unrecovered: [] });
+    expect(readFileSync(join(root, container, "displaced"), "utf8")).toBe("live bytes\n");
+    expect(existsSync(join(root, "live.txt"))).toBe(false);
+  });
+
+  it("reports stranded rollback containers read-only, including fresh ones", async () => {
+    const fresh = ".ghostinit-rollback-eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+    mkdirSync(join(root, fresh));
+    writeFileSync(join(root, fresh, "target"), "stranded.txt");
+    writeFileSync(join(root, fresh, "displaced"), "original bytes\n");
+
+    const unsafe = ".ghostinit-rollback-ffffffff-ffff-ffff-ffff-ffffffffffff";
+    mkdirSync(join(root, unsafe));
+    writeFileSync(join(root, unsafe, "target"), "../../outside.txt");
+    writeFileSync(join(root, unsafe, "displaced"), "unsafe bytes\n");
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, unsafe), old, old);
+
+    const reports = await new FsTransaction(root).inspectRollbackContainers();
+    const freshReport = reports.find((report) => report.path === fresh);
+    expect(freshReport).toMatchObject({
+      path: fresh,
+      targetPath: "stranded.txt",
+      stale: false,
+    });
+    expect(freshReport?.entries.sort()).toEqual(["displaced", "target"]);
+    const unsafeReport = reports.find((report) => report.path === unsafe);
+    expect(unsafeReport?.stale).toBe(true);
+    expect(unsafeReport?.targetPath).toBeUndefined();
+
+    // Inspection never mutates the stranded originals.
+    expect(readFileSync(join(root, fresh, "displaced"), "utf8")).toBe("original bytes\n");
+    expect(existsSync(join(root, "stranded.txt"))).toBe(false);
+  });
+
+  it("keeps a rollback manifest while replacement bytes survive", async () => {
+    writeFileSync(join(root, "owned.txt"), "before\n");
+    const tx = new FsTransaction(root);
+    await tx.delete("owned.txt");
+    await tx.commit();
+
+    type RemoveReplacement = (...args: unknown[]) => Promise<void>;
+    const internals = tx as unknown as { removeReplacement: RemoveReplacement };
+    internals.removeReplacement = async () => {
+      throw new Error("simulated unlink failure");
+    };
+
+    expect(await tx.rollback()).toEqual({
+      success: true,
+      restored: ["owned.txt"],
+      removed: [],
+      failures: [],
+    });
+    expect(readFileSync(join(root, "owned.txt"), "utf8")).toBe("before\n");
+
+    const container = readdirSync(root).find((name) => name.startsWith(".ghostinit-rollback-"));
+    expect(container).toBeDefined();
+    expect(existsSync(join(root, container!, "target"))).toBe(true);
+    expect(existsSync(join(root, container!, "replacement"))).toBe(true);
+
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, container!), old, old);
+    const result = await new FsTransaction(root).cleanupStaleRollback();
+    expect(result.removed).toEqual([container!]);
+    expect(existsSync(join(root, container!))).toBe(false);
+  });
+
+  it("enforces writeIfUnchanged's expected bytes when write already staged the path", async () => {
+    writeFileSync(join(root, "owned.txt"), "before\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "first\n");
+    await expect(tx.writeIfUnchanged("owned.txt", "second\n", "wrong\n")).rejects.toThrow(
+      /changed before it could be staged/,
+    );
+    await tx.writeIfUnchanged("owned.txt", "second\n", "before\n");
+    expect(tx.getStagedFiles()).toEqual([{ path: "owned.txt", content: "second\n" }]);
+    await tx.commit();
+    expect(readFileSync(join(root, "owned.txt"), "utf8")).toBe("second\n");
+  });
+
+  it("enforces absence when writeIfUnchanged follows a write to a new path", async () => {
+    const tx = new FsTransaction(root);
+    await tx.write("created.txt", "first\n");
+    await expect(tx.writeIfUnchanged("created.txt", "second\n", "unexpected\n")).rejects.toThrow(
+      /changed before it could be staged/,
+    );
+    await tx.writeIfUnchanged("created.txt", "second\n", null);
+    await tx.commit();
+    expect(readFileSync(join(root, "created.txt"), "utf8")).toBe("second\n");
+  });
+
+  it("treats a missing project root as empty and creates it on commit", async () => {
+    const fresh = join(root, "fresh-root");
+    const tx = new FsTransaction(fresh);
+    expect(await tx.exists("a.txt")).toBe(false);
+    expect(await tx.readText("a.txt")).toBeUndefined();
+    await tx.write("a.txt", "top\n");
+    await tx.write("nested/b.txt", "nested\n");
+    await tx.commit();
+    expect(readFileSync(join(fresh, "a.txt"), "utf8")).toBe("top\n");
+    expect(readFileSync(join(fresh, "nested", "b.txt"), "utf8")).toBe("nested\n");
+  });
+
+  it("keeps the original bytes recoverable when an overwrite restore fails", async () => {
+    const path = join(root, "owned.txt");
+    writeFileSync(path, "before\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "generated\n");
+    await tx.commit();
+
+    type CreateReplacement = (...args: unknown[]) => Promise<string>;
+    const internals = tx as unknown as { createReplacement: CreateReplacement };
+    const create = internals.createReplacement.bind(tx);
+    internals.createReplacement = async (...args: unknown[]) => {
+      const replacement = await create(...args);
+      // Occupy the target after quarantine so linking the original back fails
+      // with EEXIST.
+      writeFileSync(path, "peer bytes\n");
+      return replacement;
+    };
+
+    let error: unknown;
+    try {
+      await tx.rollback();
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(FsRollbackError);
+    const result = (error as FsRollbackError).result;
+    const failure = result.failures.find((entry) => entry.path === "owned.txt");
+    expect(failure?.recoveryPath).toBeDefined();
+    const container = failure!.recoveryPath!;
+    const replacement = join(root, ...container.split("/"), "replacement");
+    expect(readFileSync(replacement, "utf8")).toBe("before\n");
+    expect(readFileSync(path, "utf8")).toBe("peer bytes\n");
+
+    // A retry that cannot make progress reports the same failure and must not
+    // delete the preserved container.
+    await expect(tx.rollback()).rejects.toBe(error);
+    expect(readFileSync(replacement, "utf8")).toBe("before\n");
+
+    // Explicit recovery: clear the collision, age the container, and let the
+    // stale-container recovery put the original back.
+    rmSync(path);
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(join(root, ...container.split("/")), old, old);
+    await new FsTransaction(root).cleanupStaleRollback();
+    expect(readFileSync(path, "utf8")).toBe("before\n");
+  });
+
+  it("enforces deleteIfUnchanged's expected bytes when delete already staged the path", async () => {
+    writeFileSync(join(root, "owned.txt"), "before\n");
+    const tx = new FsTransaction(root);
+    await tx.delete("owned.txt");
+    await expect(tx.deleteIfUnchanged("owned.txt", "wrong\n")).rejects.toThrow(
+      /changed before it could be staged/,
+    );
+    await tx.deleteIfUnchanged("owned.txt", "before\n");
+    expect(tx.getStagedDeletes()).toEqual(["owned.txt"]);
+    await tx.commit();
+    expect(existsSync(join(root, "owned.txt"))).toBe(false);
+  });
+
+  it("keeps the original replacement when quarantine release fails after a peer edit", async () => {
+    const path = join(root, "owned.txt");
+    writeFileSync(path, "before\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "generated\n");
+    await tx.commit();
+
+    type RemoveEntry = (relPath: string) => Promise<void>;
+    const internals = tx as unknown as { removeRollbackEntry: RemoveEntry };
+    const remove = internals.removeRollbackEntry.bind(tx);
+    let calls = 0;
+    internals.removeRollbackEntry = async (relPath: string) => {
+      calls += 1;
+      if (calls === 1) {
+        // A peer replaces the target entry (rename-over, not an in-place
+        // write through the hard link), then releasing the quarantine fails.
+        writeFileSync(join(root, "peer.txt"), "peer bytes\n");
+        renameSync(join(root, "peer.txt"), path);
+        throw new Error("simulated quarantine release failure");
+      }
+      return remove(relPath);
+    };
+
+    let error: unknown;
+    try {
+      await tx.rollback();
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(FsRollbackError);
+    const failure = (error as FsRollbackError).result.failures.find(
+      (entry) => entry.path === "owned.txt",
+    );
+    expect(failure?.recoveryPath).toBeDefined();
+    // The replacement is the only on-disk copy of the original bytes and must
+    // survive the failed rollback.
+    const replacement = join(root, ...failure!.recoveryPath!.split("/"), "replacement");
+    expect(readFileSync(replacement, "utf8")).toBe("before\n");
+    expect(readFileSync(path, "utf8")).toBe("peer bytes\n");
+  });
+
+  it("recovers a transient rollback failure on retry", async () => {
+    const path = join(root, "owned.txt");
+    writeFileSync(path, "before\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "generated\n");
+    await tx.commit();
+
+    type CreateReplacement = (...args: unknown[]) => Promise<string>;
+    const internals = tx as unknown as { createReplacement: CreateReplacement };
+    const create = internals.createReplacement.bind(tx);
+    let calls = 0;
+    internals.createReplacement = async (...args: unknown[]) => {
+      calls += 1;
+      if (calls === 1) throw new Error("transient failure");
+      return create(...args);
+    };
+
+    await expect(tx.rollback()).rejects.toMatchObject({ name: "FsRollbackError" });
+    expect(await tx.rollback()).toEqual({
+      success: true,
+      restored: ["owned.txt"],
+      removed: [],
+      failures: [],
+    });
+    expect(readFileSync(path, "utf8")).toBe("before\n");
+  });
+
+  it("retries an incomplete commit rollback without losing the preserved original", async () => {
+    const path = join(root, "owned.txt");
+    writeFileSync(path, "before\n");
+    writeFileSync(join(root, "blocked.txt.ghostinit-staging"), "peer transaction\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "generated\n");
+    await tx.write("blocked.txt", "blocked\n");
+
+    type Hook = (...args: unknown[]) => Promise<unknown>;
+    const internals = tx as unknown as { restoreOverwrittenOperation: Hook };
+    const restore = internals.restoreOverwrittenOperation.bind(tx);
+    let calls = 0;
+    internals.restoreOverwrittenOperation = async (...args: unknown[]) => {
+      calls += 1;
+      if (calls === 1) throw new Error("transient rollback failure");
+      return restore(...args);
+    };
+
+    await expect(tx.commit()).rejects.toMatchObject({ name: "FsRollbackError" });
+    // The compensating rollback failed, so the published bytes are intact.
+    expect(readFileSync(path, "utf8")).toBe("generated\n");
+
+    // A later retry is compare-and-swap safe and restores the original.
+    expect(await tx.rollback()).toMatchObject({ success: true, restored: ["owned.txt"] });
+    expect(readFileSync(path, "utf8")).toBe("before\n");
+  });
+
+  it("never deletes a quarantine container whose compensating rollback failed", async () => {
+    writeFileSync(join(root, "owned.txt"), "before\n");
+    const peerStaging = join(root, "blocked.txt.ghostinit-staging");
+    writeFileSync(peerStaging, "peer transaction\n");
+    const tx = new FsTransaction(root);
+    await tx.write("owned.txt", "generated\n");
+    await tx.write("blocked.txt", "blocked\n");
+
+    type Hook = (...args: unknown[]) => Promise<unknown>;
+    const internals = tx as unknown as {
+      removeQuarantine: Hook;
+      restoreOverwrittenOperation: Hook;
+    };
+    internals.removeQuarantine = async () => {
+      throw new Error("injected quarantine cleanup failure");
+    };
+    internals.restoreOverwrittenOperation = async () => {
+      throw new Error("injected rollback failure");
+    };
+
+    let error: unknown;
+    try {
+      await tx.commit();
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(FsRollbackError);
+    expect((error as FsRollbackError).result.failures).toContainEqual(
+      expect.objectContaining({ path: "owned.txt", action: "restore" }),
+    );
+    const container = readdirSync(root).find((name) => name.startsWith(".ghostinit-rollback-"));
+    expect(container).toBeDefined();
+    expect(readFileSync(join(root, container!, "displaced"), "utf8")).toBe("before\n");
+    expect(readFileSync(peerStaging, "utf8")).toBe("peer transaction\n");
   });
 });

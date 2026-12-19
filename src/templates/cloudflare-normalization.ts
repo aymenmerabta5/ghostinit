@@ -25,10 +25,23 @@ export function normalizeCloudflareTemplateFiles(
       content: deploymentInfrastructure
         ? file.content
         : file.content
+            // Native packaging builds receive their public platform values
+            // from the process environment: the Cloudflare workspace build
+            // deliberately does not read `.dev.vars`, which is allowed to hold
+            // only loopback development origins. Point packaging guidance at
+            // the build environment instead of renaming it to a file the build
+            // ignores.
+            .replace(
+              /in `\.env\.production\.local` at [^\n]+\nor in the environment of `bun run build`/g,
+              "in the environment of `bun run build`",
+            )
+            .replaceAll(
+              " in .env.production.local before packaging",
+              " in the shell or CI environment before packaging",
+            )
             // Cloudflare's root Worker build rejects every runtime dotenv
-            // variant. Native sibling builds receive reviewed public values
-            // through the root wrapper, so their guidance must use the same
-            // gitignored authority rather than recommend a conflicting file.
+            // variant, so any remaining dotenv reference must name the
+            // gitignored `.dev.vars` authority rather than a conflicting file.
             .replaceAll(".env.production.local", ".dev.vars")
             .replaceAll(".env.local", ".dev.vars")
             .replaceAll(

@@ -31,7 +31,7 @@ export function workspaceShellFiles(
 import { Header } from "./header";
 
 export function AppShell({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <><Header />{children}</>;
+  return <div className="flex min-h-dvh flex-col bg-background"><Header /><div className="flex-1">{children}</div></div>;
 }
 `,
       ),

@@ -11,7 +11,10 @@ import {
 import { z } from "zod";
 import { projectConfigSchema } from "../../src/lib/config.js";
 import { generateProjectFiles } from "../../src/templates/default.js";
-import { serverSchemaContent } from "../../src/templates/packages/config-content.js";
+import {
+  serverRuntimeContent,
+  serverSchemaContent,
+} from "../../src/templates/packages/config-content.js";
 
 type SchemaField = { safeParse(value: unknown): { success: boolean; data?: unknown } };
 
@@ -78,6 +81,29 @@ describe("cache-enabled production E2E configuration", () => {
     expect(serverSchema).toContain('!value.startsWith("REPLACE_WITH")');
 
     expect(z.string().url().safeParse("REPLACE_WITH_UPSTASH_REDIS_REST_URL").success).toBe(false);
+  });
+
+  test("requires auth env only when auth or feature flags can read it", () => {
+    const base = {
+      database: "none" as const,
+      hasEmail: false,
+      hasCache: false,
+      hasNotifications: false,
+    };
+    const noAuthSchema = serverSchemaContent({ ...base, hasAuth: false, hasFeatureFlags: false });
+    const noAuthRuntime = serverRuntimeContent({ ...base, hasAuth: false, hasFeatureFlags: false });
+    expect(noAuthSchema).not.toContain("BETTER_AUTH_SECRET");
+    expect(noAuthSchema).not.toContain("BETTER_AUTH_URL");
+    expect(noAuthRuntime).not.toContain("BETTER_AUTH_SECRET");
+    expect(noAuthRuntime).not.toContain("BETTER_AUTH_URL");
+
+    const flagsOnlySchema = serverSchemaContent({ ...base, hasAuth: false, hasFeatureFlags: true });
+    expect(flagsOnlySchema).toContain("BETTER_AUTH_SECRET");
+    expect(flagsOnlySchema).not.toContain("BETTER_AUTH_URL");
+
+    const authSchema = serverSchemaContent({ ...base, hasAuth: true, hasFeatureFlags: false });
+    expect(authSchema).toContain("BETTER_AUTH_SECRET");
+    expect(authSchema).toContain("BETTER_AUTH_URL");
   });
 
   test("treats placeholders as absent only when the cache package is not selected", () => {

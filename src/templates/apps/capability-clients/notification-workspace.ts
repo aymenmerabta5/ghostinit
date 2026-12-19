@@ -118,12 +118,7 @@ export function notificationWorkspaceContent(
   const mobile = target === "mobile";
   return `"use client";
 import type * as React from "react";
-${mobile ? 'import { ScrollView, View, Text } from "react-native";\nimport { Input } from "@/components/ui/input";' : 'import { NotificationComposer } from "./notification-composer";\nimport { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";'}
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { resolveNotificationDestination } from "@/lib/notifications";
+${mobile ? 'import { ScrollView, View, Text } from "react-native";\nimport { Input } from "@/components/ui/input";\nimport { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";\nimport { Button } from "@/components/ui/button";\nimport { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";\nimport { Skeleton } from "@/components/ui/skeleton";\nimport { resolveNotificationDestination } from "@/lib/notifications";' : 'import { NotificationComposer } from "./notification-composer";\nimport { NotificationInbox } from "./notification-inbox";'}
 import type { useNotificationWorkspace } from "../use-notification-workspace";
 ${i18n.importLine}
 
@@ -143,16 +138,67 @@ ${
     {loading && items.length === 0 ? <><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></> : items.length === 0 ? loadError ? null : <Card><CardHeader><CardTitle>${i18n.child("empty", "No notifications yet.")}</CardTitle><CardDescription>${i18n.child("description", "Updates and activity for your account.")}</CardDescription></CardHeader></Card> : items.map((item) => <Card key={item.id}><CardHeader><CardTitle>{item.title}</CardTitle><CardDescription>{item.body}</CardDescription></CardHeader><CardContent className="flex-row gap-2">{resolveNotificationDestination(item.href) ? <Button size="sm" variant="outline" disabled={pending} onPress={() => open(item)}>${i18n.child("open", "Open")}</Button> : null}<Button size="sm" variant="outline" disabled={pending || item.readAt !== null} onPress={() => markRead(item.id)}>{item.readAt ? ${i18n.value("read", "Read")} : ${i18n.value("markRead", "Mark read")}}</Button></CardContent></Card>)}
   </View></ScrollView>;`
     : `  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-    <header className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">${i18n.child("title", "Notifications")}</h1><p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">${i18n.child("description", "Updates and activity for your account.")}</p></header>
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+    <header className="flex flex-col gap-2">
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Notifications")}</h1>
+      <p className="max-w-[60ch] text-base leading-7 text-muted-foreground">${i18n.child("description", "Updates and activity for your account.")}</p>
+      <div aria-hidden="true" className="ui-rule mt-1" />
+    </header>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
       <NotificationComposer title={title} body={body} pending={pending} onTitleChange={setTitle} onBodyChange={setBody} onSubmit={publish} />
-      <div className="flex min-w-0 flex-col gap-4">
-        {displayedError ? <Alert variant="destructive"><AlertTitle>${i18n.child("unavailable", "Notifications unavailable")}</AlertTitle><AlertDescription className="flex flex-col items-start gap-3">{displayedError}{loadError ? <Button type="button" size="sm" variant="outline" disabled={refreshing || pending} onClick={refresh}>${i18n.child("retry", "Retry")}</Button> : null}</AlertDescription></Alert> : null}
-        <section aria-label={${i18n.value("title", "Notifications")}} className="flex flex-col gap-2" aria-busy={refreshing}>{loading && items.length === 0 ? <><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></> : items.length === 0 ? loadError ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("empty", "No notifications yet.")}</EmptyTitle><EmptyDescription>${i18n.child("description", "Updates and activity for your account.")}</EmptyDescription></EmptyHeader></Empty> : items.map((item) => <Card key={item.id}><CardHeader className="p-4 sm:p-5"><CardTitle as="h2" dir="auto" className="break-words text-base">{item.title}</CardTitle><CardDescription dir="auto" className="whitespace-pre-wrap break-words">{item.body}</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5 sm:pb-5">{resolveNotificationDestination(item.href) ? <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => open(item)}>${i18n.child("open", "Open")}</Button> : null}<Button type="button" size="sm" variant="outline" disabled={pending || item.readAt !== null} onClick={() => markRead(item.id)}>{item.readAt ? ${i18n.value("read", "Read")} : ${i18n.value("markRead", "Mark read")}}</Button></CardContent></Card>)}</section>
-      </div>
+      <NotificationInbox items={items} pending={pending} loading={loading} refreshing={refreshing} loadError={loadError} displayedError={displayedError} refresh={refresh} open={open} markRead={markRead} />
     </div>
   </main>;`
 }
+}
+`;
+}
+
+export function notificationInboxContent(
+  options: CapabilityClientOptions,
+  target: ClientTarget,
+): string {
+  const i18n = translations(options, target);
+  return `"use client";
+import type * as React from "react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { CardDescription, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { resolveNotificationDestination } from "@/lib/notifications";
+import type { useNotificationWorkspace } from "../use-notification-workspace";
+${i18n.importLine}
+
+type NotificationInboxProps = Pick<ReturnType<typeof useNotificationWorkspace>, "items" | "pending" | "loading" | "refreshing" | "loadError" | "displayedError" | "refresh" | "open" | "markRead">;
+
+export function NotificationInbox({ items, pending, loading, refreshing, loadError, displayedError, refresh, open, markRead }: NotificationInboxProps): React.JSX.Element {
+${i18n.hookLine}
+  return <div className="flex min-w-0 flex-col gap-4">
+    {displayedError ? <Alert variant="destructive"><AlertTitle>${i18n.child("unavailable", "Notifications unavailable")}</AlertTitle><AlertDescription className="flex flex-col items-start gap-3">{displayedError}{loadError ? <Button type="button" size="sm" variant="outline" disabled={refreshing || pending} onClick={refresh}>${i18n.child("retry", "Retry")}</Button> : null}</AlertDescription></Alert> : null}
+    <section aria-label={${i18n.value("title", "Notifications")}} className="flex flex-col gap-2" aria-busy={refreshing}>
+      {loading && items.length === 0 ? (
+        <div className="flex flex-col gap-2"><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+      ) : items.length === 0 ? (
+        loadError ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("empty", "No notifications yet.")}</EmptyTitle><EmptyDescription>${i18n.child("description", "Updates and activity for your account.")}</EmptyDescription></EmptyHeader></Empty>
+      ) : (
+        <ul className="ui-stagger flex flex-col divide-y divide-border rounded-lg border border-border bg-card shadow-surface">
+          {items.map((item) => (
+            <li key={item.id} className={"flex flex-col gap-3 px-5 py-4 " + (item.readAt === null ? "bg-primary/[0.03]" : "")}>
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                <CardTitle as="h2" dir="auto" className="flex min-w-0 items-center gap-2 break-words text-base">{item.readAt === null ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary" /> : null}{item.title}</CardTitle>
+                {item.createdAt ? <time dateTime={item.createdAt} className="shrink-0 font-mono text-[0.6875rem] leading-4 text-muted-foreground tabular-nums">{item.createdAt.slice(0, 10)}</time> : null}
+              </div>
+              <CardDescription dir="auto" className="whitespace-pre-wrap break-words">{item.body}</CardDescription>
+              <div className="flex flex-wrap gap-2">
+                {resolveNotificationDestination(item.href) ? <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => open(item)}>${i18n.child("open", "Open")}</Button> : null}
+                <Button type="button" size="sm" variant="ghost" disabled={pending || item.readAt !== null} onClick={() => markRead(item.id)}>{item.readAt ? ${i18n.value("read", "Read")} : ${i18n.value("markRead", "Mark read")}}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>;
 }
 `;
 }

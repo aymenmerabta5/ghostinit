@@ -84,7 +84,10 @@ export function dependencySecurityResolutionKey(resolution: DependencySecurityRe
   return JSON.stringify([resolution.manifestPath, ...resolution.field]);
 }
 
-function normalizeResolution(input: unknown): DependencySecurityResolution {
+function normalizeResolution(
+  input: unknown,
+  nowMilliseconds: number,
+): DependencySecurityResolution {
   const item = record(
     input,
     [
@@ -135,8 +138,27 @@ function normalizeResolution(input: unknown): DependencySecurityResolution {
     invalid("Security resolution requires a SHA-512 integrity value");
   const published = timestamp(item.publishedAt, "publishedAt");
   const audited = timestamp(item.auditedAt, "auditedAt");
-  if (audited - published < supplyChain.minimumReleaseAgeSeconds * 1000)
-    invalid("Security resolution does not satisfy the minimum release age at audit time");
+  // An audit cannot precede the release it observed. Without this check an
+  // old release escapes the minimum-age branch with a negative age.
+  if (audited < published) {
+    invalid("Security resolution audit time precedes its publication time");
+  }
+  // A future audit time would make a still-young release look mature. The
+  // canonical auditor rejects the same evidence with the same clock policy.
+  if (audited > nowMilliseconds + 1000) invalid("Security resolution audit time is in the future");
+  const minimumAgeMilliseconds = supplyChain.minimumReleaseAgeSeconds * 1000;
+  if (audited - published < minimumAgeMilliseconds) {
+    // Same policy as the canonical auditor: a live exact exception covers the
+    // release, and a release that has since matured no longer needs one.
+    const exception = supplyChain.releaseAgeExceptions.find(
+      (candidate) => candidate.package === item.package && candidate.version === item.version,
+    );
+    if (
+      published > nowMilliseconds - minimumAgeMilliseconds &&
+      (exception === undefined || Date.parse(exception.expiresAt) <= nowMilliseconds)
+    )
+      invalid("Security resolution does not satisfy the minimum release age policy");
+  }
   if (
     !Array.isArray(item.advisories) ||
     item.advisories.length === 0 ||
@@ -157,9 +179,10 @@ function normalizeResolution(input: unknown): DependencySecurityResolution {
   };
 }
 
-/** No clock or network access: evidence records eligibility at their audited time. */
+/** No network access: eligibility follows the current release-age policy. */
 export function normalizeDependencySecurityResolutions(
   value: unknown,
+  nowMilliseconds = Date.now(),
 ): DependencySecurityResolutions {
   const document = record(value, ["schemaVersion", "resolutions"], "Dependency security");
   if (
@@ -168,7 +191,9 @@ export function normalizeDependencySecurityResolutions(
     document.resolutions.length > 512
   )
     invalid("Dependency security must use schemaVersion 1 with at most 512 resolutions");
-  const resolutions = document.resolutions.map(normalizeResolution);
+  const resolutions = document.resolutions.map((resolution) =>
+    normalizeResolution(resolution, nowMilliseconds),
+  );
   const keys = resolutions.map(dependencySecurityResolutionKey);
   if (new Set(keys).size !== keys.length)
     invalid("Dependency security declares the same dependency field more than once");

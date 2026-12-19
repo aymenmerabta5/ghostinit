@@ -144,15 +144,17 @@ export const COMMAND_SPECS = {
   },
   check: {
     description: "Run architecture checks",
-    usage: "check [--fix] [--dry-run]",
-    options: [...PROJECT_OPTIONS, "dry-run", "fix", "verbose"],
+    usage: "check [--fix] [--dry-run] [--force]",
+    // `--force` is consumed when `--fix` acquires the project lock.
+    options: [...PROJECT_OPTIONS, "dry-run", "fix", "force"],
     minPositionals: 0,
     maxPositionals: 0,
   },
   doctor: {
     description: "Verify the configured environment",
-    usage: "doctor [--fix] [--dry-run]",
-    options: [...PROJECT_OPTIONS, "dry-run", "fix", "verbose"],
+    usage: "doctor [--fix] [--dry-run] [--force]",
+    // `--force` is consumed when `--fix` acquires the project lock.
+    options: [...PROJECT_OPTIONS, "dry-run", "fix", "force"],
     minPositionals: 0,
     maxPositionals: 0,
   },
@@ -173,14 +175,15 @@ export const COMMAND_SPECS = {
   version: {
     description: "Print CLI version",
     usage: "version",
-    options: ["json", "version", ...HELP_OPTIONS],
+    // Output/logging options are meaningful here; project options are not.
+    options: [...OUTPUT_OPTIONS, "version"],
     minPositionals: 0,
     maxPositionals: 0,
   },
   help: {
     description: "Print command help",
     usage: "help",
-    options: ["json", ...HELP_OPTIONS],
+    options: OUTPUT_OPTIONS,
     minPositionals: 0,
     maxPositionals: 0,
   },

@@ -203,7 +203,7 @@ describe("billing redirect origin policy", () => {
   for (const mode of ["monorepo", "single"] as const) {
     for (const framework of ["nextjs", "tanstack-start"] as const) {
       for (const database of ["postgres", "convex"] as const) {
-        it(`${mode}/${framework}/${database} emits oRPC billing without parallel REST routes`, () => {
+        it(`${mode}/${framework}/${database} emits one typed billing transport without parallel REST routes`, () => {
           const files = generateProjectFiles(
             projectConfigSchema.parse({
               name: "billing-orpc-only",
@@ -228,11 +228,25 @@ describe("billing redirect origin policy", () => {
             ),
           ).toEqual([]);
 
+          // Next.js owns its browser mutations through RSC server actions
+          // (see next-rsc-orpc-actions.test.ts); TanStack Start uses the oRPC
+          // client. Both are typed application boundaries, and neither may fall
+          // back to a parallel REST endpoint.
+          const mutations =
+            files.find(({ path }) => path.endsWith("/features/billing/mutations.ts"))?.content ??
+            "";
+          expect(mutations.length).toBeGreaterThan(0);
+          if (framework === "nextjs") {
+            expect(mutations).toContain("createBillingCheckoutAction");
+            expect(mutations).not.toContain("orpcClient");
+          } else {
+            expect(mutations).toContain("orpcClient.billing");
+            expect(mutations).not.toContain("createBillingCheckoutAction");
+          }
           const billingClients = files
             .filter(({ path }) => /(?:use-billing(?:-page)?|billing\/mutations)\.ts$/.test(path))
             .map(({ content }) => content)
             .join("\n");
-          expect(billingClients).toContain("orpc");
           expect(billingClients).not.toMatch(/fetch\(["']\/api\/billing\//);
         });
       }

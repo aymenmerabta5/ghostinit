@@ -3,11 +3,12 @@
  * Single: src/server/billing/index.ts
  *
  * Exports interface + schema + factory via explicit named re-exports (no export *).
- * SSOT: BILLING_PROVIDER_NAMES from ./providers/interface.js (template) mirrors
- * BILLING_PROVIDERS from src/lib/constants.ts (CLI). Adding a 5th provider:
+ * SSOT: BILLING_PROVIDER_NAMES is defined in ./domain/model.js and re-exported
+ * by ./providers/interface.js; it mirrors BILLING_PROVIDERS from
+ * src/lib/constants.ts (CLI). Adding a 5th provider:
  *   - add folder src/templates/billing/providers/<name>/ with core files
  *     (client, checkout, customer, portal?, webhook, subscriptions, mappers?)
- *   - update BILLING_PROVIDER_NAMES in providers/interface/types.ts
+ *   - update BILLING_PROVIDER_NAMES in domain/model.ts
  *   - register its factory export in billing-generator.ts
  *   - tests/unit/billing-barrel.test.ts validates fs matches SSOT
  * CRITICAL webhook pattern (all providers): Buffer.from(await req.arrayBuffer()) NOT req.json()
@@ -41,6 +42,8 @@ export type {
   CreateCustomerOutput,
   CreatePortalSessionInput,
   CreatePortalSessionOutput,
+  CreatePaymentLinkInput,
+  CreatePaymentLinkOutput,
   VerifyWebhookInput,
   VerifyWebhookOutput,
   ListSubscriptionsInput,
@@ -114,7 +117,7 @@ export async function getBillingProvider(
   const factory = registry[name as keyof BillingProviderRegistry];
   if (!factory) {
     throw new Error(
-      `BILLING_PROVIDER_NOT_REGISTERED: ${name}. Run: ghostinit add billing --provider ${name}`,
+      `BILLING_PROVIDER_NOT_REGISTERED: ${name}. Enable it in ghostinit.config.json billing and run ghostinit sync`,
     );
   }
   return factory(config);
@@ -126,7 +129,7 @@ export function createBillingProviderRegistry(
   return factories;
 }
 
-// Canonical barrel alias — SSOT is BILLING_PROVIDER_NAMES from interface/types.ts
+// Canonical barrel alias — SSOT is BILLING_PROVIDER_NAMES from domain/model.ts
 // which mirrors BILLING_PROVIDERS in src/lib/constants.ts (validated by billing-barrel test)
 export const ALL_BILLING_PROVIDERS =
   BILLING_PROVIDER_NAMES satisfies readonly BillingProviderName[];

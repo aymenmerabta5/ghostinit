@@ -21,6 +21,13 @@ export function checkPresence(name: string, value: unknown): Check {
 }
 
 export function checkSecretStrength(name: string, lengthInput?: number | string): Check {
+  const value = getPlainSecret(name);
+  // Length alone is not strength: the 44-character REPLACE_WITH placeholder is
+  // longer than the minimum, but it is not a secret. Match the configured-value
+  // check and reject it without ever echoing the value.
+  if (value !== undefined && value.trim().startsWith("REPLACE_WITH")) {
+    return { name: "secret-strength", ok: false, message: `${name} still has a placeholder value` };
+  }
   const length = typeof lengthInput === "string" ? Number.parseInt(lengthInput, 10) : lengthInput;
   if (typeof length !== "number" || Number.isNaN(length) || length < 32) {
     return { name: "secret-strength", ok: false, message: `${name} is missing or too short` };

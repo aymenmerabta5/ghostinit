@@ -139,7 +139,8 @@ describe("generated identity schema conformance", () => {
       expect(database).not.toContain("./schema/billing");
       expect(database).not.toContain("billingSchema");
       expect(drizzleConfig).toContain("./src/server/db/schema/**/*.ts");
-      expect(drizzleConfig).toContain("dbCredentials: { url: connectionUrl() }");
+      expect(drizzleConfig).toContain("dbCredentials: sslCredentials()");
+      expect(drizzleConfig).toContain("if (!sslEnabled) return { url: connectionString };");
       expect(manifest.dependencies["@better-auth/passkey"]).toBeDefined();
       expect(manifest.devDependencies["drizzle-kit"]).toBeDefined();
       expect(manifest.scripts["db:generate"]).toBe(
@@ -162,12 +163,21 @@ describe("generated identity schema conformance", () => {
         expect(client).not.toContain("adminClient");
         expect(client).not.toContain("passkeyClient");
         expect(client).not.toContain("organizationClient");
+        expect(files.map((file) => file.path)).not.toContain("convex/auth.adapter.ts");
         expect(convexAuth).toContain('selectedIdentityPlugins = ["two-factor"]');
         expect(convexAuth).toContain(
           'rejectedIdentityPlugins = ["admin", "passkey", "organization"]',
         );
         expect(convexAuth).toContain("twoFactor({ issuer: betterAuthUrl");
-        expect(convexAuth).toContain("accountLockout: { enabled: false }");
+        expect(convexAuth).toContain("accountLockout: { enabled: true");
+        expect(convexAuth).toContain("maxFailedAttempts: 5");
+        expect(convexAuth).toContain("durationSeconds: 900");
+        expect(convexAuth).toContain("deleteUser: { enabled: true }");
+        expect(convexAuth).toContain("changeEmail: { enabled: true }");
+        expect(convexAuth).toContain("freshAge: 60 * 5");
+        expect(convexAuth).toContain("cookieCache: { enabled: false }");
+        expect(convexAuth).toContain("httpOnly: true");
+        expect(convexAuth).toContain('sameSite: "lax"');
         expect(convexAuth).not.toContain("admin({");
         expect(convexAuth).not.toContain("passkey()");
         expect(convexAuth).not.toContain("organization(");

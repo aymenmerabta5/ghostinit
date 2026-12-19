@@ -73,9 +73,7 @@ describe("messaging browser regressions", () => {
           start(id: string): Promise<string>;
         };
         await expect(start.start("spare@example.com")).resolves.toBe("new-conversation");
-        expect(invalidations).toEqual([
-          { queryKey: framework === "nextjs" ? ["conversations"] : ["scoped-conversations"] },
-        ]);
+        expect(invalidations).toEqual([{ queryKey: ["scoped-conversations"] }]);
       });
 
       test(`${mode}/${framework} send errors retain the draft, settle the UI event and permit one retry`, async () => {

@@ -1,5 +1,8 @@
 import { describe, it, expect } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { billingFiles } from "../../src/templates/billing-generator";
+import { webhookContent } from "../../src/templates/billing/webhooks/providers";
 
 function aggProvider(files: any[], name: string) {
   return files
@@ -136,9 +139,90 @@ describe("billing provider — stripe", () => {
     expect(stripe.includes("STRIPE_WEBHOOK_SECRET") || stripe.includes("webhookSecret")).toBe(true);
   });
 
+  it("constructs the Stripe SDK on first use so an unconfigured provider cannot abort registry loading", async () => {
+    // Read the host source rather than generated output: embedded template
+    // sources can lag disk edits until the next build regenerates them.
+    const content = readFileSync(
+      join(import.meta.dir, "../../src/templates/billing/providers/stripe.ts"),
+      "utf8",
+    );
+    const start = content.indexOf("export function createStripeProvider");
+    const end = content.indexOf("export const stripeProviderFactory");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const source = content
+      .slice(start, end)
+      .replace("export function createStripeProvider", "function createStripeProvider");
+    const javascript = new Bun.Transpiler({ loader: "ts" }).transformSync(source);
+
+    function load(mocks: {
+      getStripeClient: () => unknown;
+      createStripeCheckout?: (stripe: unknown) => Promise<unknown>;
+    }) {
+      return new Function(
+        "resolveStripeConfig",
+        "getStripeClient",
+        "createStripeCheckout",
+        "createStripeCustomer",
+        "createStripePortalSession",
+        "verifyStripeWebhook",
+        "listStripeSubscriptions",
+        `${javascript}; return createStripeProvider;`,
+      )(
+        () => ({ secretKey: "sk_test", webhookSecret: "whsec_test" }),
+        mocks.getStripeClient,
+        mocks.createStripeCheckout ?? (async () => ({ id: "cs_1", url: "https://checkout.test" })),
+        async () => ({ id: "cus_1" }),
+        async () => ({ url: "https://portal.test" }),
+        async () => ({ valid: true }),
+        async () => [],
+      ) as () => {
+        createCheckout(input: unknown): Promise<unknown>;
+      };
+    }
+
+    let constructions = 0;
+    const unconfigured = load({
+      getStripeClient: () => {
+        constructions += 1;
+        throw new Error("STRIPE_SECRET_KEY is not configured");
+      },
+    });
+    const provider = unconfigured();
+    expect(constructions).toBe(0);
+    expect(() => provider.createCheckout({})).toThrow("STRIPE_SECRET_KEY is not configured");
+
+    let configuredConstructions = 0;
+    const fakeClient = { id: "fake-stripe-client" };
+    let observedClient: unknown;
+    const configured = load({
+      getStripeClient: () => {
+        configuredConstructions += 1;
+        return fakeClient;
+      },
+      createStripeCheckout: async (stripe) => {
+        observedClient = stripe;
+        return { id: "cs_1", url: "https://checkout.test" };
+      },
+    });
+    const configuredProvider = configured();
+    await configuredProvider.createCheckout({});
+    await configuredProvider.createCheckout({});
+    expect(configuredConstructions).toBe(1);
+    expect(observedClient).toBe(fakeClient);
+  });
+
   it("version pinned in packages/versions.ts is Stripe 22.6.2", async () => {
     const { billing } = await import("../../packages/versions");
     expect(billing.stripe).toBeDefined();
     expect(billing.stripe).toBe("22.6.2");
+  });
+
+  it("acknowledges non-subscription invoices instead of failing the delivery forever", () => {
+    for (const database of ["postgres", "convex"] as const) {
+      const content = webhookContent("stripe", "next", "monorepo", database).content;
+      expect(content).toContain("ignoring non-subscription invoice");
+      expect(content).not.toContain("did not include a subscription");
+    }
   });
 });

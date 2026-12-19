@@ -6,6 +6,12 @@ import { pathToFileURL } from "node:url";
 import { parseSync } from "oxc-parser";
 import { eve as harnessVersions } from "../../packages/versions/src/index.js";
 import { harnessFiles } from "../../src/templates/harness";
+import { integrateHarnessSecurityFiles } from "../../src/templates/harness/security/index.js";
+import {
+  serverRuntimeContent,
+  serverSchemaContent,
+} from "../../src/templates/packages/config-content.js";
+import type { TemplateFile } from "../../src/templates/shared.js";
 
 describe("harness durable agent app template", () => {
   it("generates apps/harness/package.json with the catalog-pinned Harness stack", () => {
@@ -13,8 +19,10 @@ describe("harness durable agent app template", () => {
     const source = files.find((f) => f.path === "apps/harness/package.json")?.content ?? "{}";
     const pkg = JSON.parse(source) as {
       dependencies: Record<string, string>;
+      overrides?: Record<string, string>;
       scripts: Record<string, string>;
     };
+    expect(pkg.overrides).toBeUndefined();
     expect(pkg.dependencies.eve).toBe(harnessVersions.eve);
     expect(pkg.dependencies.ai).toBe(harnessVersions.ai);
     expect(pkg.dependencies["@vercel/connect"]).toBeUndefined();
@@ -142,7 +150,20 @@ describe("harness durable agent app template", () => {
     expect(agent).toContain("anthropic/claude-sonnet-5");
     // Compilation must not fetch the AI Gateway catalog just to learn the
     // context window; dev/e2e startup works offline with the pinned value.
-    expect(agent).toContain("modelContextWindowTokens: 1_000_000");
+    expect(agent).toContain("modelContextWindowTokens: 1000000");
+  });
+
+  it("validates AI Gateway credentials at the first agent session, not at boot", () => {
+    const files = harnessFiles("demo");
+    const hook =
+      files.find((f) => f.path === "apps/harness/agent/hooks/require-ai-gateway.ts")?.content ?? "";
+    expect(hook).toContain('from "eve/hooks"');
+    expect(hook).toContain('"session.started"');
+    expect(hook).toContain("REPLACE_WITH");
+    expect(hook).toContain("VERCEL_OIDC_TOKEN");
+    // The lazy guard must not import the application config package: that
+    // import is what used to take the whole app down at boot.
+    expect(hook).not.toContain('from "@repo/config');
   });
 
   it("generates agent/instructions.md with project name", () => {
@@ -231,6 +252,8 @@ describe("harness durable agent app template", () => {
     expect(readme).toContain("eve");
     expect(readme).toContain("bun run harness:dev");
     expect(readme).toContain("node_modules/eve/docs");
+    expect(readme).toContain("AI_GATEWAY_API_KEY");
+    expect(readme).toContain("HARNESS_INTERNAL_AUTH_SECRET");
   });
 
   it("contains 4+ tools", () => {
@@ -243,5 +266,111 @@ describe("harness durable agent app template", () => {
     const files = harnessFiles("demo");
     const skillFiles = files.filter((f) => f.path.includes("agent/skills/"));
     expect(skillFiles.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Harness application content follows the selected capabilities", () => {
+  function integrated(
+    database: "postgres" | "convex",
+    framework: "nextjs" | "tanstack-start" = "nextjs",
+  ): TemplateFile[] {
+    const base = [
+      ...harnessFiles("demo"),
+      {
+        path: "apps/web/src/proxy.ts",
+        content: 'export const PROTECTED_PATHS = ["/dashboard"];\n',
+      },
+      { path: "packages/api/package.json", content: '{"exports":{}}\n' },
+      { path: "packages/services/package.json", content: '{"exports":{}}\n' },
+      { path: ".env.example", content: "EVE_NEXT_PRODUCTION_ORIGIN=\n" },
+      { path: ".env.local", content: "EVE_NEXT_PRODUCTION_ORIGIN=\n" },
+      ...(database === "postgres"
+        ? [
+            {
+              path: "packages/database/src/schema/index.ts",
+              content: 'import * as authSchema from "./auth";\n',
+            },
+          ]
+        : [{ path: "convex/schema.ts", content: "export default defineSchema({\n});\n" }]),
+    ];
+    return integrateHarnessSecurityFiles(base, {
+      auth: true,
+      database,
+      agent: true,
+      framework,
+      mode: "monorepo",
+      web: true,
+    });
+  }
+
+  function content(files: readonly TemplateFile[], path: string): string {
+    return files.find((entry) => entry.path === path)?.content ?? "";
+  }
+
+  it("keeps the Drizzle migration tool only for Postgres", () => {
+    const postgres = integrated("postgres");
+    expect(postgres.some((entry) => entry.path === "apps/harness/agent/tools/db_migrate.ts")).toBe(
+      true,
+    );
+    expect(content(postgres, "apps/harness/agent/instructions.md")).toContain("db_migrate");
+
+    for (const database of ["convex"] as const) {
+      const files = integrated(database);
+      expect(files.some((entry) => entry.path === "apps/harness/agent/tools/db_migrate.ts")).toBe(
+        false,
+      );
+      const instructions = content(files, "apps/harness/agent/instructions.md");
+      expect(instructions).not.toContain("db_migrate");
+      expect(instructions).not.toContain("Drizzle PG");
+      expect(instructions).toContain("Convex");
+      expect(content(files, "apps/harness/agent/skills/ghostinit-workflow.md")).toContain(
+        "bunx convex dev",
+      );
+      expect(content(files, "apps/harness/agent/skills/module-design.md")).toContain("defineTable");
+    }
+  });
+
+  it("describes the selected framework instead of always claiming Next.js", () => {
+    const tanstack = content(
+      integrated("postgres", "tanstack-start"),
+      "apps/harness/agent/instructions.md",
+    );
+    expect(tanstack).toContain("TanStack Start (Vite)");
+    expect(tanstack).not.toContain("Next.js App Router");
+  });
+});
+
+describe("Harness server environment contract", () => {
+  const options = {
+    hasEmail: false,
+    hasCache: false,
+    hasNotifications: false,
+    hasHarness: true,
+  } as const;
+
+  it("does not gate application boot on an AI Gateway key", () => {
+    const schema = serverSchemaContent({ database: "postgres", ...options });
+    expect(schema).toContain("AI_GATEWAY_API_KEY: z.preprocess");
+    expect(schema).not.toContain('REPLACE_WITH_AI_GATEWAY_API_KEY").refine');
+  });
+
+  it("rejects placeholder Harness secrets and requires the Convex site origin", () => {
+    const postgres = serverSchemaContent({ database: "postgres", ...options });
+    expect(postgres).toContain(
+      'HARNESS_INTERNAL_AUTH_SECRET: z.string().min(32).refine((value) => !value.startsWith("REPLACE_WITH")',
+    );
+    const convex = serverSchemaContent({ database: "convex", ...options });
+    expect(convex).toContain("CONVEX_SITE_URL: z.string().url(),");
+    expect(convex).not.toContain("CONVEX_SITE_URL: z.string().url().optional()");
+  });
+
+  it("enforces POSTGRES_PASSWORD when DATABASE_URL is absent", () => {
+    const schema = serverSchemaContent({ database: "postgres", ...options });
+    expect(schema).toContain("POSTGRES_PASSWORD: z.string().min(1).optional()");
+    expect(schema).toContain("export function assertDatabaseCredentials");
+    const runtime = serverRuntimeContent({ database: "postgres", ...options });
+    expect(runtime).toContain("assertDatabaseCredentials(env);");
+    const convexRuntime = serverRuntimeContent({ database: "convex", ...options });
+    expect(convexRuntime).not.toContain("assertDatabaseCredentials");
   });
 });

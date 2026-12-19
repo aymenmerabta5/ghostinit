@@ -25,6 +25,15 @@ function assertAttachmentOwner(isCurrent: () => boolean): void {
 function apiUrl(path: string): string {
   const base = env.EXPO_PUBLIC_API_URL || env.EXPO_PUBLIC_APP_URL;
   if (!base) throw new Error("Configure EXPO_PUBLIC_API_URL before using messaging attachments");
+  const parsed = new URL(base);
+  const loopback = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "[::1]";
+  if (
+    parsed.username ||
+    parsed.password ||
+    (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback))
+  ) {
+    throw new Error("Messaging attachments require an HTTPS or loopback API origin");
+  }
   return new URL(path, base.endsWith("/") ? base : base + "/").toString();
 }
 

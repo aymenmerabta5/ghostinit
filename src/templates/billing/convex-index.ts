@@ -24,6 +24,8 @@ export type {
   CreateCustomerOutput,
   CreatePortalSessionInput,
   CreatePortalSessionOutput,
+  CreatePaymentLinkInput,
+  CreatePaymentLinkOutput,
   VerifyWebhookInput,
   VerifyWebhookOutput,
   ListSubscriptionsInput,
@@ -74,7 +76,7 @@ export async function getBillingProvider(
   const factory = registry[name];
   if (!factory) {
     throw new Error(
-      \`BILLING_PROVIDER_NOT_REGISTERED: \${name}. Run: ghostinit add billing --provider \${name}\`,
+      \`BILLING_PROVIDER_NOT_REGISTERED: \${name}. Enable it in ghostinit.config.json billing and run ghostinit sync\`,
     );
   }
   return factory(config);

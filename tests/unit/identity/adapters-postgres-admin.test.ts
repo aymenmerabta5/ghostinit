@@ -63,8 +63,11 @@ describe("Postgres atomic admin adapter", () => {
     const source = adminSource();
 
     expect(source).toContain("targetIsActiveAdmin");
-    expect(source).toMatch(/targetIsActiveAdmin && role !== "admin" && activeAdmins\.length <= 1/);
+    expect(source).toMatch(/targetIsActiveAdmin && role === "user" && activeAdmins\.length <= 1/);
     expect(source).toContain("ADMIN_LAST_ADMIN");
+    // A regular administrator can neither demote nor grant the highest role.
+    expect(source).toMatch(/currentRole === "superAdmin"[\s\S]*actor\.role !== "superAdmin"/);
+    expect(source).toMatch(/role === "superAdmin"[\s\S]*actor\.role !== "superAdmin"/);
     expect(source).toContain("sameStoredRole(principals.target)");
     expect(source).toContain("ADMIN_CONCURRENT_MODIFICATION");
     expect(source).toMatch(/currentRole === role[\s\S]*audit: null/);

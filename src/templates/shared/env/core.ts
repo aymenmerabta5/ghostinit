@@ -1,10 +1,11 @@
 import { ENV_PLACEHOLDERS } from "../../../lib/constants.js";
+import type { EnvironmentCapabilities, GlobalEnvAudience } from "../../../lib/env-manifest.js";
 import type { RootSecrets } from "../../root.js";
 
 type DatabaseVal = "postgres" | "convex" | "none" | undefined;
 
 /**
- * Which public env prefixes a project actually consumes.
+ * Which public env prefixes and capabilities a project actually consumes.
  *
  * Public validation is runtime-specific: @repo/config/next, /vite, and /expo.
  * This audience model controls which corresponding variables appear in the
@@ -14,15 +15,13 @@ type DatabaseVal = "postgres" | "convex" | "none" | undefined;
  * project shipped 8 VITE_ and 8 EXPO_PUBLIC_ variables in both .env.example and
  * .env.local that nothing reads — the env files disagreed with the schema that
  * validates them.
+ *
+ * `capabilities` is optional: when omitted (legacy callers) every capability
+ * section is emitted; generated callers pass the resolved selection so
+ * unselected auth/billing/analytics/cache/storage/notifications/jobs guidance
+ * never reaches the env files.
  */
-export interface EnvAudience {
-  framework?: "nextjs" | "tanstack-start" | string;
-  /** Whether the generated project contains a browser web application. */
-  hasWeb?: boolean;
-  hasMobile?: boolean;
-  hasDesktop?: boolean;
-  hasHarness?: boolean;
-}
+export type EnvAudience = GlobalEnvAudience;
 
 const DEFAULT_AUDIENCE: EnvAudience = {
   framework: "nextjs",
@@ -31,6 +30,60 @@ const DEFAULT_AUDIENCE: EnvAudience = {
   hasDesktop: false,
   hasHarness: false,
 };
+
+/**
+ * Whether a capability was selected. With no capability information, keep the
+ * legacy emission; with a capabilities object, an omitted field is unselected.
+ */
+export function capabilitySelected(
+  audience: EnvAudience,
+  id: keyof EnvironmentCapabilities,
+): boolean {
+  const capabilities = audience.capabilities;
+  if (!capabilities) return true;
+  const value = capabilities[id];
+  if (typeof value === "boolean") return value;
+  if (value && typeof value === "object") return value.enabled !== false;
+  return false;
+}
+
+/**
+ * Capability selection for one generated environment audience.
+ *
+ * Derived from the resolved addon map so single-mode composers pass the same
+ * selection monorepo root composition does. `overrides` lets a composer narrow
+ * a capability that is selected on the host but not emitted for this app (for
+ * example native clients have no notification inbox or job worker).
+ */
+export function audienceCapabilities(
+  addons: Record<string, { inUse?: boolean }> | undefined,
+  options: {
+    billing?: readonly string[];
+    overrides?: Partial<EnvironmentCapabilities>;
+  } = {},
+): EnvironmentCapabilities {
+  const inUse = (key: string) => addons?.[key]?.inUse === true;
+  return {
+    transport: inUse("api"),
+    auth: inUse("auth"),
+    billing: { providers: [...(options.billing ?? [])] },
+    messaging: inUse("messaging"),
+    email: inUse("email"),
+    storage: inUse("storage"),
+    cache: inUse("cache"),
+    analytics: inUse("analytics"),
+    featureFlags: inUse("featureFlags") || inUse("posthog"),
+    agent: inUse("agent"),
+    notifications: inUse("notifications"),
+    jobs: inUse("jobs"),
+    ...options.overrides,
+  };
+}
+
+/** Whether this project has a Next.js web surface (maintenance gate lives there). */
+export function hasNextWeb(audience: EnvAudience): boolean {
+  return (audience.hasWeb ?? true) && audience.framework !== "tanstack-start";
+}
 
 /** The web framework's own public prefix. */
 export function webPublicPrefix(framework?: string): "NEXT_PUBLIC_" | "VITE_" {
@@ -87,6 +140,12 @@ function convexExampleLinesFull(audience: EnvAudience): string[] {
     `CONVEX_SITE_URL=${ENV_PLACEHOLDERS.CONVEX_SITE_URL}`,
     "# SITE_URL used by @convex-dev/better-auth crossDomain",
     `SITE_URL=${ENV_PLACEHOLDERS.SITE_URL}`,
+    "# Convex functions read the DEPLOYMENT environment, not this file:",
+    "#   bunx convex env set BETTER_AUTH_SECRET <secret>",
+    "#   bunx convex env set SITE_URL https://your-frontend.example",
+    "#   bunx convex env set BETTER_AUTH_URL https://your-frontend.example",
+    "#   bunx convex env set GOOGLE_CLIENT_ID <id>   # every optional provider key",
+    "#   bunx convex env set --prod NAME VALUE      # production deployment",
   ];
 }
 function convexLocalLinesFull(audience: EnvAudience): string[] {
@@ -98,6 +157,11 @@ function convexLocalLinesFull(audience: EnvAudience): string[] {
     ...publicVarLines(audience, "CONVEX_URL", "https://example-123.convex.cloud"),
     `CONVEX_SITE_URL=https://example-123.convex.site`,
     `SITE_URL=http://localhost:3000`,
+    "# Convex functions read the DEPLOYMENT environment, not this file:",
+    "#   bunx convex env set BETTER_AUTH_SECRET <secret>",
+    "#   bunx convex env set SITE_URL http://localhost:3000",
+    "#   bunx convex env set BETTER_AUTH_URL http://localhost:3000",
+    "#   bunx convex env set --prod NAME VALUE",
   ];
 }
 
@@ -106,12 +170,20 @@ export function coreEnvExampleLines(
   database?: DatabaseVal | string,
   audience: EnvAudience = DEFAULT_AUDIENCE,
 ): string[] {
+  const auth = capabilitySelected(audience, "auth");
+  // Feature flags are served by the same PostHog client and the generated
+  // server schema keeps BETTER_AUTH_SECRET owned by auth OR feature flags.
+  // Emitting it for feature-flags-only projects keeps createEnv from throwing
+  // at import; the URL stays auth-only because nothing else reads it.
+  const authSecret = auth || capabilitySelected(audience, "featureFlags");
   const base = [
     "# GhostInit env — placeholders for .env.example",
-    `BETTER_AUTH_SECRET=${ENV_PLACEHOLDERS.BETTER_AUTH_SECRET}`,
-    "BETTER_AUTH_URL=http://localhost:3000",
+    ...(authSecret ? [`BETTER_AUTH_SECRET=${ENV_PLACEHOLDERS.BETTER_AUTH_SECRET}`] : []),
+    ...(auth ? ["BETTER_AUTH_URL=http://localhost:3000"] : []),
     ...publicVarLines(audience, "APP_URL", "http://localhost:3000"),
-    ...publicVarLines(audience, "API_URL", "http://localhost:3000"),
+    ...(capabilitySelected(audience, "transport")
+      ? publicVarLines(audience, "API_URL", "http://localhost:3000")
+      : []),
     ...(audience.hasDesktop
       ? [
           "# Electron development default; set an HTTPS value in .env.production.local before packaging",
@@ -125,31 +197,46 @@ export function coreEnvExampleLines(
     base.push(...convexExampleLinesFull(audience));
   } else if (db === "none") {
     base.push("# Database disabled (--database none) — no Postgres or Convex vars");
+    base.push(`SITE_URL=${ENV_PLACEHOLDERS.SITE_URL}`);
   } else {
     base.push(...postgresExampleLines(projectName));
+    base.push(`SITE_URL=${ENV_PLACEHOLDERS.SITE_URL}`);
     // For postgres mode still show convex placeholder as commented optional? For DX we show both? But production ready we show only postgres to avoid confusion.
     // Keep convex as commented reference when postgres to help migration.
     base.push("# Optional Convex if you switch to --database convex");
     base.push(`# CONVEX_URL=${ENV_PLACEHOLDERS.CONVEX_URL}`);
   }
-  base.push("# Set true only when the origin is private and your proxy overwrites X-Forwarded-For");
-  base.push(
-    "# Required for non-local BETTER_AUTH_URL values so rate limiting never shares one fallback bucket",
-  );
-  base.push("TRUSTED_PROXY=false");
-  base.push("");
-  base.push("# Maintenance mode — MAINTENANCE_MODE=true serves /maintenance to visitors");
-  base.push("MAINTENANCE_MODE=false");
-  base.push(
-    "# Optional bypass: submit this token through the /maintenance form; never place it in a URL",
-  );
-  base.push("# MAINTENANCE_BYPASS_TOKEN=");
-  base.push("");
-  base.push("# OAuth — optional, set to enable social login (google, github)");
-  base.push(`GOOGLE_CLIENT_ID=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_ID}`);
-  base.push(`GOOGLE_CLIENT_SECRET=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_SECRET}`);
-  base.push(`GITHUB_CLIENT_ID=${ENV_PLACEHOLDERS.GITHUB_CLIENT_ID}`);
-  base.push(`GITHUB_CLIENT_SECRET=${ENV_PLACEHOLDERS.GITHUB_CLIENT_SECRET}`);
+  if (capabilitySelected(audience, "transport")) {
+    base.push(
+      "# ENABLE_OPENAPI=false disables the generated OpenAPI routes in development (production always disables them)",
+    );
+    base.push("# ENABLE_OPENAPI=");
+  }
+  if (hasNextWeb(audience)) {
+    base.push("");
+    base.push("# Maintenance mode — MAINTENANCE_MODE=true serves /maintenance to visitors");
+    base.push("MAINTENANCE_MODE=false");
+    base.push(
+      "# Optional bypass: submit this token through the /maintenance form; never place it in a URL",
+    );
+    base.push("# MAINTENANCE_BYPASS_TOKEN=");
+  }
+  if (auth) {
+    base.push("");
+    base.push(
+      "# Set true only when the origin is private and your proxy overwrites X-Forwarded-For",
+    );
+    base.push(
+      "# Required for non-local BETTER_AUTH_URL values so rate limiting never shares one fallback bucket",
+    );
+    base.push("TRUSTED_PROXY=false");
+    base.push("");
+    base.push("# OAuth — optional, set to enable social login (google, github)");
+    base.push(`GOOGLE_CLIENT_ID=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_ID}`);
+    base.push(`GOOGLE_CLIENT_SECRET=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_SECRET}`);
+    base.push(`GITHUB_CLIENT_ID=${ENV_PLACEHOLDERS.GITHUB_CLIENT_ID}`);
+    base.push(`GITHUB_CLIENT_SECRET=${ENV_PLACEHOLDERS.GITHUB_CLIENT_SECRET}`);
+  }
   return base;
 }
 export function coreEnvLocalLines(
@@ -158,11 +245,15 @@ export function coreEnvLocalLines(
   database?: DatabaseVal | string,
   audience: EnvAudience = DEFAULT_AUDIENCE,
 ): string[] {
+  const auth = capabilitySelected(audience, "auth");
+  const authSecret = auth || capabilitySelected(audience, "featureFlags");
   const base = [
-    `BETTER_AUTH_SECRET=${secrets.authSecret}`,
-    "BETTER_AUTH_URL=http://localhost:3000",
+    ...(authSecret ? [`BETTER_AUTH_SECRET=${secrets.authSecret}`] : []),
+    ...(auth ? ["BETTER_AUTH_URL=http://localhost:3000"] : []),
     ...publicVarLines(audience, "APP_URL", "http://localhost:3000"),
-    ...publicVarLines(audience, "API_URL", "http://localhost:3000"),
+    ...(capabilitySelected(audience, "transport")
+      ? publicVarLines(audience, "API_URL", "http://localhost:3000")
+      : []),
     ...(audience.hasDesktop
       ? [
           "# DESKTOP_API_URL defaults to http://localhost:3000 only in development",
@@ -179,24 +270,31 @@ export function coreEnvLocalLines(
   } else {
     base.push(...postgresLocalLines(projectName, secrets));
   }
-  base.push("# Set true only when the origin is private and your proxy overwrites X-Forwarded-For");
-  base.push(
-    "# Required for non-local BETTER_AUTH_URL values so rate limiting never shares one fallback bucket",
-  );
-  base.push("TRUSTED_PROXY=false");
-  base.push("");
-  base.push("# Maintenance mode — MAINTENANCE_MODE=true serves /maintenance to visitors");
-  base.push("MAINTENANCE_MODE=false");
-  base.push(
-    "# Optional bypass: submit this token through the /maintenance form; never place it in a URL",
-  );
-  base.push("# MAINTENANCE_BYPASS_TOKEN=");
-  base.push("");
-  base.push("# OAuth — optional, set to enable social login (google, github)");
-  base.push(`GOOGLE_CLIENT_ID=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_ID}`);
-  base.push(`GOOGLE_CLIENT_SECRET=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_SECRET}`);
-  base.push(`GITHUB_CLIENT_ID=${ENV_PLACEHOLDERS.GITHUB_CLIENT_ID}`);
-  base.push(`GITHUB_CLIENT_SECRET=${ENV_PLACEHOLDERS.GITHUB_CLIENT_SECRET}`);
+  if (hasNextWeb(audience)) {
+    base.push("");
+    base.push("# Maintenance mode — MAINTENANCE_MODE=true serves /maintenance to visitors");
+    base.push("MAINTENANCE_MODE=false");
+    base.push(
+      "# Optional bypass: submit this token through the /maintenance form; never place it in a URL",
+    );
+    base.push("# MAINTENANCE_BYPASS_TOKEN=");
+  }
+  if (auth) {
+    base.push("");
+    base.push(
+      "# Set true only when the origin is private and your proxy overwrites X-Forwarded-For",
+    );
+    base.push(
+      "# Required for non-local BETTER_AUTH_URL values so rate limiting never shares one fallback bucket",
+    );
+    base.push("TRUSTED_PROXY=false");
+    base.push("");
+    base.push("# OAuth — optional, set to enable social login (google, github)");
+    base.push(`GOOGLE_CLIENT_ID=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_ID}`);
+    base.push(`GOOGLE_CLIENT_SECRET=${ENV_PLACEHOLDERS.GOOGLE_CLIENT_SECRET}`);
+    base.push(`GITHUB_CLIENT_ID=${ENV_PLACEHOLDERS.GITHUB_CLIENT_ID}`);
+    base.push(`GITHUB_CLIENT_SECRET=${ENV_PLACEHOLDERS.GITHUB_CLIENT_SECRET}`);
+  }
   return base;
 }
 

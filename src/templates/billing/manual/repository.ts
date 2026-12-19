@@ -8,7 +8,7 @@ export function postgresManualPaymentRepositoryContent(mode: ProjectMode): strin
   const storageImport = mode === "monorepo" ? "@repo/storage" : "@/server/storage";
   return `import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 ${databaseImport}
 import { deleteFile, getFile, putFile } from "${storageImport}";
 import { ManualPaymentError, MAX_MANUAL_PENDING, MAX_MANUAL_RECEIPTS_PER_OWNER,
@@ -49,17 +49,23 @@ async function balance(connection: QueryConnection, id: string): Promise<number>
   return Number(value);
 }
 
-async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Promise<PaymentRow> {
+const RECEIPT_UPLOAD_LEASE_MS = 15 * 60 * 1_000;
+
+async function reserve(
+  id: string,
+  input: ValidatedManualPaymentSubmitInput,
+): Promise<{ row: PaymentRow; abandonedReceiptKeys: string[] }> {
   const receiptHash = hash(input.receipt.data);
   const fingerprint = hash(JSON.stringify([input.amountMinor, input.method, input.reference, receiptHash, input.receipt.mimeType, input.receipt.originalName]));
   return await db.transaction(async (transaction) => {
     await requireActor(transaction, id);
     await transaction.execute(sql\`select pg_advisory_xact_lock(hashtextextended(\${"manual-owner:" + id}, 0))\`);
+    const now = new Date();
     const [existing] = await transaction.select().from(manualPayments)
       .where(and(eq(manualPayments.ownerId, id), eq(manualPayments.requestKey, input.requestKey))).limit(1);
     if (existing) {
       if (existing.requestFingerprint !== fingerprint) throw new ManualPaymentError("CONFLICT", "Submission key was already used for a different payment");
-      return existing;
+      return { row: existing, abandonedReceiptKeys: [] };
     }
     await transaction.execute(sql\`select pg_advisory_xact_lock(hashtextextended(\${"manual-receipt:" + receiptHash}, 0))\`);
     const [duplicateReceipt] = await transaction.select().from(manualPayments)
@@ -68,9 +74,16 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
       // A browser refresh can lose the submission key after reserving the blob.
       // Only the same owner and unchanged payment can resume an unfinished upload;
       // the original payment id/key are retained and completed receipts stay unique.
-      if (duplicateReceipt.ownerId === id && duplicateReceipt.status === "uploading" && duplicateReceipt.requestFingerprint === fingerprint) return duplicateReceipt;
+      if (duplicateReceipt.ownerId === id && duplicateReceipt.status === "uploading" && duplicateReceipt.requestFingerprint === fingerprint) return { row: duplicateReceipt, abandonedReceiptKeys: [] };
       throw new ManualPaymentError("CONFLICT", "This receipt has already been submitted");
     }
+    // A crashed upload never reaches "pending". Once its lease lapses it no longer
+    // consumes the pending budget; the caller deletes its blob after commit.
+    const abandoned = await transaction.delete(manualPayments).where(and(
+      eq(manualPayments.ownerId, id),
+      eq(manualPayments.status, "uploading"),
+      lt(manualPayments.uploadLeaseExpiresAt, now),
+    )).returning({ receiptKey: manualPayments.receiptKey });
     const owned = await transaction.select({ status: manualPayments.status }).from(manualPayments)
       .where(eq(manualPayments.ownerId, id)).limit(MAX_MANUAL_RECEIPTS_PER_OWNER + 1);
     if (owned.length >= MAX_MANUAL_RECEIPTS_PER_OWNER || owned.filter((row) => row.status === "pending" || row.status === "uploading").length >= MAX_MANUAL_PENDING) {
@@ -81,9 +94,10 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
       reference: input.reference || null, requestKey: input.requestKey, requestFingerprint: fingerprint,
       receiptKey: randomUUID(), receiptHash, receiptMimeType: input.receipt.mimeType,
       receiptOriginalName: input.receipt.originalName, receiptByteSize: input.receipt.data.byteLength,
+      uploadLeaseExpiresAt: new Date(now.getTime() + RECEIPT_UPLOAD_LEASE_MS),
     }).returning();
     if (!row) throw new Error("Manual payment reservation was not committed");
-    return row;
+    return { row, abandonedReceiptKeys: abandoned.map((entry) => entry.receiptKey) };
   });
 }
 
@@ -134,7 +148,11 @@ export const postgresManualPaymentRepository: ManualPaymentRepository = {
     });
   },
   async submit(id, input) {
-    const reserved = await reserve(id, input);
+    const { row: reserved, abandonedReceiptKeys } = await reserve(id, input);
+    for (const receiptKey of abandonedReceiptKeys) {
+      try { await deleteFile(receiptKey, AbortSignal.timeout(30_000)); }
+      catch { /* The reservation is gone; failed blob cleanup must not block a new upload. */ }
+    }
     if (reserved.status !== "uploading") return paymentDto(reserved);
     return await db.transaction(async (transaction) => {
       await requireActor(transaction, id);
@@ -142,6 +160,11 @@ export const postgresManualPaymentRepository: ManualPaymentRepository = {
         .where(and(eq(manualPayments.id, reserved.id), eq(manualPayments.ownerId, id))).limit(1).for("update");
       if (!locked) throw new Error("Manual payment reservation disappeared");
       if (locked.status !== "uploading") return paymentDto(locked);
+      // Extend the lease before slow storage I/O so a concurrent reservation
+      // cleanup cannot reclaim this row while its upload is in flight.
+      await transaction.update(manualPayments)
+        .set({ uploadLeaseExpiresAt: new Date(Date.now() + RECEIPT_UPLOAD_LEASE_MS) })
+        .where(and(eq(manualPayments.id, reserved.id), eq(manualPayments.ownerId, id), eq(manualPayments.status, "uploading")));
       const signal = AbortSignal.timeout(30_000);
       await storeReceipt(locked, input, signal);
       signal.throwIfAborted();

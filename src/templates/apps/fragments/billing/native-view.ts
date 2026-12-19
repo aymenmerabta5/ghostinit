@@ -28,11 +28,19 @@ export function nativeBillingViewContent(
     .replaceAll("snapshot.refetch()", "onRefresh()")
     .replaceAll("<ManualMobilePayments />", "{manualPayments}")
     .replaceAll("<ManualBillingPanel />", "{manualPayments}");
+  const readErrorStart = body.indexOf("{readError ?");
+  const readErrorEnd = readErrorStart < 0 ? -1 : body.indexOf("</Alert>", readErrorStart);
+  if (readErrorStart < 0 || readErrorEnd < 0)
+    throw new Error("Native billing read-error boundary is missing");
+  body =
+    body.slice(0, readErrorEnd) +
+    `<Button variant="outline" size="sm" className="self-start" onPress={onRefresh}><Text>${hasI18n ? '{t("refresh")}' : '{"Refresh"}'}</Text></Button>` +
+    body.slice(readErrorEnd);
   for (const kind of ["subscriptions", "invoices"] as const) {
     const name = kind === "subscriptions" ? "SubscriptionsCard" : "InvoicesCard";
     body = body.replace(
       billingHistoryCard(source, kind),
-      `<${name} ${kind}={${kind}} isPending={isPending} readError={readError}${kind === "invoices" ? " locale={locale}" : ""}${hasI18n ? " t={t}" : ""} />`,
+      `<${name} ${kind}={${kind}} isPending={isPending} readError={readError} locale={locale} onRetry={onRefresh}${hasI18n ? " t={t}" : ""} />`,
     );
   }
   const ui =
@@ -78,7 +86,11 @@ export interface ProviderCardProps {
   readonly onCheckout: () => void; readonly onPortal: () => void; readonly paymentLink: React.ReactNode;
 }
 export function ProviderCard({ provider, disabled, description, checkoutLabel, portalLabel, onCheckout, onPortal, paymentLink }: ProviderCardProps): React.JSX.Element {
-  return <Card><CardHeader><CardTitle>{provider.label}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent className="${native ? "gap-3" : "flex flex-col gap-4"}"><${native ? "View" : "div"} className="${native ? "flex-row flex-wrap gap-2" : "flex flex-wrap gap-2"}"><Button ${native ? "onPress" : 'type="button" onClick'}={onCheckout} disabled={disabled}>${native ? "<Text>{checkoutLabel}</Text>" : "{checkoutLabel}"}</Button>{provider.portal ? <Button ${native ? "onPress" : 'type="button" onClick'}={onPortal} disabled={disabled} variant="outline">${native ? "<Text>{portalLabel}</Text>" : "{portalLabel}"}</Button> : null}</${native ? "View" : "div"}>{paymentLink}</CardContent></Card>;
+  ${
+    native
+      ? `return <Card><CardHeader className="gap-1"><CardTitle>{provider.label}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent className="gap-3"><Button size="lg" onPress={onCheckout} disabled={disabled}><Text>{checkoutLabel}</Text></Button>{provider.portal ? <Button variant="outline" onPress={onPortal} disabled={disabled}><Text>{portalLabel}</Text></Button> : null}{paymentLink}</CardContent></Card>;`
+      : `return <Card><CardHeader><CardTitle>{provider.label}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent className="flex flex-col gap-4"><div className="flex flex-wrap gap-2"><Button type="button" onClick={onCheckout} disabled={disabled}>{checkoutLabel}</Button>{provider.portal ? <Button type="button" onClick={onPortal} disabled={disabled} variant="outline">{portalLabel}</Button> : null}</div>{paymentLink}</CardContent></Card>;`
+  }
 }
 `;
 }
@@ -95,12 +107,21 @@ export interface PaymentLinkFormViewProps {
   readonly nameLabel: string; readonly priceLabel: string; readonly submitLabel: string;
 }
 export function PaymentLinkFormView({ form, disabled, nameLabel, priceLabel, submitLabel }: PaymentLinkFormViewProps): React.JSX.Element {
-  return <${native ? 'View className="gap-2"' : 'form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void form.handleSubmit(); }}'}>
-    <form.Field name="name">{(field) => <${native ? "View" : "Field"}>${native ? '<Text className="text-sm font-medium">{nameLabel}</Text><Input accessibilityLabel={nameLabel} value={field.state.value} onChangeText={field.handleChange} onBlur={field.handleBlur} />' : "<FieldLabel htmlFor={field.name}>{nameLabel}</FieldLabel><Input id={field.name} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} />"}</${native ? "View" : "Field"}>}</form.Field>
-    <form.Field name="price">{(field) => <${native ? "View" : "Field"}>${native ? '<Text className="text-sm font-medium">{priceLabel}</Text><Input accessibilityLabel={priceLabel} value={field.state.value} onChangeText={field.handleChange} onBlur={field.handleBlur} autoCapitalize="none" />' : "<FieldLabel htmlFor={field.name}>{priceLabel}</FieldLabel><Input id={field.name} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} />"}</${native ? "View" : "Field"}>}</form.Field>
-    <form.Subscribe selector={(state) => state.errors}>{(errors) => errors.length ? <${native ? 'Text accessibilityRole="alert" className="text-sm text-destructive"' : 'FieldError role="alert"'}>{String(errors[0])}</${native ? "Text" : "FieldError"}> : null}</form.Subscribe>
-    <Button variant="outline" disabled={disabled} ${native ? "onPress={() => void form.handleSubmit()}" : 'type="submit"'}>${native ? "<Text>{submitLabel}</Text>" : "{submitLabel}"}</Button>
-  </${native ? "View" : "form"}>;
+  ${
+    native
+      ? `return <View className="gap-4">
+    <form.Field name="name">{(field) => <View className="gap-1"><Text className="text-sm font-medium">{nameLabel}</Text><Input accessibilityLabel={nameLabel} value={field.state.value} onChangeText={field.handleChange} onBlur={field.handleBlur} /></View>}</form.Field>
+    <form.Field name="price">{(field) => <View className="gap-1"><Text className="text-sm font-medium">{priceLabel}</Text><Input accessibilityLabel={priceLabel} value={field.state.value} onChangeText={field.handleChange} onBlur={field.handleBlur} autoCapitalize="none" /></View>}</form.Field>
+    <form.Subscribe selector={(state) => state.errors}>{(errors) => errors.length ? <Text accessibilityRole="alert" className="text-sm text-destructive">{String(errors[0])}</Text> : null}</form.Subscribe>
+    <Button variant="outline" disabled={disabled} onPress={() => void form.handleSubmit()}><Text>{submitLabel}</Text></Button>
+  </View>;`
+      : `return <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void form.handleSubmit(); }}>
+    <form.Field name="name">{(field) => <Field><FieldLabel htmlFor={field.name}>{nameLabel}</FieldLabel><Input id={field.name} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} /></Field>}</form.Field>
+    <form.Field name="price">{(field) => <Field><FieldLabel htmlFor={field.name}>{priceLabel}</FieldLabel><Input id={field.name} value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} /></Field>}</form.Field>
+    <form.Subscribe selector={(state) => state.errors}>{(errors) => errors.length ? <FieldError role="alert">{String(errors[0])}</FieldError> : null}</form.Subscribe>
+    <Button type="submit" variant="outline" disabled={disabled}>{submitLabel}</Button>
+  </form>;`
+  }
 }
 `;
 }

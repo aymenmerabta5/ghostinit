@@ -53,6 +53,15 @@ describe("billing webhook failure-safe delivery protocol", () => {
     }
   }
 
+  it("bounds webhook payload retention while preserving live delivery leases", () => {
+    for (const provider of ["stripe", "chargily", "paddle", "polar"] as const) {
+      const content = webhookContent(provider, "next", "monorepo", "postgres").content;
+      expect(content).toContain("WEBHOOK_EVENT_RETENTION_MS");
+      expect(content).toContain("pruneExpiredWebhookDeliveries");
+      expect(content).toContain("${webhook_events.processingStartedAt} < ${staleLease}");
+    }
+  });
+
   it("Convex exposes atomic composite claim, failure release, and durable completion mutations", () => {
     const billing = convexBillingContent();
 

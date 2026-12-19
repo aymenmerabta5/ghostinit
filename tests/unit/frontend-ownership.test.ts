@@ -148,6 +148,69 @@ describe("frontend AST ownership", () => {
     ).toEqual([]);
   });
 
+  test("lower roles cannot import feature composition containers, views, or feature barrels", () => {
+    const feature = "apps/web/src/features/payments";
+    const withTargets = (file: string, source: string, targets: Record<string, string>) => {
+      const parsed = parseFile(source, file.endsWith("x") ? "tsx" : "ts");
+      expect(parsed.diagnostics).toEqual([]);
+      return analyzeFrontendFile({
+        file,
+        source,
+        program: parsed.program,
+        comments: parsed.comments,
+        imports: parsed.importReferences.map((reference) => ({
+          specifier: reference.specifier,
+          typeOnly: reference.typeOnly,
+          target: targets[reference.specifier],
+        })),
+      }).map(({ id }) => id);
+    };
+
+    expect(
+      withTargets(
+        `${feature}/model.ts`,
+        'import { Card } from "./components/card"; export const x = Card;',
+        { "./components/card": `${feature}/components/card.tsx` },
+      ),
+    ).toContain("frontend-model-purity");
+    expect(
+      withTargets(
+        "apps/web/src/components/ui/surface.tsx",
+        'import { Screen } from "../../features/payments/screen"; export const x = Screen;',
+        { "../../features/payments/screen": `${feature}/screen.tsx` },
+      ),
+    ).toContain("frontend-view-workflow");
+    expect(
+      withTargets(
+        "apps/web/src/components/providers.tsx",
+        'import { Screen } from "../features/payments/screen"; export const x = Screen;',
+        { "../features/payments/screen": `${feature}/screen.tsx` },
+      ),
+    ).toContain("frontend-view-workflow");
+    expect(
+      withTargets(
+        `${feature}/model.ts`,
+        'import { Billing } from "../billing"; export const x = Billing;',
+        { "../billing": "apps/web/src/features/billing/index.ts" },
+      ),
+    ).toContain("frontend-model-purity");
+    expect(
+      withTargets(
+        "apps/web/src/components/providers.tsx",
+        'import { Card } from "../features/payments/components/card"; export const x = Card;',
+        { "../features/payments/components/card": `${feature}/components/card.tsx` },
+      ),
+    ).toContain("frontend-view-workflow");
+    // Provider infrastructure composes app-level presentation providers.
+    expect(
+      withTargets(
+        "apps/web/src/components/providers.tsx",
+        'import { Theme } from "./theme-provider"; export const x = Theme;',
+        { "./theme-provider": "apps/web/src/components/theme-provider.tsx" },
+      ),
+    ).toEqual([]);
+  });
+
   test("models may import erased DTOs but cannot hide network or React behavior", () => {
     const file = "src/features/payments/receipt-utils.ts";
     expect(
@@ -283,5 +346,116 @@ describe("state ownership and workflow budgets", () => {
         "export function useReceipt() { return { ...first, ...second, ...third, ...fourth }; }",
       ),
     ).toEqual([]);
+  });
+
+  test("workflow return-field budgets include spread properties", () => {
+    const fields = Array.from({ length: 21 }, (_, index) => `field${index}: ${index}`).join(",");
+    expect(
+      ids(
+        workflow,
+        `const payload = { ${fields} }; export function useReceipt() { return { ...payload }; }`,
+      ),
+    ).toContain("frontend-workflow-budget");
+  });
+
+  test("workflow return-field budgets count array elements and nested spreads", () => {
+    const fields = Array.from({ length: 21 }, (_, index) => `field${index}: ${index}`).join(",");
+    expect(
+      ids(
+        workflow,
+        `const payload = { ${fields} }; export function useReceipt() { return [{ ...payload }]; }`,
+      ),
+    ).toContain("frontend-workflow-budget");
+    expect(ids(workflow, "export function useReceipt() { return [{ a: 1 }, { b: 2 }]; }")).toEqual(
+      [],
+    );
+  });
+});
+
+describe("shared primitive and infrastructure ownership", () => {
+  const primitive = "apps/web/src/components/ui/payment-surface.tsx";
+  const uiPackagePrimitive = "packages/ui/src/use-payment.ts";
+  const infrastructure = "apps/web/src/components/providers.tsx";
+
+  test("primitives cannot own remote clients or feature workflows", () => {
+    expect(
+      ids(
+        primitive,
+        'import { useQuery } from "@tanstack/react-query"; export const useThing = () => useQuery({});',
+      ),
+    ).toContain("frontend-remote-owner");
+    expect(
+      ids(
+        uiPackagePrimitive,
+        'import { usePayment } from "../../apps/web/src/features/payments/use-payment"; export const useThing = usePayment;',
+      ),
+    ).toContain("frontend-view-workflow");
+    expect(
+      ids(
+        primitive,
+        'import { useReceipt } from "../../features/payments/use-receipt"; export const Surface = () => useReceipt();',
+      ),
+    ).toContain("frontend-view-workflow");
+  });
+
+  test("primitives retain tiny local UI state and the shared form foundation", () => {
+    expect(
+      analyze(
+        primitive,
+        'import { useState } from "react"; export function Input() { const [value, setValue] = useState(""); return <input value={value} onChange={(event) => setValue(event.target.value)} />; }',
+      ),
+    ).toEqual([]);
+    expect(
+      analyze(
+        "apps/web/src/components/ui/form.tsx",
+        'import { useForm } from "@tanstack/react-form"; export const useAppForm = useForm;',
+      ),
+    ).toEqual([]);
+    expect(
+      analyze(
+        "apps/web/src/components/ui/form-submit.tsx",
+        'import { useFormContext } from "react-hook-form"; export const Submit = () => useFormContext();',
+      ),
+    ).toEqual([]);
+    // A feature-local components/ui/form-* is a view, not the shared foundation.
+    expect(
+      ids(
+        "apps/web/src/features/payments/components/ui/form.tsx",
+        'import { useForm } from "@tanstack/react-form"; export function usePaymentForm() { return useForm({}); }',
+      ),
+    ).toContain("frontend-form-owner");
+  });
+
+  test("infrastructure providers may own client transports but not feature workflows", () => {
+    expect(
+      analyze(
+        infrastructure,
+        'import { QueryClientProvider } from "@tanstack/react-query"; export const Providers = QueryClientProvider;',
+      ),
+    ).toEqual([]);
+    expect(
+      ids(
+        infrastructure,
+        'import { useReceipt } from "../features/payments/use-receipt"; export const Providers = () => useReceipt();',
+      ),
+    ).toContain("frontend-view-workflow");
+    expect(ids(infrastructure, 'export const load = () => fetch("/api/session");')).toContain(
+      "frontend-remote-owner",
+    );
+    expect(
+      analyze(
+        infrastructure,
+        'import { useOfflineSync } from "@/hooks/use-offline"; export const Providers = () => useOfflineSync();',
+      ),
+    ).toEqual([]);
+  });
+
+  test("server functions are remote clients, not plain helpers", () => {
+    expect(
+      ids(
+        view,
+        'import { loadReceipt } from "@/lib/server-functions"; export const Receipt = () => loadReceipt();',
+      ),
+    ).toContain("frontend-remote-owner");
   });
 });

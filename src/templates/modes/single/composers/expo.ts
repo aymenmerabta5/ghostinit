@@ -21,7 +21,9 @@ import { emailFiles } from "../../../email.js";
 import { harnessFiles as genHarnessFiles } from "../../../harness.js";
 
 import { singlePackageJsonExpo } from "../package.js";
+import { mapSingleHarnessApplicationFiles } from "../harness.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
+import { audienceCapabilities } from "../../../shared/env/index.js";
 import { singleEnvFiles } from "../fragments/env.js";
 import {
   expoAppJsonContent,
@@ -57,6 +59,8 @@ import { rnrBadgeContent } from "../../../apps/fragments/expo/rnr/badge.js";
 import { rnrAvatarContent } from "../../../apps/fragments/expo/rnr/avatar.js";
 import { rnrTabsFiles } from "../../../apps/fragments/expo/rnr/tabs.js";
 import { rnrDialogFiles } from "../../../apps/fragments/expo/rnr/dialog.js";
+import { rnrAlertContent } from "../../../apps/fragments/expo/rnr/alert.js";
+import { rnrSkeletonContent } from "../../../apps/fragments/expo/rnr/skeleton.js";
 import { expoAuthClientContent, expoOrpcClientContent } from "../../../apps/fragments/expo/orpc.js";
 import {
   expoNativeQueryClientContent,
@@ -72,6 +76,7 @@ import {
 import { webhookContent } from "../../../billing/webhooks/factory.js";
 
 import { serverAuthSingle, serverAuthSingleConvex } from "../server/auth.js";
+import { transactionalAccountDeletionFile } from "../../../auth-deletion.js";
 import {
   serverDbIndexSingle,
   serverDbIndexSingleConvex,
@@ -92,7 +97,8 @@ import {
   singleApiOpenapiContent,
   singleOrpcRequestSecurityContent,
 } from "../api/routes.js";
-import { singleApiSupportFiles } from "../api/admin.js";
+import { singleApiSupportFiles, singleAdminApiFiles } from "../api/admin.js";
+import { singleCapabilityApiFiles } from "../api/capabilities.js";
 import { singleBillingApiFiles } from "../api/billing.js";
 import { gitignoreSingle, readmeSingle } from "../fragments/docs.js";
 import { themeCssContent } from "../../../ui/theme.js";
@@ -303,67 +309,6 @@ export function useAuth() {
 `;
 }
 
-function expoUseBillingHook(): string {
-  return `import * as React from "react";
-import type { BillingSubscription, UseBillingReturn } from "@/lib/kernel";
-import { orpcClient } from "@/lib/orpc";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function optionalString(value: unknown): string | null | undefined {
-  return value === null || typeof value === "string" ? value : undefined;
-}
-
-function toBillingSubscription(value: unknown): BillingSubscription | undefined {
-  if (!isRecord(value)) return undefined;
-  const id = typeof value.id === "string" ? value.id : typeof value._id === "string" ? value._id : null;
-  if (!id || typeof value.provider !== "string" || typeof value.status !== "string") return undefined;
-  return {
-    id,
-    provider: value.provider,
-    status: value.status,
-    currentPeriodEnd: optionalString(value.currentPeriodEnd),
-    priceId: optionalString(value.priceId),
-  };
-}
-
-export function useBilling(): UseBillingReturn {
-  const [subscriptions, setSubscriptions] = React.useState<BillingSubscription[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const refresh = React.useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await orpcClient.billing.subscriptions();
-      setSubscriptions(data.subscriptions.flatMap((value) => {
-        const subscription = toBillingSubscription(value);
-        return subscription ? [subscription] : [];
-      }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load billing");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const hasActiveSubscription = React.useMemo(
-    () => subscriptions.some((s) => s.status === "active" || s.status === "trialing"),
-    [subscriptions],
-  );
-
-  return { subscriptions, loading, error, refresh, hasActiveSubscription, isLoading: loading };
-}
-`;
-}
-
 function expoUseCopyHook(): string {
   return `import * as React from "react";
 import * as Clipboard from "expo-clipboard";
@@ -445,6 +390,8 @@ function singleExpoPackageContent(
 
   if (capabilities.hasAuth && !capabilities.isConvex) {
     manifest.dependencies["@better-auth/passkey"] = `^${v.auth["@better-auth/passkey"]}`;
+    // src/server/auth/account-deletion.ts imports @better-auth/core/context.
+    manifest.dependencies["@better-auth/core"] = `^${v.auth["@better-auth/core"]}`;
   }
   if (capabilities.hasEmail) {
     manifest.dependencies["react-email"] = `^${v.email["react-email"]}`;
@@ -557,6 +504,21 @@ export function buildExpoFiles(
   const hasPdf = hasAddon(addonMap, "pdf");
   const hasHarnessClient =
     effectiveHasHarness && hasApi && hasAuth && !hasAddon(addonMap, "tanstack-start") && !isNone;
+  // The Expo identity workspace and admin screens call the typed oRPC identity
+  // and admin procedures. Expose exactly what those screens consume instead of
+  // emitting UI whose contract (and server composition) was never generated.
+  const hasIdentityApi = hasApi && hasAuth && !isNone;
+  const hasAdminApi = hasIdentityApi;
+  const apiCapabilities = {
+    manualBilling: effectiveBilling.includes("manual"),
+    auth: hasAuth,
+    identity: hasIdentityApi,
+    messaging: false,
+    notifications: false,
+    featureFlags: false,
+    jobs: false,
+    storage: false,
+  } as const;
   const capabilities: SingleExpoCapabilities = {
     hasApi,
     hasAuth,
@@ -628,6 +590,9 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     files.push(...expoAuthFeatureFiles("single", hasEmail, effectiveHasI18n));
     files.push(file("app/dashboard.tsx", expoDashboardPageContent(capabilities)));
     files.push(...expoDashboardFeatureFiles("src", capabilities));
+    // app/settings.tsx re-exports @/features/settings/settings-screen, so the
+    // feature must exist for every database, not only Convex.
+    files.push(...expoSettingsFeatureFiles("single", hasIdentityApi, hasEmail));
     files.push(
       file(
         "app/settings.tsx",
@@ -636,7 +601,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
           : expoSettingsContent(effectiveHasI18n, hasEmail),
       ),
     );
-    if (capabilities.hasApi) files.push(...expoIdentityWorkspaceFiles("single", effectiveHasI18n));
+    if (hasIdentityApi) files.push(...expoIdentityWorkspaceFiles("single", effectiveHasI18n));
   }
   if (hasBilling)
     files.push(
@@ -707,6 +672,8 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
   files.push(file("src/components/ui/label.tsx", rnrLabelContent()));
   files.push(file("src/components/ui/badge.tsx", rnrBadgeContent()));
   files.push(file("src/components/ui/avatar.tsx", rnrAvatarContent()));
+  files.push(file("src/components/ui/alert.tsx", rnrAlertContent()));
+  files.push(file("src/components/ui/skeleton.tsx", rnrSkeletonContent()));
   files.push(...rnrTabsFiles("src"));
   files.push(...rnrDialogFiles("src"));
   if (hasAuth) {
@@ -722,12 +689,10 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     );
     files.push(file("src/hooks/use-auth.ts", expoUseAuthHook()));
   }
-  if (hasBilling) files.push(file("src/hooks/use-billing.ts", expoUseBillingHook()));
   files.push(file("src/hooks/use-copy.ts", expoUseCopyHook()));
 
   if (isConvex) {
     if (hasAuth) {
-      files.push(...expoSettingsFeatureFiles("single", capabilities.hasApi, hasEmail));
       files.push(file("src/server/auth/index.ts", serverAuthSingleConvex()));
       files.push(file("src/server/db/index.ts", serverDbIndexSingleConvex()));
     }
@@ -738,6 +703,8 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
       i18n: effectiveHasI18n,
       mobile: true,
       posts: hasAuth,
+      identity: hasIdentityApi,
+      messaging: hasMessaging,
     });
     for (const cf of convexAll) {
       if (cf.path.startsWith("convex/") || cf.path === "convex.json") {
@@ -762,6 +729,9 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
       files.push(file("drizzle.config.ts", serverDrizzleConfigSingle()));
     }
   }
+  // serverAuthSingle registers the transactional deletion plugin by importing
+  // ./account-deletion; the module must exist for Expo just like web single.
+  if (hasAuth && !isConvex) files.push(transactionalAccountDeletionFile("src/server/auth"));
   files.push(file("src/lib/kernel.ts", singleKernelTypesContent()));
   if (hasAuth || hasApi) {
     files.push(file("src/server/observability/index.ts", serverObservabilitySingle()));
@@ -770,26 +740,32 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
     files.push(
       file(
         "src/server/api/context.ts",
-        singleApiContextContent(isConvex, hasAuth, { auth: hasAuth }),
+        singleApiContextContent(isConvex, hasAuth, apiCapabilities),
       ),
     );
     files.push(file("src/server/api/procedures/health.ts", singleApiHealthProcedureContent()));
-    if (hasAuth) files.push(file("src/server/api/procedures/me.ts", singleApiMeProcedureContent()));
+    if (hasAuth) {
+      files.push(
+        file("src/server/api/procedures/me.ts", singleApiMeProcedureContent(hasIdentityApi)),
+      );
+    }
     files.push(
       file(
         "src/server/api/contract.ts",
-        singleApiContractContent(false, hasBilling, { auth: hasAuth }),
+        singleApiContractContent(hasAdminApi, hasBilling, apiCapabilities),
       ),
     );
     files.push(
       file(
         "src/server/api/router.ts",
-        singleApiRouterContent(false, hasBilling, { auth: hasAuth }),
+        singleApiRouterContent(hasAdminApi, hasBilling, apiCapabilities),
       ),
     );
     files.push(file("src/server/api/index.ts", singleApiIndexContent(false)));
     files.push(file("src/server/api/openapi.ts", singleApiOpenapiContent()));
     if (hasAuth) files.push(...singleApiSupportFiles());
+    files.push(...singleCapabilityApiFiles(apiCapabilities, isConvex ? "convex" : "postgres"));
+    if (hasAdminApi) files.push(...singleAdminApiFiles(isConvex ? "convex" : "postgres"));
     if (hasBilling) files.push(...singleBillingApiFiles());
   }
 
@@ -818,13 +794,38 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
   files.push(gitignoreSingle());
   files.push(readmeSingle(projectName, false, { apps: ["mobile"] }));
   const dbType = isConvex ? "convex" : isNone ? "none" : "postgres";
-  files.push(
-    filteredEnvExample(projectName, secrets, effectiveBilling, hasEmail, runtime, dbType, {
-      framework: "nextjs",
-      hasWeb: false,
-      hasMobile: true,
-      hasHarness: effectiveHasHarness,
+  const envAudience = {
+    framework: "nextjs",
+    hasWeb: false,
+    hasMobile: true,
+    hasHarness: effectiveHasHarness,
+    database: dbType,
+    capabilities: audienceCapabilities(addonMap, {
+      billing: effectiveBilling,
+      overrides: {
+        transport: hasApi,
+        auth: hasAuth,
+        messaging: hasMessaging,
+        email: hasEmail,
+        analytics: hasAnalytics,
+        storage: false,
+        notifications: false,
+        featureFlags: false,
+        jobs: false,
+        agent: effectiveHasHarness,
+      },
     }),
+  } as const;
+  files.push(
+    filteredEnvExample(
+      projectName,
+      secrets,
+      effectiveBilling,
+      hasEmail,
+      runtime,
+      dbType,
+      envAudience,
+    ),
   );
   files.push(
     filteredEnvLocal(
@@ -833,12 +834,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
       effectiveBilling,
       runtime,
       dbType,
-      {
-        framework: "nextjs",
-        hasWeb: false,
-        hasMobile: true,
-        hasHarness: effectiveHasHarness,
-      },
+      envAudience,
       hasEmail,
     ),
   );
@@ -861,13 +857,12 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
   }
 
   if (effectiveHasHarness) {
-    const harnessRaw = genHarnessFiles(projectName, runtime, effectiveBilling);
-    const harnessMapped = harnessRaw.map((f) => ({
-      path: f.path.replace(/^apps\/harness\//, "agent/"),
-      content: f.content,
-    }));
-    const filtered = harnessMapped.filter((f) => f.path !== "agent/tsconfig.json");
-    filtered.push(
+    const mappedHarnessFiles = mapSingleHarnessApplicationFiles(
+      genHarnessFiles(projectName, runtime, effectiveBilling),
+      projectName,
+      "expo",
+    );
+    mappedHarnessFiles.push(
       file(
         "agent/tsconfig.json",
         JSON.stringify(
@@ -895,7 +890,7 @@ test("declares an Expo Router entrypoint and native quality scripts", () => {
         ) + "\n",
       ),
     );
-    files.push(...filtered);
+    files.push(...mappedHarnessFiles);
   }
 
   return files;

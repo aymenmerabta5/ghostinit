@@ -4,6 +4,7 @@ import { ExitCode } from "../../lib/errors.js";
 import {
   electron as electronVersions,
   expo as expoVersions,
+  ghostinitVersion,
   nextStack,
   postgresDocker,
 } from "../../../packages/versions/src/index.js";
@@ -119,7 +120,7 @@ export async function promptInteractive(
     }
   }
 
-  p.intro("GhostInit v0.1 — create your project");
+  p.intro(`GhostInit ${ghostinitVersion} - create your project`);
 
   let name = initialName;
 
@@ -223,8 +224,8 @@ export async function promptInteractive(
       message: "What are you building?",
       initialValue: presetValue,
       options: [
-        { value: "saas", label: "SaaS Starter", hint: presetHint("saas") },
-        { value: "frontend", label: "Frontend Only", hint: presetHint("frontend") },
+        { value: "saas", label: "SaaS starter", hint: presetHint("saas") },
+        { value: "frontend", label: "Frontend only", hint: presetHint("frontend") },
         { value: "custom", label: "Custom", hint: presetHint("custom") },
       ],
     });
@@ -654,7 +655,7 @@ export async function promptInteractive(
   let billing: string[];
   let features: string[];
   let apps: string[];
-  let cache: string = "none";
+  let cache: string = initial.cache ?? "none";
   const deploy = ((group.deploy as string | undefined) ??
     initial.deploy ??
     "none") as PromptResult["deploy"];
@@ -697,7 +698,8 @@ export async function promptInteractive(
     database = "none";
     billing = [];
     features = [];
-    cache = "none";
+    // Keep an explicitly requested cache (--cache redis / --with-cache). This
+    // preset has no cache prompt, so the flag must survive unchanged.
     // single + web+mobile check — force monorepo if both selected with single
     if (mode === "single" && apps.length > 1) {
       // Keep as is, validation will error; prompt layer could auto-switch but keep explicit error
@@ -732,7 +734,7 @@ export async function promptInteractive(
     if (hasFeatureFlagsSaas) features = [...features, "__custom_featureFlags"];
     if (hasJobsSaas) features = [...features, "__custom_jobs"];
     apps = normalizeAppsSelection((group.apps as string[]) ?? initial.apps ?? ["web"]);
-    cache = "none";
+    // No cache prompt in this preset: preserve an explicit --cache/--with-cache.
   } else {
     framework = ((group.framework as string | undefined) ??
       initial.framework) as PromptResult["framework"];
@@ -742,8 +744,9 @@ export async function promptInteractive(
     features = normalizeFeaturesSelection((group.features as string[]) ?? []);
     apps = normalizeAppsSelection((group.apps as string[]) ?? initial.apps ?? ["web"]);
     const customFeatures = (group.customFeatures as string[]) ?? [];
-    // Map customFeatures to future with-* handling via outer createCommand; for now expose via cache flag
-    if (customFeatures.includes("cache")) cache = "redis";
+    // The multiselect is seeded with the explicit cache selection, so this
+    // reflects the operator's final choice (including deselection).
+    cache = customFeatures.includes("cache") ? "redis" : "none";
     // Store customFeatures in features temporarily with prefix for outer handler to parse
     // We'll encode as special features entries: __custom_auth etc.
     const customPrefix = customFeatures.filter((f) => f !== "cache").map((f) => `__custom_${f}`);
@@ -753,17 +756,19 @@ export async function promptInteractive(
   const shouldInstall = group.install as boolean | undefined;
   const noInstall = shouldInstall !== undefined ? !shouldInstall : initial.noInstall;
 
-  const presetLabel = presetValue;
-  const billingLabel = billing.length ? ` + billing:${billing.join(",")}` : "";
-  const featuresLabel = features.length ? ` + ${features.join(",")}` : "";
-  const cacheLabel = cache !== "none" ? ` + cache:${cache}` : "";
-  const deployLabel = deploy !== "none" ? ` + deploy:${deploy}` : "";
-  const frameworkLabel = framework ? ` + ${framework}` : "";
-  const appsLabel = apps.length ? ` + apps:${apps.join(",")}` : "";
-  void appsLabel;
-  p.outro(
-    `Scaffolding ${name} with ${presetLabel} ${mode}${frameworkLabel} + ${apps.join(",")} + ${database}${billingLabel}${featuresLabel}${cacheLabel}${deployLabel}...`,
+  const displayFeatures = features.map((feature) =>
+    feature.startsWith("__custom_") ? feature.slice("__custom_".length) : feature,
   );
+  const summary = [
+    `${mode} ${framework ?? ""}`.trim(),
+    database === "none" ? "no database" : database,
+    apps.length ? `apps ${apps.join(", ")}` : "",
+    billing.length ? `billing ${billing.join(", ")}` : "",
+    displayFeatures.length ? `features ${displayFeatures.join(", ")}` : "",
+    cache !== "none" ? `cache ${cache}` : "",
+    deploy !== "none" ? `deploy ${deploy}` : "",
+  ].filter(Boolean);
+  p.outro(`Scaffolding ${name}: ${summary.join(", ")}.`);
 
   return {
     name: name as string,

@@ -1,18 +1,23 @@
 export function invoiceExampleContent(): string {
   return `import type { InvoiceData } from "../templates/invoice";
 
+const issuedAt = new Date();
+const dueDate = new Date(issuedAt.getTime() + 14 * 24 * 60 * 60 * 1000);
+
 export const exampleInvoiceData: InvoiceData = {
-  invoiceNumber: "INV-2025-001",
-  issuedAt: new Date(),
-  dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-  from: { name: "Acme Corp", email: "hello@acme.com", address: "123 Business St, Algiers, DZ" },
-  to: { name: "Client LLC", email: "client@example.com", address: "456 Client Ave, Oran, DZ" },
+  invoiceNumber: "INV-2026-014",
+  issuedAt,
+  dueDate,
+  from: { name: "Acme Studio", email: "billing@acme.example", address: "12 Rue des Dattes, Algiers 16000, Algeria" },
+  to: { name: "Northwind Trading", email: "accounts@northwind.example", address: "48 Harbour Road, Oran 31000, Algeria" },
   items: [
-    { description: "Design System Setup", quantity: 1, unitPrice: 1200 },
-    { description: "Monthly Retainer — Development", quantity: 2, unitPrice: 2500 },
+    { description: "Design system setup", quantity: 1, unitPrice: 1200 },
+    { description: "Development retainer", quantity: 2, unitPrice: 2500 },
+    { description: "Accessibility review", quantity: 4, unitPrice: 180 },
   ],
   currency: "USD",
-  notes: "Payment due within 14 days. Thank you!",
+  notes: "Payment is due within 14 days. Please reference the invoice number with your transfer.",
+  verificationCode: "INTX-AB12-CD34",
 };
 `;
 }
@@ -20,12 +25,16 @@ export const exampleInvoiceData: InvoiceData = {
 export function certificateExampleContent(): string {
   return `import type { CertificateData } from "../templates/certificate";
 
+const issuedAt = new Date();
+
 export const exampleCertificateData: CertificateData = {
   recipientName: "Aymen Benali",
   recipientEmail: "aymen@example.com",
   issuerName: "GhostInit Academy",
-  reason: "has successfully completed the Advanced PDF Generation course",
-  issuedAt: new Date(),
+  reason: "has successfully completed the Advanced PDF Generation course.",
+  issuedAt,
+  validUntil: new Date(issuedAt.getTime() + 365 * 24 * 60 * 60 * 1000),
+  verificationCode: "INTX-EF56-GH78",
 };
 `;
 }
@@ -33,17 +42,24 @@ export const exampleCertificateData: CertificateData = {
 export function agreementExampleContent(): string {
   return `import type { AgreementData } from "../templates/agreement";
 
+const effectiveDate = new Date();
+
 export const exampleAgreementData: AgreementData = {
   title: "Service Agreement",
-  subtitle: "ghostinit",
+  subtitle: "Acme Studio",
   parties: [
-    { name: "Acme Corp", email: "legal@acme.com", roleLabel: "Provider", color: "#2563eb" },
-    { name: "Client LLC", email: "client@example.com", roleLabel: "Client", color: "#059669" },
+    { name: "Acme Studio", email: "legal@acme.example", phone: "+213 21 00 00 00", address: "12 Rue des Dattes, Algiers", roleLabel: "Provider", color: "#3155D9" },
+    { name: "Northwind Trading", email: "client@northwind.example", address: "48 Harbour Road, Oran", roleLabel: "Client", color: "#7D8CE8" },
   ],
-  effectiveDate: new Date(),
-  expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-  terms: ["Provider will deliver services as described.", "Client will pay per invoice terms.", "Either party may terminate with 30 days notice."],
-  notes: "This is a sample agreement for demonstration purposes.",
+  effectiveDate,
+  expiryDate: new Date(effectiveDate.getTime() + 365 * 24 * 60 * 60 * 1000),
+  terms: [
+    "Provider delivers the services described in each accepted statement of work.",
+    "Client pays each invoice within 14 days of issue.",
+    "Either party may end this agreement with 30 days written notice.",
+  ],
+  notes: "This is sample content for the generated PDF workspace. Replace it with your own agreement.",
+  verificationCode: "INTX-JK90-LM12",
 };
 `;
 }

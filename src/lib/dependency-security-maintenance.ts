@@ -226,33 +226,45 @@ export async function stageDependencySecurityMaintenance(
       ? serializeDesiredProjectConfig(desired)
       : snapshot.desiredConfigContent!;
     await tx.writeIfUnchanged(PROJECT_CONFIG_FILE, content, snapshot.desiredConfigContent);
-    if (persisted) {
+    if (persisted && files[PROJECT_CONFIG_FILE]) {
       const previousResolved = resolveDesiredProjectConfig(beforeDesired);
-      const resolved = resolveDesiredProjectConfig(desired);
-      if (files[PROJECT_CONFIG_FILE] && persisted.configHash === previousResolved.configHash) {
+      if (persisted.configHash === previousResolved.configHash) {
         files[PROJECT_CONFIG_FILE] = createManagedFileState(
           PROJECT_CONFIG_FILE,
           content,
           files[PROJECT_CONFIG_FILE],
         );
       }
-      const afterState = {
-        ...persisted,
-        // Preserve pre-existing desired-state drift for ordinary reconciliation.
-        configHash:
-          persisted.configHash === previousResolved.configHash
-            ? resolved.configHash
-            : persisted.configHash,
-        generationPlan:
-          changed || managedManifestPaths.length > 0 ? null : persisted.generationPlan,
-        files,
-      };
-      await tx.writeIfUnchanged(
-        STATE_PATH,
-        `${JSON.stringify(afterState, null, 2)}\n`,
-        snapshot.stateContent,
-      );
     }
+  }
+  if (persisted) {
+    // Manifest repairs and desired-config edits both invalidate the persisted
+    // generation attestation. This state update must not depend on whether
+    // ghostinit.config.json exists: an older project still owns state.files.
+    const changedDesired =
+      desired !== null &&
+      beforeDesired !== null &&
+      canonicalJson(desired) !== canonicalJson(beforeDesired);
+    const previousResolved = beforeDesired ? resolveDesiredProjectConfig(beforeDesired) : null;
+    const resolved = desired ? resolveDesiredProjectConfig(desired) : null;
+    const afterState = {
+      ...persisted,
+      // Preserve pre-existing desired-state drift for ordinary reconciliation.
+      configHash:
+        previousResolved && resolved && persisted.configHash === previousResolved.configHash
+          ? resolved.configHash
+          : persisted.configHash,
+      generationPlan:
+        changedDesired ||
+        managedManifestPaths.length > 0 ||
+        repair.files.some((file) => isSecurityManifestPath(file.path))
+          ? null
+          : persisted.generationPlan,
+      files,
+    };
+    const stateContent = `${JSON.stringify(afterState, null, 2)}\n`;
+    if (stateContent !== snapshot.stateContent)
+      await tx.writeIfUnchanged(STATE_PATH, stateContent, snapshot.stateContent);
   }
   return { desiredConfig: desired, managedManifestPaths };
 }

@@ -44,7 +44,7 @@ describe("incremental exact-pin dependency verification", () => {
     );
   });
   test("rejects a release younger than the full policy", () => {
-    const young = "2026-09-02T00:00:00.000Z";
+    const young = "2026-09-02T00:00:00.001Z";
     expect(() =>
       exactPinAuditWindow(
         current,
@@ -54,5 +54,22 @@ describe("incremental exact-pin dependency verification", () => {
         now,
       ),
     ).toThrow("minimum age");
+  });
+  test("accepts a release that was young at audit time but has since matured", () => {
+    const matured = "2026-08-30T00:00:00.000Z";
+    const auditWindow: PinAuditWindow = {
+      ...current,
+      publishedAt: matured,
+      auditedAt: "2026-09-04T00:00:00.000Z",
+      cutoffAt: "2026-08-28T00:00:00.000Z",
+    };
+    const result = exactPinAuditWindow(
+      current,
+      { pinnedPublishedAt: matured, auditWindow },
+      "2026-09-01T00:00:00.000Z",
+      604800,
+      now,
+    );
+    expect(result.cutoffAt).toBe(auditWindow.cutoffAt);
   });
 });

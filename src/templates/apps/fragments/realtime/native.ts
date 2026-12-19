@@ -63,8 +63,9 @@ function websocketUrl(): string {
   } catch (cause) {
     throw new Error("Native realtime requires a valid HTTP(S) API URL", { cause });
   }
-  if (url.username || url.password || (url.protocol !== "http:" && url.protocol !== "https:")) {
-    throw new Error("Native realtime requires a trusted HTTP(S) API URL");
+  const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  if (url.username || url.password || (url.protocol !== "https:" && !(url.protocol === "http:" && loopback))) {
+    throw new Error("Native realtime requires HTTPS or a loopback development origin");
   }
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.pathname = "/api/ws";

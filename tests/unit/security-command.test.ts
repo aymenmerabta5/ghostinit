@@ -7,6 +7,7 @@ import {
 } from "../../src/lib/project-config.js";
 import { Logger } from "../../src/lib/logger.js";
 import { ExitCode, ValidationError } from "../../src/lib/errors.js";
+import { InstallerInterruptedError } from "../../src/lib/process-supervisor.js";
 import type { GlobalOptions } from "../../src/commands/types.js";
 import type { DependencySecurityResult } from "../../src/domain/dependency-security/types.js";
 import type { DependencySecurityRunOptions } from "../../src/lib/dependency-security/runtime-types.js";
@@ -131,6 +132,24 @@ describe("security command boundary", () => {
     expect(result.outputs[0]).toMatchObject({
       success: false,
       data: { applied: true, installedVerified: false, recoveryRequired: true },
+    });
+  });
+  test("an interrupted maintenance run maps to CANCELLED", async () => {
+    const outputs: unknown[] = [];
+    const code = await securityCommand(["fix"], options(), {
+      loadProject: async () => ({ desired, resolved, exists: true }),
+      run: async () => {
+        throw new InstallerInterruptedError("SIGINT");
+      },
+      print: (value) => {
+        outputs.push(value);
+      },
+    });
+    expect(code).toBe(ExitCode.CANCELLED);
+    expect(outputs[0]).toMatchObject({
+      success: false,
+      exitCode: ExitCode.CANCELLED,
+      error: { code: "CANCELLED" },
     });
   });
   test("public projection excludes internal source bytes and future private fields", async () => {

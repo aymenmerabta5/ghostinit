@@ -23,7 +23,8 @@ import {
 } from "../lib/checksum.js";
 import { acquireLock } from "../lib/lock.js";
 import { envelope, printJson } from "../lib/json.js";
-import { checkGitStatus, assertCleanGit } from "../lib/git.js";
+import { assertCleanGit } from "../lib/git.js";
+import { checkGitStatusOrFail } from "./git-safety.js";
 import { validateProjectForMutation } from "../lib/validate-project.js";
 import { loadState } from "../lib/state.js";
 import { FsTransaction } from "../lib/fs.js";
@@ -34,7 +35,12 @@ import {
   mergeModuleSchemaRegistry,
 } from "../lib/registry-content.js";
 import type { State } from "../lib/config.js";
-import { applyReconcilePlan, buildReconcilePlan, publicReconcilePlan } from "../lib/reconcile.js";
+import {
+  applyReconcilePlan,
+  buildReconcilePlan,
+  publicReconcilePlan,
+  type ReconcilePlan,
+} from "../lib/reconcile.js";
 import type { GlobalOptions } from "./types.js";
 
 async function readFileSafe(
@@ -79,6 +85,22 @@ function stagedChildren(tx: FsTransaction | undefined, relativeDirectory: string
     .filter(Boolean);
 }
 
+/**
+ * In-memory view of a reconcile plan for dry runs. Staging only records the
+ * intended bytes in the transaction overlay; nothing is written or committed.
+ * Environment merges and self-issued secrets are intentionally omitted: they
+ * do not change registry content, and a preview must never mint secrets.
+ */
+async function stageReconcilePreview(tx: FsTransaction, plan: ReconcilePlan): Promise<void> {
+  for (const change of plan.creates) await tx.write(change.path, change.content ?? "");
+  for (const change of plan.rewrites) await tx.write(change.path, change.content ?? "");
+  for (const change of plan.moves) {
+    await tx.write(change.path, change.content ?? "");
+    if (change.fromPath) await tx.delete(change.fromPath);
+  }
+  for (const change of plan.deletions) await tx.delete(change.path);
+}
+
 async function listDirectories(
   root: string,
   relativeDirectory: string,
@@ -91,7 +113,25 @@ async function listDirectories(
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
     : [];
-  return [...new Set([...disk, ...stagedChildren(tx, relativeDirectory)])].sort();
+  // A staged path is a file: its first segment is a directory only when the
+  // staged path continues below it. Without this filter `index.ts` staged for
+  // rewrite would be listed as a module directory.
+  const stagedDirectories = tx
+    ? [
+        ...new Set(
+          tx
+            .getStagedFiles()
+            .map(({ path: stagedPath }) => {
+              const prefix = `${relativeDirectory.replace(/\/$/, "")}/`;
+              if (!stagedPath.startsWith(prefix)) return "";
+              const remainder = stagedPath.slice(prefix.length);
+              return remainder.includes("/") ? remainder.split("/")[0] : "";
+            })
+            .filter(Boolean),
+        ),
+      ]
+    : [];
+  return [...new Set([...disk, ...stagedDirectories])].sort();
 }
 
 async function listProcedureFiles(
@@ -226,7 +266,6 @@ export async function rebuildRegistries(
   context: RegistryRebuildContext = {},
 ): Promise<{ exitCode: number; modules: string[]; procedures: string[] }> {
   let state: State;
-  let reconciledDesiredState = false;
   if (context.state) {
     state = context.state;
   } else if (options.check) {
@@ -265,17 +304,40 @@ export async function rebuildRegistries(
     })();
   }
 
+  if (state.sourceVersion === 1 && state.configFileExists) {
+    // A V1 state with a V2 config file is the observable residue of an
+    // interrupted merge (the config is committed first). Continuing would
+    // rebuild registries and return success over a half-merged tree.
+    throw new GhostinitError(
+      "Project has ghostinit.config.json but V1 state, which indicates an interrupted V2 merge. Run `ghostinit upgrade` (or `ghostinit init --force`) to reconcile it before sync.",
+      ExitCode.INVALID_STATE,
+      { cwd: options.cwd },
+    );
+  }
+  // The dirty-worktree guard runs before ANY mutation, including the
+  // desired-state reconciliation below. It used to run afterwards (and was
+  // skipped once reconciliation had dirtied the tree), so a dirty tree was
+  // silently mutated when a reconcile was needed but refused when it was not.
+  // Read-only checks and previews still do not spawn Git or demand a clean tree.
+  if (!options.force && !options.check && !options.dryRun) {
+    const gitStatus = await checkGitStatusOrFail(options.cwd, options.logger);
+    assertCleanGit(gitStatus, options.force, options.logger);
+  }
+
   const auditsCloudflareEnvironment =
     state.sourceVersion === 2 &&
     (state.resolvedConfig.apps.some(({ deploy }) => deploy === "cloudflare") ||
       listEnvironmentLifecyclePaths(options.cwd).length > 0);
+  const pendingRecovery = state.pendingOperation !== null;
+  let reconcilePreview: ReconcilePlan | undefined;
+  let previewOverlay: FsTransaction | undefined;
+  let pendingUpgradeRecovery = false;
   if (
     state.sourceVersion === 2 &&
-    (state.configChanged || state.pendingOperation || auditsCloudflareEnvironment)
+    (state.configChanged || pendingRecovery || auditsCloudflareEnvironment)
   ) {
     const desiredPlan = await buildReconcilePlan(options.cwd, state, { operation: "sync" });
-    const hasDesiredDrift =
-      state.configChanged ||
+    const planHasChanges =
       desiredPlan.creates.length > 0 ||
       desiredPlan.moves.length > 0 ||
       desiredPlan.rewrites.length > 0 ||
@@ -284,8 +346,15 @@ export async function rebuildRegistries(
       desiredPlan.environmentMerges.length > 0 ||
       desiredPlan.secretOperations.length > 0 ||
       desiredPlan.conflicts.length > 0;
+    const hasDesiredDrift = state.configChanged || pendingRecovery || planHasChanges;
     if (options.check && hasDesiredDrift) {
-      const message = "Desired configuration has not been reconciled";
+      // A pending operation with an empty plan is the crash window between a
+      // committed reconciliation and its final state save. It is still
+      // unrecovered state: report drift so `add` is not permanently blocked.
+      const message =
+        pendingRecovery && !state.configChanged && !planHasChanges
+          ? `Pending ${state.pendingOperation?.kind ?? "managed"} operation requires recovery; run \`ghostinit sync\``
+          : "Desired configuration has not been reconciled";
       if (options.json) {
         printJson(
           envelope({
@@ -294,7 +363,10 @@ export async function rebuildRegistries(
             error: {
               message,
               code: exitCodeName(ExitCode.DRIFT),
-              details: { plan: publicReconcilePlan(desiredPlan) },
+              details: {
+                plan: publicReconcilePlan(desiredPlan),
+                ...(pendingRecovery ? { pendingOperation: state.pendingOperation?.id } : {}),
+              },
             },
             command: "sync",
             durationMs: Date.now() - start,
@@ -306,26 +378,47 @@ export async function rebuildRegistries(
       return { exitCode: ExitCode.DRIFT, modules: state.modules, procedures: state.procedures };
     }
     if (options.dryRun && hasDesiredDrift) {
-      const hasConflicts = desiredPlan.conflicts.length > 0;
-      const exitCode = hasConflicts ? ExitCode.CONFLICT_ERROR : ExitCode.OK;
-      if (options.json) {
-        printJson(
-          envelope({
-            success: !hasConflicts,
-            exitCode,
-            data: { dryRun: true, plan: publicReconcilePlan(desiredPlan) },
-            error: hasConflicts
-              ? {
-                  message: "Managed-file conflicts prevent desired-state reconciliation",
-                  code: exitCodeName(exitCode),
-                  details: { conflicts: desiredPlan.conflicts },
-                }
-              : undefined,
-            command: "sync",
-            durationMs: Date.now() - start,
-          }),
-        );
-      } else {
+      // Keep going into the registry preview against an in-memory overlay of
+      // the plan, so the dry run reports the same registry rewrites the real
+      // run performs after applying it. Nothing is committed.
+      reconcilePreview = desiredPlan;
+      previewOverlay = new FsTransaction(options.cwd);
+      await stageReconcilePreview(previewOverlay, desiredPlan);
+      pendingUpgradeRecovery = pendingRecovery && state.pendingOperation?.kind === "upgrade";
+      if (pendingUpgradeRecovery && !options.noInstall) {
+        // Predict the real run's refusal instead of returning 0: finalizing a
+        // pending upgrade here would skip its dependency-security phase, so a
+        // dry run that reported success would describe an impossible outcome.
+        const message =
+          "A pending upgrade operation must be completed by `ghostinit upgrade`, which also runs dependency security verification. Run `ghostinit upgrade` to recover it.";
+        if (options.json) {
+          printJson(
+            envelope({
+              success: false,
+              exitCode: ExitCode.DRIFT,
+              error: {
+                message,
+                code: exitCodeName(ExitCode.DRIFT),
+                details: {
+                  pendingOperation: state.pendingOperation?.id,
+                  plan: publicReconcilePlan(desiredPlan),
+                },
+              },
+              command: "sync",
+              durationMs: Date.now() - start,
+            }),
+          );
+        } else {
+          options.logger.error(`[dry-run] ${message}`);
+        }
+        return { exitCode: ExitCode.DRIFT, modules: state.modules, procedures: state.procedures };
+      }
+      if (!options.json) {
+        if (pendingRecovery) {
+          options.logger.info(
+            `[dry-run] Would recover pending ${state.pendingOperation?.kind ?? "managed"} operation ${state.pendingOperation?.id ?? ""}`.trim(),
+          );
+        }
         options.logger.info(
           `[dry-run] Desired-state preview: ${desiredPlan.creates.length} create, ${desiredPlan.moves.length} move, ${desiredPlan.rewrites.length} rewrite, ${desiredPlan.deletions.length} delete, ${desiredPlan.retired.length} preserve-and-retire, ${desiredPlan.secretOperations.length} self-issued secret materialization, ${desiredPlan.conflicts.length} conflict`,
         );
@@ -342,9 +435,8 @@ export async function rebuildRegistries(
           if (conflict.suggestion) options.logger.warn(`[dry-run] ${conflict.suggestion}`);
         }
       }
-      return { exitCode, modules: state.modules, procedures: state.procedures };
     }
-    if (hasDesiredDrift) {
+    if (hasDesiredDrift && !options.dryRun) {
       if (context.transaction || context.deferCommit) {
         throw new GhostinitError(
           "Desired-state reconciliation is required before adding artifacts. Run ghostinit sync first; the add transaction has not been committed.",
@@ -352,62 +444,73 @@ export async function rebuildRegistries(
           { plan: publicReconcilePlan(desiredPlan) },
         );
       }
-      await applyReconcilePlan(options.cwd, state, desiredPlan, "sync");
-      reconciledDesiredState = true;
+      const pendingKind = state.pendingOperation?.kind;
+      if (pendingKind === "upgrade") {
+        // upgrade's contract is source reconciliation PLUS dependency security
+        // verification. Finalizing its pending plan here would exit 0 while
+        // silently skipping that phase, so sync refuses to complete it.
+        if (!options.noInstall) {
+          throw new GhostinitError(
+            "A pending upgrade operation must be completed by `ghostinit upgrade`, which also runs dependency security verification. Run `ghostinit upgrade` to recover it.",
+            ExitCode.DRIFT,
+            {
+              pendingOperation: state.pendingOperation?.id,
+              plan: publicReconcilePlan(desiredPlan),
+            },
+          );
+        }
+        options.logger.warn(
+          "Recovering a pending upgrade with --no-install: dependency security verification is explicitly skipped. Run `ghostinit upgrade` when installation is available.",
+        );
+      }
+      await applyReconcilePlan(
+        options.cwd,
+        state,
+        desiredPlan,
+        state.pendingOperation?.kind ?? "sync",
+        { logger: options.logger },
+      );
       const reconciled = await loadState(options.cwd);
       if (!reconciled) throw new GhostinitError("State disappeared after reconciliation");
       state = reconciled;
     }
   }
 
-  // Read-only checks and previews must not spawn Git or demand a clean tree.
-  if (!options.force && !options.check && !options.dryRun && !reconciledDesiredState) {
-    const gitStatus = await checkGitStatus(options.cwd, options.logger);
-    assertCleanGit(gitStatus, options.force, options.logger);
-  }
-
-  const layout = resolveRegistryLayout(options.cwd, state, context.transaction);
+  const registryTx = context.transaction ?? previewOverlay;
+  const layout = resolveRegistryLayout(options.cwd, state, registryTx);
   const modules = layout.modulesEnabled
-    ? await listDirectories(options.cwd, layout.moduleRoot, context.transaction)
+    ? await listDirectories(options.cwd, layout.moduleRoot, registryTx)
     : state.modules;
   const procedures = layout.apiEnabled
-    ? await listProcedureFiles(options.cwd, layout.apiProcedures, context.transaction)
+    ? await listProcedureFiles(options.cwd, layout.apiProcedures, registryTx)
     : state.procedures;
   const schemas = layout.schemaEnabled
-    ? await listSchemaFiles(options.cwd, layout.schemaRoot, context.transaction)
+    ? await listSchemaFiles(options.cwd, layout.schemaRoot, registryTx)
     : [];
 
   const [modulesContent, contractContent, routerContent, schemaIndexContent] = await Promise.all([
     layout.modulesEnabled
       ? readFileSafe(
           join(options.cwd, ...layout.moduleIndex.split("/")),
-          context.transaction
-            ? { tx: context.transaction, relativePath: layout.moduleIndex }
-            : undefined,
+          registryTx ? { tx: registryTx, relativePath: layout.moduleIndex } : undefined,
         )
       : Promise.resolve(""),
     layout.apiEnabled
       ? readFileSafe(
           join(options.cwd, ...layout.apiContract.split("/")),
-          context.transaction
-            ? { tx: context.transaction, relativePath: layout.apiContract }
-            : undefined,
+          registryTx ? { tx: registryTx, relativePath: layout.apiContract } : undefined,
         )
       : Promise.resolve(""),
     layout.apiEnabled
       ? readFileSafe(
           join(options.cwd, ...layout.apiRouter.split("/")),
-          context.transaction
-            ? { tx: context.transaction, relativePath: layout.apiRouter }
-            : undefined,
+          registryTx ? { tx: registryTx, relativePath: layout.apiRouter } : undefined,
         )
       : Promise.resolve(""),
     layout.schemaEnabled
       ? readFileSafe(
           join(options.cwd, ...layout.schemaIndex.split("/")),
-          context.transaction
-            ? { tx: context.transaction, relativePath: layout.schemaIndex }
-            : undefined,
+          registryTx ? { tx: registryTx, relativePath: layout.schemaIndex } : undefined,
         )
       : Promise.resolve(""),
   ]);
@@ -423,10 +526,10 @@ export async function rebuildRegistries(
       : schemaIndexContent,
   };
   const [moduleIndexExists, contractExists, routerExists, schemaIndexExists] = await Promise.all([
-    registryPathExists(options.cwd, layout.moduleIndex, context.transaction),
-    registryPathExists(options.cwd, layout.apiContract, context.transaction),
-    registryPathExists(options.cwd, layout.apiRouter, context.transaction),
-    registryPathExists(options.cwd, layout.schemaIndex, context.transaction),
+    registryPathExists(options.cwd, layout.moduleIndex, registryTx),
+    registryPathExists(options.cwd, layout.apiContract, registryTx),
+    registryPathExists(options.cwd, layout.apiRouter, registryTx),
+    registryPathExists(options.cwd, layout.schemaIndex, registryTx),
   ]);
   const registryFiles = [
     {
@@ -511,7 +614,7 @@ export async function rebuildRegistries(
     return { exitCode: ExitCode.OK, modules, procedures };
   }
 
-  if (!changed) {
+  if (!changed && !reconcilePreview) {
     options.logger.info("Generated registries are already up to date");
     if (options.json) {
       printJson(
@@ -529,23 +632,49 @@ export async function rebuildRegistries(
 
   if (options.dryRun) {
     const wouldChange = changedFiles.map((entry) => entry.path);
-    options.logger.info(
-      `[dry-run] Would update ${wouldChange.length} file(s): ${wouldChange.join(", ")}`,
-    );
-    for (const f of wouldChange) options.logger.info(`[dry-run] Would write ${f}`);
+    const previewConflicts = reconcilePreview?.conflicts ?? [];
+    const hasConflicts = previewConflicts.length > 0;
+    const exitCode = hasConflicts ? ExitCode.CONFLICT_ERROR : ExitCode.OK;
+    if (wouldChange.length > 0) {
+      options.logger.info(
+        `[dry-run] Would update ${wouldChange.length} file(s): ${wouldChange.join(", ")}`,
+      );
+      for (const f of wouldChange) options.logger.info(`[dry-run] Would write ${f}`);
+    } else if (reconcilePreview) {
+      options.logger.info(
+        "[dry-run] No additional registry rewrites after the desired-state preview",
+      );
+    }
     options.logger.info("[dry-run] No lock, write, cleanup, or state update performed");
     if (options.json) {
       printJson(
         envelope({
-          success: true,
-          exitCode: ExitCode.OK,
-          data: { modules, procedures, wouldChange, dryRun: true },
+          success: !hasConflicts,
+          exitCode,
+          data: {
+            modules,
+            procedures,
+            wouldChange,
+            dryRun: true,
+            ...(reconcilePreview ? { plan: publicReconcilePlan(reconcilePreview) } : {}),
+            ...(reconcilePreview && pendingRecovery
+              ? { pendingOperation: state.pendingOperation?.id }
+              : {}),
+            ...(pendingUpgradeRecovery ? { pendingRecoveryCommand: "ghostinit upgrade" } : {}),
+          },
+          error: hasConflicts
+            ? {
+                message: "Managed-file conflicts prevent desired-state reconciliation",
+                code: exitCodeName(exitCode),
+                details: { conflicts: previewConflicts },
+              }
+            : undefined,
           command: "sync",
           durationMs: Date.now() - start,
         }),
       );
     }
-    return { exitCode: ExitCode.OK, modules, procedures };
+    return { exitCode, modules, procedures };
   }
 
   const tx = context.transaction ?? new FsTransaction(options.cwd);
@@ -623,11 +752,29 @@ export async function syncCommand(_args: string[], options: GlobalOptions): Prom
     const result = await rebuildRegistries(options, start);
     return result.exitCode;
   }
+  // Validate before locking: acquireLock creates its root directory, so a
+  // mistyped --cwd would otherwise be materialized before the missing state
+  // was reported.
+  if (!(await loadState(options.cwd))) {
+    throw new GhostinitError("No GhostInit project state found.", ExitCode.INVALID_STATE, {
+      cwd: options.cwd,
+    });
+  }
   const { release } = await acquireLock(options.cwd, options.logger, { force: options.force });
   try {
     const result = await rebuildRegistries(options, start);
     return result.exitCode;
   } finally {
-    await release();
+    try {
+      await release();
+    } catch (error) {
+      // The result envelope is already printed; rethrowing here would make the
+      // CLI print a second (error) envelope for one command. The next run can
+      // recover the stale lock, so report the release failure without changing
+      // the command result.
+      options.logger.warn(
+        `Project lock release failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

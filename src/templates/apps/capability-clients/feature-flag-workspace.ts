@@ -103,7 +103,7 @@ export function featureFlagWorkspaceContent(
   const mobile = target === "mobile";
   return `"use client";
 import type * as React from "react";
-${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";'}
+${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";\nimport { Spinner } from "@/components/ui/spinner";'}
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -122,13 +122,13 @@ ${
     {result !== null ? <Card><CardHeader><CardTitle>${i18n.child("result", "Evaluation result")}</CardTitle></CardHeader><CardContent><Text selectable>{JSON.stringify(result, null, 2)}</Text></CardContent></Card> : null}
   </View></ScrollView>;`
     : `  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-    <header className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">${i18n.child("title", "Remote feature flags")}</h1><p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">${i18n.child("description", "Check how a feature is configured for your account. Feature flags do not change permissions.")}</p></header>
-    {isPending ? <p role="status">${i18n.child("pending", "Working…")}</p> : null}
+    <header className="flex flex-col gap-2"><h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Remote feature flags")}</h1><p className="max-w-[60ch] text-base leading-7 text-muted-foreground">${i18n.child("description", "Check how a feature is configured for your account. Feature flags do not change permissions.")}</p><div aria-hidden="true" className="ui-rule mt-1" /></header>
+    {isPending ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /><span>${i18n.child("pending", "Working…")}</span></div> : null}
     <Card className="max-w-3xl"><CardHeader><CardTitle as="h2">${i18n.child("evaluate", "Evaluate")}</CardTitle></CardHeader><CardContent>
       <form className="flex flex-col items-start gap-3 sm:flex-row sm:items-end" onSubmit={(event) => { event.preventDefault(); evaluate(); }}><Field className="w-full min-w-0 sm:flex-1"><FieldLabel htmlFor="feature-flag-key">${i18n.child("keyLabel", "Flag key")}</FieldLabel><Input disabled={isPending} id="feature-flag-key" value={flagKey} onChange={(event) => setKey(event.target.value)} maxLength={128} required /></Field><Button className="shrink-0" disabled={isPending} aria-busy={isPending} type="submit">${i18n.child("evaluate", "Evaluate")}</Button></form>
     </CardContent></Card>
     {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-    {result !== null ? <Card className="max-w-3xl"><CardHeader><CardTitle as="h2">${i18n.child("result", "Evaluation result")}</CardTitle></CardHeader><CardContent><pre dir="ltr" className="max-h-96 overflow-auto rounded-lg bg-muted/50 p-4 text-xs leading-6">{JSON.stringify(result, null, 2)}</pre></CardContent></Card> : null}
+    {result !== null ? <section className="flex max-w-3xl flex-col gap-3"><h2 className="text-lg font-semibold leading-snug tracking-[-0.02em]">${i18n.child("result", "Evaluation result")}</h2><pre dir="ltr" className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs leading-6">{JSON.stringify(result, null, 2)}</pre></section> : null}
   </main>;`
 }
 }

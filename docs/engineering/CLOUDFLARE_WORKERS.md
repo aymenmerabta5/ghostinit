@@ -56,8 +56,8 @@ project. Generated Cloudflare artifacts participate in normal
   `proxy.ts`; emitting both would create ambiguous routing and OpenNext rejects
   the Node proxy convention.
 - `next.config.ts` initializes the OpenNext development adapter.
-- The Cloudflare Next profile emits `cacheComponents: false`. Next.js `16.3.3`
-  with OpenNext Cloudflare `1.20.2` / AWS packager `4.1.0` reproducibly hangs on
+- The Cloudflare Next profile emits `cacheComponents: false`. Next.js `16.4.6`
+  with OpenNext Cloudflare `1.20.19` / AWS packager `4.2.1` reproducibly hangs on
   request-bound Suspense under workerd. Repeated installed controls complete the
   same page responses when this optional setting is disabled. The resolver's
   deployment selection scopes the setting to Cloudflare; other targets and the
@@ -228,7 +228,8 @@ package version, and patched file digest before vulnerability auditing.
 
 ## Blocking Evidence
 
-`bun run test:workers` selects four installed generated-project corners:
+`bun run test:workers` selects four Worker profiles, which expand to eight
+installed generated-project corners after global billing-provider splitting:
 
 1. `cloudflare-next-monorepo`: web, Expo, and Electron with Convex, all four
    billing providers, i18n, messaging, notifications, feature flags, jobs, and
@@ -242,7 +243,7 @@ package version, and patched file digest before vulnerability auditing.
 The monorepo profiles explicitly select Bun and the single profiles explicitly
 select Node, so both advertised generated execution-runtime choices cross the
 Worker boundary. The permanent Windows/macOS portability job runs both single
-adapters; Ubuntu CI runs all four profiles.
+adapters; Ubuntu CI runs all four profiles (eight corners).
 
 Each corner must complete the normal install, high-severity dependency audit,
 format, architecture, typecheck, lint, and test sequence, followed by:

@@ -13,7 +13,7 @@ import {
   readme,
   githubWorkflow,
 } from "./config.js";
-import { envExample, envLocal, webEnvLocal } from "./env.js";
+import { envExample, envLocal, webEnvLocal, mobileEnvLocal } from "./env.js";
 import { huskyFiles } from "./husky.js";
 import { deployFiles, type DeploymentProfile } from "./deploy.js";
 import { cloudflareWorkspaceFiles } from "./cloudflare-workspace.js";
@@ -24,8 +24,18 @@ import {
 import { selectedReleaseAgeExceptions } from "../tooling/dependency-audit-policy.js";
 import type { AddonInstallerMap } from "../../lib/addons.js";
 import type { DeployTarget } from "../../lib/addons.js";
+import type { EnvironmentCapabilities } from "../../lib/env-manifest.js";
 export type { RootSecrets } from "./secrets.js";
 export { billingEnvPlaceholders } from "./secrets.js";
+
+/**
+ * Deployment profile plus the capability selection already resolved by the
+ * composing mode. `environmentCapabilities` is optional so direct callers keep
+ * the exhaustive legacy Turbo manifest.
+ */
+export type RootEnvironmentProfile = Partial<DeploymentProfile> & {
+  environmentCapabilities?: EnvironmentCapabilities;
+};
 
 export function rootFiles(
   projectName: string,
@@ -34,7 +44,7 @@ export function rootFiles(
   runtime: "node" | "bun" = "bun",
   addonMap?: AddonInstallerMap | Record<string, { inUse: boolean }>,
   deploy: DeployTarget = "none",
-  profile?: Partial<DeploymentProfile>,
+  profile?: RootEnvironmentProfile,
 ): TemplateFile[] {
   const envAudience = profile
     ? {
@@ -43,6 +53,8 @@ export function rootFiles(
         hasMobile: profile.apps?.includes("mobile") ?? false,
         hasDesktop: profile.apps?.includes("desktop") ?? false,
         hasHarness: profile.agent === true,
+        database: profile.database,
+        capabilities: profile.environmentCapabilities,
       }
     : undefined;
   const hasImageSizePatch = profile?.apps?.includes("mobile") ?? false;
@@ -75,10 +87,17 @@ export function rootFiles(
     oxlintConfig(),
     oxlintIgnore(),
     oxfmtConfig(),
-    dockerCompose(),
+    // The development Postgres service is tooling for the Postgres adapter only;
+    // Convex and database-free projects have no compose workflow to document.
+    ...(profile?.database === undefined || profile.database === "postgres"
+      ? [dockerCompose()]
+      : []),
     envExample(projectName, secrets, ctx),
     envLocal(projectName, secrets, ctx),
-    webEnvLocal(projectName, secrets, ctx),
+    ...((profile?.apps?.includes("web") ?? true) ? [webEnvLocal(projectName, secrets, ctx)] : []),
+    ...(profile?.apps?.includes("mobile") && deploy !== "cloudflare"
+      ? [mobileEnvLocal(projectName, secrets, ctx)]
+      : []),
     gitignore(),
     readme(projectName, runtime),
     githubWorkflow(runtime, deploy, profile),

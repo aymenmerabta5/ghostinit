@@ -143,6 +143,7 @@ describe("Cloudflare generated CI environment contract", () => {
           BETTER_AUTH_SECRET:
             "ghostinit-ci-only-not-a-production-secret-${{ github.run_id }}-${{ github.run_attempt }}",
           BETTER_AUTH_URL: "https://ghostinit-ci.example.test",
+          TRUSTED_PROXY: "true",
           NOTIFICATION_TOKEN_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
           UPSTASH_REDIS_REST_URL: "https://redis.example.test",
           UPSTASH_REDIS_REST_TOKEN:
@@ -262,11 +263,14 @@ describe("framework-specific Worker commands and contributor guidance", () => {
             ? "Next.js is packaged with the OpenNext Cloudflare adapter."
             : "TanStack Start uses the native Cloudflare Vite plugin.",
         );
-        expect(guide).toContain("Local values live only in the gitignored `.dev.vars`");
+        expect(guide).toContain(
+          "Local dev and preview runtime values live only in the gitignored `.dev.vars`",
+        );
         expect(guide).toContain("`.dev.vars.ghostinit-build-lock`");
         expect(guide).toContain("`.dev.vars.ghostinit-build-hidden`");
         expect(guide).toContain("`.dev.vars.ghostinit-convex-*`");
-        expect(guide).toMatch(/Variables needed by static\s+generation/);
+        expect(guide).toContain("static-generation variables");
+        expect(guide).toContain("Workers Builds variables/build");
         expect(guide).toContain("Deploy uses `--keep-vars`");
       });
     }

@@ -22,11 +22,14 @@ export const manualPayments = pgTable("manual_payments", {
   reviewerId: text("reviewer_id").references(() => users.id, { onDelete: "restrict" }),
   reason: text("reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Lease for an in-progress receipt upload; expired reservations are reclaimed. */
+  uploadLeaseExpiresAt: timestamp("upload_lease_expires_at", { withTimezone: true }).notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 }, (table) => [
   uniqueIndex("manual_payments_owner_request_unique").on(table.ownerId, table.requestKey),
   index("manual_payments_owner_created_idx").on(table.ownerId, table.createdAt),
   index("manual_payments_status_created_idx").on(table.status, table.createdAt),
+  index("manual_payments_owner_status_lease_idx").on(table.ownerId, table.status, table.uploadLeaseExpiresAt),
   check("manual_payments_amount_chk", sql\`\${table.amountMinor} between 1 and 100000000\`),
   check("manual_payments_currency_chk", sql\`\${table.currency} = 'DZD'\`),
   check("manual_payments_receipt_size_chk", sql\`\${table.receiptByteSize} between 8 and 5242880\`),

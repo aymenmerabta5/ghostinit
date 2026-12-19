@@ -1,11 +1,35 @@
 import { sharedNotFoundInner, type RouterType } from "./shared.js";
 
+interface AccessPageCopy {
+  readonly title: string;
+  readonly description: string;
+  readonly action: string;
+}
+
+/**
+ * Shared focused frame for the authorization pages. The same markup is emitted
+ * for Next.js and TanStack Start; only the Link target attribute differs.
+ */
+function accessPagePanel(copy: AccessPageCopy, target: string): string {
+  return `<div className="${sharedNotFoundInner.panelClass}">
+        <h1 className="${sharedNotFoundInner.titleClass}">{t("${copy.title}")}</h1>
+        <p className="${sharedNotFoundInner.descriptionClass}">{t("${copy.description}")}</p>
+        <div className="${sharedNotFoundInner.actionsClass}">
+          <Button render={<Link ${target} />} nativeButton={false} aria-label={t("${copy.action}")}>{t("${copy.action}")}</Button>
+        </div>
+      </div>`;
+}
+
 export function notFoundViewContent(router: RouterType): string {
+  const copy: AccessPageCopy = {
+    title: "notFound.title",
+    description: "notFound.description",
+    action: "notFound.backHome",
+  };
   if (router === "tanstack") {
     return `import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 export const Route = createFileRoute('/$notFound')({
@@ -16,15 +40,7 @@ function NotFoundPage(): React.JSX.Element {
   const t = useSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("notFound.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("notFound.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link to="/" />} nativeButton={false} aria-label={t("notFound.backHome")}>{t("notFound.backHome")}</Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'to="/"')}
     </main>
   )
 }
@@ -33,24 +49,13 @@ function NotFoundPage(): React.JSX.Element {
   return `import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getSurfaceTranslations } from "@/lib/translations.server";
 
 async function NotFoundContent(): Promise<React.JSX.Element> {
   const t = await getSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("notFound.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("notFound.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link href="/" />} nativeButton={false} aria-label={t("notFound.backHome")}>
-            {t("notFound.backHome")}
-          </Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'href="/"')}
     </main>
   );
 }
@@ -60,12 +65,17 @@ export default function NotFound(): React.JSX.Element {
 }
 `;
 }
+
 export function unauthorizedViewContent(router: RouterType): string {
+  const copy: AccessPageCopy = {
+    title: "unauthorized.title",
+    description: "unauthorized.description",
+    action: "unauthorized.signIn",
+  };
   if (router === "tanstack") {
     return `import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 export const Route = createFileRoute('/unauthorized')({
@@ -76,15 +86,7 @@ function UnauthorizedPage(): React.JSX.Element {
   const t = useSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("unauthorized.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("unauthorized.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link to="/auth/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>{t("unauthorized.signIn")}</Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'to="/auth/sign-in"')}
     </main>
   )
 }
@@ -93,24 +95,13 @@ function UnauthorizedPage(): React.JSX.Element {
   return `import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getSurfaceTranslations } from "@/lib/translations.server";
 
 async function UnauthorizedContent(): Promise<React.JSX.Element> {
   const t = await getSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("unauthorized.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("unauthorized.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link href="/auth/sign-in" />} nativeButton={false} aria-label={t("unauthorized.signIn")}>
-            {t("unauthorized.signIn")}
-          </Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'href="/auth/sign-in"')}
     </main>
   );
 }
@@ -120,12 +111,17 @@ export default function Unauthorized(): React.JSX.Element {
 }
 `;
 }
+
 export function forbiddenViewContent(router: RouterType): string {
+  const copy: AccessPageCopy = {
+    title: "forbidden.title",
+    description: "forbidden.description",
+    action: "forbidden.backHome",
+  };
   if (router === "tanstack") {
     return `import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 export const Route = createFileRoute('/forbidden')({
@@ -136,15 +132,7 @@ function ForbiddenPage(): React.JSX.Element {
   const t = useSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("forbidden.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("forbidden.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link to="/" />} nativeButton={false} aria-label={t("forbidden.backHome")}>{t("forbidden.backHome")}</Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'to="/"')}
     </main>
   )
 }
@@ -153,24 +141,13 @@ function ForbiddenPage(): React.JSX.Element {
   return `import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getSurfaceTranslations } from "@/lib/translations.server";
 
 async function ForbiddenContent(): Promise<React.JSX.Element> {
   const t = await getSurfaceTranslations("errors");
   return (
     <main className="${sharedNotFoundInner.mainClass}">
-      <Card className="${sharedNotFoundInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("forbidden.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("forbidden.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link href="/" />} nativeButton={false} aria-label={t("forbidden.backHome")}>
-            {t("forbidden.backHome")}
-          </Button>
-        </CardContent>
-      </Card>
+      ${accessPagePanel(copy, 'href="/"')}
     </main>
   );
 }
@@ -180,23 +157,28 @@ export default function Forbidden(): React.JSX.Element {
 }
 `;
 }
+
+/** Frontend-only single projects have no authorization fallback routes. */
 export function singleNotFoundViewContent(): string {
   return [
     "import * as React from 'react'",
     "import { createFileRoute, Link } from '@tanstack/react-router'",
     "import { Button } from '@/components/ui/button'",
-    "import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'",
     "import { useSurfaceTranslations } from '@/lib/translations'",
     "",
     "export const Route = createFileRoute('/$notFound')({ component: NotFoundPage })",
     "function NotFoundPage(): React.JSX.Element {",
     "  const t = useSurfaceTranslations('errors')",
     "  return (",
-    "    <main className='min-h-screen bg-background flex items-center justify-center p-6'>",
-    "      <Card className='w-full max-w-[420px] shadow-sm'>",
-    "        <CardHeader><CardTitle className='text-2xl tracking-tight'>{t('notFound.title')}</CardTitle><CardDescription className='max-w-[60ch]'>{t('notFound.description')}</CardDescription></CardHeader>",
-    "        <CardContent className='flex flex-col gap-3'><Button render={<Link to='/' />} nativeButton={false}>{t('notFound.backHome')}</Button></CardContent>",
-    "      </Card>",
+    `    <main className='${sharedNotFoundInner.mainClass}'>`,
+    `      ${accessPagePanel(
+      {
+        title: "notFound.title",
+        description: "notFound.description",
+        action: "notFound.backHome",
+      },
+      "to='/'",
+    )}`,
     "    </main>",
     "  )",
     "}",

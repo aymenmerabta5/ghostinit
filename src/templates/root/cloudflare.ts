@@ -1349,7 +1349,11 @@ const temporaryLines = [];
 for (const [key, value] of Object.entries(localEnvironment)) {
   if (authoritativeConvexKeys.has(key)) temporaryLines.push(key + "=" + JSON.stringify(value));
 }
-if (action !== "bootstrap") {
+const convexAction = action === "bootstrap" ? "dev" : action;
+// Only deployment-facing actions accept --env-file; convex codegen rejects it
+// and needs no deployment-selected values.
+const usesTemporaryEnvironment = action === "dev" || action === "deploy";
+if (usesTemporaryEnvironment) {
   writeFileSync(temporaryEnvironmentPath, temporaryLines.length > 0 ? temporaryLines.join("\\n") + "\\n" : "", {
     encoding: "utf8",
     mode: 0o600,
@@ -1357,8 +1361,11 @@ if (action !== "bootstrap") {
   });
 }
 releaseEnvironmentLifecycleLock.verify();
-const convexAction = action === "bootstrap" ? "dev" : action;
-const environmentArgs = action === "bootstrap" ? ["--once"] : ["--env-file", temporaryEnvironmentName];
+const environmentArgs = action === "bootstrap"
+  ? ["--once"]
+  : usesTemporaryEnvironment
+    ? ["--env-file", temporaryEnvironmentName]
+    : [];
 const childArgs = ["x", "--no-install", "convex", convexAction, ...environmentArgs, ...forwarded];
 let generatedOutputSnapshot;
 const validateConfiguredOutput = () => {
@@ -1761,13 +1768,20 @@ ${rootCommand} preview
 ${rootCommand} deploy
 \`\`\`
 ${cache}
-Local values live only in the gitignored \`.dev.vars\`. Worker builds reject
+Local dev and preview runtime values live only in the gitignored \`.dev.vars\`;
+\`bun run dev\` and \`bun run preview\` load it. The build, dry-run, deploy, and
+upload actions do not load it themselves: provide their static-generation variables
+(\`SITE_URL\`, ${profile.framework === "nextjs" ? "`NEXT_PUBLIC_APP_URL`" : "`VITE_APP_URL`"}, and any selected capability values) in the
+process environment or as Workers Builds variables/build secrets in CI. A
+production build validates non-loopback HTTPS origins, so do not feed it
+\`.dev.vars\` (it holds loopback development origins); export the production
+values explicitly, for example
+\`SITE_URL=https://app.example.com ${profile.framework === "nextjs" ? "NEXT_PUBLIC_APP_URL" : "VITE_APP_URL"}=https://app.example.com bun run build\`. Worker builds reject
 runtime \`.env*\` files (documentation-only example/template variants are
-allowed), scan output for server-only environment values, and
-never write secrets to \`wrangler.jsonc\`. Configure runtime secrets with
-\`wrangler secret put\` or the Workers dashboard. Variables needed by static
-generation must also be configured separately as Workers Builds variables or
-build secrets; build variables are not automatically available at runtime.
+allowed), scan output for server-only environment values, and never write
+secrets to \`wrangler.jsonc\`. Configure runtime secrets with
+\`wrangler secret put\` or the Workers dashboard; build variables are not
+automatically available at runtime.
 The generated GitHub workflow uses non-credential, step-scoped synthetic values
 only to prove the build path. Configure real production values separately in
 Workers Builds and the Workers dashboard; never commit or reuse CI fixtures.
@@ -1791,7 +1805,7 @@ its Convex child has stopped before removing that one ignored temporary input.
 Production build, dry-run, deploy, and upload require explicit \`SITE_URL\` and
 ${profile.framework === "nextjs" ? "`NEXT_PUBLIC_APP_URL`" : "`VITE_APP_URL`"} values naming the same non-loopback HTTPS origin. Local development and preview may use loopback values.
 
-${profile.mode === "monorepo" && profile.apps.some((app) => app === "mobile" || app === "desktop") ? "The root `dev` command covers the Worker and every selected native app. The root `build` first produces the audited Worker, then Expo/Electron artifacts with only their public platform environment. Use the root `.dev.vars` for local native values or explicit CI/shell variables for production; do not create `.env.production.local`.\n\n" : ""}
+${profile.mode === "monorepo" && profile.apps.some((app) => app === "mobile" || app === "desktop") ? "The root `dev` command covers the Worker and every selected native app and loads native public values from the root `.dev.vars`. The root `build` first produces the audited Worker, then builds Expo/Electron artifacts with only their public platform environment. That workspace build deliberately ignores `.dev.vars` (it holds loopback development origins that cannot pass production validation): export `DESKTOP_API_URL`, `VITE_*`, and `EXPO_PUBLIC_*` explicitly in the shell or CI for a production native build. Do not create `.env.production.local`.\n\n" : ""}
 
 ${profile.database === "convex" ? "Run `bun run convex:bootstrap` once before ordinary Convex development. When using two terminals, start `bun run convex:dev` before `bun run dev`; the Convex wrapper validates and removes its transient `.env.local` before releasing the app-runtime lock, and the reverse start order is refused rather than exposing that file to a framework watcher. The wrapper keeps root and web `.dev.vars` key/value maps synchronized while allowing harmless comment and line-order differences.\n\n" : ""}
 

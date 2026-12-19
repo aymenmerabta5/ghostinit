@@ -49,7 +49,7 @@ const adminUserSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   email: z.string().email(),
-  role: z.enum(["user", "admin"]),
+  role: z.enum(["user", "admin", "superAdmin"]),
   banned: z.boolean(),
 });
 
@@ -99,7 +99,7 @@ const contract = {
       BAD_REQUEST: { message: "Unable to create user" },
     })
     .input(z.object({ name: z.string().trim().min(1).max(80), email: z.string().email(), password: z.string().min(8).max(128), role: z.enum(["user", "admin"]) }))
-    .output(z.object({ id: z.string(), name: z.string().nullable(), email: z.string().email(), role: z.enum(["user", "admin"]), banned: z.boolean() })),
+    .output(z.object({ id: z.string(), name: z.string().nullable(), email: z.string().email(), role: z.enum(["user", "admin", "superAdmin"]), banned: z.boolean() })),
 };
 
 export const adminCreateUserContract = contract.create;
@@ -129,7 +129,7 @@ const contract = {
     .route({ method: "PATCH", path: "/admin/users/{userId}/role" })
     .errors({ UNAUTHORIZED: { message: "Authentication required" }, FORBIDDEN: { message: "Role change forbidden" }, TOO_MANY_REQUESTS: { message: "Too many requests" }, SERVICE_UNAVAILABLE: { message: "Rate limiting unavailable" }, NOT_FOUND: { message: "User not found" }, CONFLICT: { message: "The user changed concurrently" } })
     .input(z.object({ userId: z.string().min(1), role: z.enum(["user", "admin"]) }))
-    .output(z.object({ id: z.string(), role: z.enum(["user", "admin"]) })),
+    .output(z.object({ id: z.string(), role: z.enum(["user", "admin", "superAdmin"]) })),
 };
 
 export const adminChangeRoleContract = contract.changeRole;

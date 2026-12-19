@@ -60,6 +60,7 @@ import {
   desktopUiSelectContent,
   desktopUiSeparatorContent,
   desktopUiSkeletonContent,
+  desktopUiSpinnerContent,
   desktopUiTextareaContent,
 } from "./ui/index.js";
 import {
@@ -150,6 +151,7 @@ export function desktopCoreFiles(
     file("apps/desktop/src/renderer/components/ui/empty.tsx", desktopUiEmptyContent()),
     file("apps/desktop/src/renderer/components/ui/separator.tsx", desktopUiSeparatorContent()),
     file("apps/desktop/src/renderer/components/ui/skeleton.tsx", desktopUiSkeletonContent()),
+    file("apps/desktop/src/renderer/components/ui/spinner.tsx", desktopUiSpinnerContent()),
     file(
       "apps/desktop/src/renderer/routes/__root.tsx",
       desktopRouteRootContent(capabilities, "monorepo"),

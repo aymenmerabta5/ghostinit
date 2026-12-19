@@ -29,7 +29,7 @@ interface Decision {
   retryAfterSeconds?: number;
 }
 
-function config(mode: Mode, database: Database, billing: boolean): ProjectConfig {
+function config(mode: Mode, database: Database, billing: boolean, manual = false): ProjectConfig {
   return projectConfigSchema.parse({
     name: `harness-admission-${mode}-${database}`,
     runtime: "bun",
@@ -37,7 +37,7 @@ function config(mode: Mode, database: Database, billing: boolean): ProjectConfig
     mode,
     framework: "nextjs",
     database,
-    billing: billing ? ["stripe"] : [],
+    billing: [...(billing ? ["stripe"] : []), ...(manual ? ["manual"] : [])],
     features: [],
     apps: ["web"],
     preset: "custom",
@@ -49,7 +49,7 @@ function config(mode: Mode, database: Database, billing: boolean): ProjectConfig
     i18n: false,
     pdf: false,
     messaging: false,
-    storage: false,
+    storage: manual,
     notifications: false,
     featureFlags: "none",
     jobs: false,
@@ -58,8 +58,14 @@ function config(mode: Mode, database: Database, billing: boolean): ProjectConfig
   });
 }
 
-function generatedSource(mode: Mode, database: Database, billing: boolean, path: string): string {
-  const files = generateProjectFiles(config(mode, database, billing), { dryRun: true });
+function generatedSource(
+  mode: Mode,
+  database: Database,
+  billing: boolean,
+  path: string,
+  manual = false,
+): string {
+  const files = generateProjectFiles(config(mode, database, billing, manual), { dryRun: true });
   const content = files.find((entry) => entry.path === path)?.content;
   if (!content) throw new Error(`Missing generated file ${path}`);
   return content;
@@ -118,12 +124,17 @@ function actor(userId: string, overrides: Partial<Actor> = {}): Actor {
   };
 }
 
-function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled = true) {
+function postgresAdmissionHarness(
+  mode: Mode,
+  billing: boolean,
+  sponsoredEnabled = true,
+  manual = false,
+) {
   const path =
     mode === "monorepo"
       ? "packages/api/src/harness/admission-adapter.ts"
       : "src/server/harness/admission-adapter.ts";
-  const content = generatedSource(mode, "postgres", billing, path).replace(
+  const content = generatedSource(mode, "postgres", billing, path, manual).replace(
     "const APPLICATION_SPONSORED_HARNESS_ACCESS = true;",
     `const APPLICATION_SPONSORED_HARNESS_ACCESS = ${String(sponsoredEnabled)};`,
   );
@@ -168,6 +179,7 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
     eventAt: "eventAt",
     receivedAt: "receivedAt",
   };
+  const manualCreditLedger = { ownerId: "ownerId", amountMinor: "amountMinor" };
   const subscriptionRows: Row[] = [
     {
       id: "sub-alice",
@@ -187,31 +199,43 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
     },
   ];
   const admissionRows: Row[] = [];
+  const manualLedgerRows: Row[] = [];
   const runtimeSessionRows: Row[] = [];
   const runtimeEventRows: Row[] = [];
   const rowsFor = (table: unknown): Row[] =>
     table === subscriptions
       ? subscriptionRows
-      : table === admissions
-        ? admissionRows
-        : table === runtimeSessions
-          ? runtimeSessionRows
-          : table === runtimeEvents
-            ? runtimeEventRows
-            : [];
+      : table === manualCreditLedger
+        ? manualLedgerRows
+        : table === admissions
+          ? admissionRows
+          : table === runtimeSessions
+            ? runtimeSessionRows
+            : table === runtimeEvents
+              ? runtimeEventRows
+              : [];
   const project = (row: Row, selection: Record<string, string>): Row =>
     Object.fromEntries(Object.entries(selection).map(([key, field]) => [key, row[field]]));
   const transaction = {
     async execute() {},
-    select(selection: Record<string, string>) {
+    select(selection: Record<string, unknown>) {
       return {
         from: (table: unknown) => ({
           where: (condition: Condition) => ({
-            limit: async (limit: number) =>
-              rowsFor(table)
-                .filter((row) => matches(row, condition))
+            limit: async (limit: number) => {
+              const filtered = rowsFor(table).filter((row) => matches(row, condition));
+              if (
+                table === manualCreditLedger &&
+                Object.values(selection).some((field) => typeof field !== "string")
+              ) {
+                // Mirror coalesce(sum(amount_minor), 0)::text for the wallet probe.
+                const total = filtered.reduce((sum, row) => sum + Number(row.amountMinor ?? 0), 0);
+                return [{ amount: String(total) }];
+              }
+              return filtered
                 .slice(0, limit)
-                .map((row) => project(row, selection)),
+                .map((row) => project(row, selection as Record<string, string>));
+            },
           }),
         }),
       };
@@ -297,10 +321,12 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
     "sql",
     "db",
     "subscriptions",
+    "manualCreditLedger",
     "harnessAgentAdmissions",
     "harnessAgentRuntimeSessions",
     "harnessAgentRuntimeEvents",
     "HARNESS_ADMISSION_LEASE_MS",
+    "HARNESS_ADMISSION_RETENTION_MS",
     "HARNESS_MAX_CONCURRENT_OPERATIONS",
     "HARNESS_MAX_OPERATIONS_PER_WINDOW",
     "HARNESS_OPERATION_RATE_WINDOW_MS",
@@ -322,10 +348,12 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
     sql,
     db,
     subscriptions,
+    manualCreditLedger,
     admissions,
     runtimeSessions,
     runtimeEvents,
     5 * 60_000,
+    30 * 24 * 60 * 60_000,
     1,
     10,
     60_000,
@@ -348,6 +376,10 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
       leaseId: string;
     }): Promise<void>;
     touchSession(input: { actor: Actor; harnessSessionId: string; touchedAt: Date }): Promise<void>;
+    listExpiredBoundSessions(input: {
+      actor: Actor;
+      inspectedAt: Date;
+    }): Promise<Array<{ harnessSessionId: string; leaseId: string }>>;
     release(input: { actor: Actor; leaseId: string; releasedAt: Date }): Promise<void>;
     releaseSession(input: {
       actor: Actor;
@@ -364,11 +396,22 @@ function postgresAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled
       receivedAt: Date;
     }): Promise<void>;
   };
-  return { admissionRows, port };
+  return { admissionRows, manualLedgerRows, port };
 }
 
-function convexAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled = true) {
-  const content = generatedSource(mode, "convex", billing, "convex/harness/sessions.ts").replace(
+function convexAdmissionHarness(
+  mode: Mode,
+  billing: boolean,
+  sponsoredEnabled = true,
+  manual = false,
+) {
+  const content = generatedSource(
+    mode,
+    "convex",
+    billing,
+    "convex/harness/sessions.ts",
+    manual,
+  ).replace(
     "const APPLICATION_SPONSORED_HARNESS_ACCESS = true;",
     `const APPLICATION_SPONSORED_HARNESS_ACCESS = ${String(sponsoredEnabled)};`,
   );
@@ -400,6 +443,7 @@ function convexAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled =
     ["harnessAgentAdmissions", []],
     ["harnessAgentRuntimeSessions", []],
     ["harnessAgentRuntimeEvents", []],
+    ["manual_wallets", []],
   ]);
   let currentActor = actor("alice");
   const identityActor = () => ({
@@ -521,6 +565,12 @@ function convexAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled =
         args: { serverToken: string; harnessSessionId: string; leaseId: string },
       ): Promise<unknown>;
     };
+    expiredBoundAdmissions: {
+      handler(
+        ctx: unknown,
+        args: { serverToken: string; inspectedAt: number },
+      ): Promise<{ admissions: Array<{ harnessSessionId: string; leaseId: string }> }>;
+    };
     touchSessionAdmission: {
       handler(
         ctx: unknown,
@@ -559,6 +609,7 @@ function convexAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled =
   };
   return {
     admissions: rows.get("harnessAgentAdmissions")!,
+    wallets: rows.get("manual_wallets")!,
     admit(
       nextActor: Actor,
       at = clock,
@@ -600,6 +651,19 @@ function convexAdmissionHarness(mode: Mode, billing: boolean, sponsoredEnabled =
           harnessSessionId,
         }),
       );
+    },
+    expired(
+      nextActor: Actor,
+      at = clock,
+    ): Promise<Array<{ harnessSessionId: string; leaseId: string }>> {
+      currentActor = nextActor;
+      clock = at;
+      return invoke(() =>
+        functions.expiredBoundAdmissions.handler(context, {
+          serverToken: "s".repeat(48),
+          inspectedAt: at,
+        }),
+      ).then((result) => result.admissions);
     },
     release(nextActor: Actor, leaseId: string, at = clock): Promise<unknown> {
       currentActor = nextActor;
@@ -744,6 +808,51 @@ async function verifySessionLeaseLifecycle(harness: SessionLeaseHarness): Promis
     await harness.releaseSession(alice, harnessSessionId, secondStartedAt + 2_000, second.leaseId),
   ).toBe(true);
   expect(secondRow?.releasedAt).toBeDefined();
+}
+
+interface OrganizationSwitchHarness extends SessionLeaseHarness {
+  expired(value: Actor, at: number): Promise<Array<{ harnessSessionId: string; leaseId: string }>>;
+}
+
+/**
+ * A user can switch active organization while a durable session lease from the
+ * previous organization is still bound. Counting, discovery, touch, and release
+ * must all agree on the same (user) scope or the old lease becomes an
+ * unreconcilable permanent concurrency block.
+ */
+async function verifyOrganizationSwitchReconciliation(
+  harness: OrganizationSwitchHarness,
+): Promise<void> {
+  const startedAt = Date.parse("2033-01-01T00:00:00.000Z");
+  const harnessSessionId = "wrun_org_switch";
+  const orgA = actor("alice");
+  const orgB = actor("alice", { organizationId: "org-b", teamId: "team-b" });
+
+  const first = await harness.admit(orgA, startedAt);
+  if (!first.leaseId) throw new Error("Org-switch admission did not return a lease");
+  await harness.bind(orgA, first.leaseId, harnessSessionId, startedAt + 100);
+  const row = harness.rows.find(
+    (candidate) => candidate.id === first.leaseId || candidate.leaseId === first.leaseId,
+  );
+  const leaseExpiry = startedAt + 5 * 60_000;
+
+  // The lease stays counted after the switch (admission accounting is global
+  // per user), so it must also stay discoverable and renewable.
+  expect(await harness.admit(orgB, startedAt + 60_000)).toMatchObject({
+    ok: false,
+    code: "HARNESS_CONCURRENCY_LIMIT",
+  });
+  const inspectedAt = leaseExpiry + 1;
+  expect(await harness.expired(orgB, inspectedAt)).toEqual([
+    { harnessSessionId, leaseId: first.leaseId },
+  ]);
+  await harness.touch(orgB, harnessSessionId, inspectedAt);
+  expect(scalar(row?.expiresAt)).toBe(inspectedAt + 5 * 60_000);
+
+  expect(await harness.releaseSession(orgB, harnessSessionId, inspectedAt + 1, first.leaseId)).toBe(
+    true,
+  );
+  expect((await harness.admit(orgB, inspectedAt + 2)).ok).toBe(true);
 }
 
 interface RuntimeEventHarness {
@@ -960,6 +1069,89 @@ describe("Harness durable paid-operation admission", () => {
       });
     });
 
+    test(`${mode}/postgres prunes released leases after the retention window`, async () => {
+      const harness = postgresAdmissionHarness(mode, true);
+      const startedAt = Date.parse("2034-01-01T00:00:00.000Z");
+      const alice = actor("alice");
+      const first = await harness.port.admit({
+        actor: alice,
+        operation: "create",
+        requestedAt: new Date(startedAt),
+      });
+      if (!first.leaseId) throw new Error("Retention admission did not return a lease");
+      await harness.port.release({
+        actor: alice,
+        leaseId: first.leaseId,
+        releasedAt: new Date(startedAt + 1_000),
+      });
+      expect(harness.admissionRows).toHaveLength(1);
+      const later = startedAt + 31 * 24 * 60 * 60_000;
+      expect(
+        await harness.port.admit({
+          actor: alice,
+          operation: "create",
+          requestedAt: new Date(later),
+        }),
+      ).toMatchObject({ ok: true });
+      expect(harness.admissionRows).toHaveLength(1);
+      expect(harness.admissionRows[0]?.releasedAt ?? undefined).toBeUndefined();
+    });
+
+    test(`${mode}/convex prunes released leases after the retention window`, async () => {
+      const harness = convexAdmissionHarness(mode, true);
+      const startedAt = Date.parse("2034-01-01T00:00:00.000Z");
+      const alice = actor("alice");
+      const first = await harness.admit(alice, startedAt);
+      if (!first.leaseId) throw new Error("Retention admission did not return a lease");
+      await harness.release(alice, first.leaseId, startedAt + 1_000);
+      expect(harness.admissions).toHaveLength(1);
+      const later = startedAt + 31 * 24 * 60 * 60_000;
+      expect(await harness.admit(alice, later)).toMatchObject({ ok: true });
+      expect(harness.admissions).toHaveLength(1);
+      expect(harness.admissions[0]?.releasedAt ?? undefined).toBeUndefined();
+    });
+
+    test(`${mode}/postgres reconciles a bound lease after the user switches organization`, async () => {
+      const harness = postgresAdmissionHarness(mode, true);
+      await verifyOrganizationSwitchReconciliation({
+        rows: harness.admissionRows,
+        admit: (value, at) =>
+          harness.port.admit({ actor: value, operation: "create", requestedAt: new Date(at) }),
+        bind: (value, leaseId, harnessSessionId, at) =>
+          harness.port.bindSession({
+            actor: value,
+            boundAt: new Date(at),
+            harnessSessionId,
+            leaseId,
+          }),
+        touch: (value, harnessSessionId, at) =>
+          harness.port.touchSession({ actor: value, harnessSessionId, touchedAt: new Date(at) }),
+        expired: (value, at) =>
+          harness.port.listExpiredBoundSessions({ actor: value, inspectedAt: new Date(at) }),
+        releaseSession: (value, harnessSessionId, at, leaseId) =>
+          harness.port.releaseSession({
+            actor: value,
+            harnessSessionId,
+            ...(leaseId === undefined ? {} : { leaseId }),
+            releasedAt: new Date(at),
+          }),
+      });
+    });
+
+    test(`${mode}/convex reconciles a bound lease after the user switches organization`, async () => {
+      const harness = convexAdmissionHarness(mode, true);
+      await verifyOrganizationSwitchReconciliation({
+        rows: harness.admissions,
+        admit: (value, at) => harness.admit(value, at),
+        bind: (value, leaseId, harnessSessionId, at) =>
+          harness.bind(value, leaseId, harnessSessionId, at),
+        touch: (value, harnessSessionId, at) => harness.touch(value, harnessSessionId, at),
+        expired: (value, at) => harness.expired(value, at),
+        releaseSession: async (value, harnessSessionId, at, leaseId) =>
+          (await harness.releaseSession(value, harnessSessionId, at, leaseId)).released,
+      });
+    });
+
     test(`${mode}/postgres binds, renews, and replay-fences leases from Harness runtime events`, async () => {
       const harness = postgresAdmissionHarness(mode, true);
       await verifyRuntimeEventLifecycle({
@@ -1044,6 +1236,37 @@ describe("Harness durable paid-operation admission", () => {
       expect(await convex.admit(actor("alice"))).toMatchObject({
         ok: false,
         code: "HARNESS_ENTITLEMENT_UNSUPPORTED",
+      });
+    });
+
+    test(`${mode}/postgres treats an approved manual wallet balance as entitlement`, async () => {
+      // Manual top-ups are the only billing provider: no subscription exists.
+      const harness = postgresAdmissionHarness(mode, false, true, true);
+      harness.manualLedgerRows.push({ ownerId: "dana", amountMinor: 5_000 });
+      expect(
+        await harness.port.admit({
+          actor: actor("dana"),
+          operation: "create",
+          requestedAt: new Date(),
+        }),
+      ).toMatchObject({ ok: true, plan: "pro" });
+      expect(
+        await harness.port.admit({
+          actor: actor("erin"),
+          operation: "create",
+          requestedAt: new Date(),
+        }),
+      ).toMatchObject({ ok: false, code: "HARNESS_ENTITLEMENT_REQUIRED" });
+    });
+
+    test(`${mode}/convex treats an approved manual wallet balance as entitlement`, async () => {
+      // Manual top-ups are the only billing provider: no subscription exists.
+      const harness = convexAdmissionHarness(mode, false, true, true);
+      harness.wallets.push({ ownerId: "dana", balanceMinor: 5_000 });
+      expect(await harness.admit(actor("dana"))).toMatchObject({ ok: true, plan: "pro" });
+      expect(await harness.admit(actor("erin"))).toMatchObject({
+        ok: false,
+        code: "HARNESS_ENTITLEMENT_REQUIRED",
       });
     });
   }

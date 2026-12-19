@@ -23,7 +23,12 @@ import { chatFiles } from "./chat.js";
 export function singleWebUiFiles(): TemplateFile[] {
   return webUiFiles()
     .filter((f) => f.path !== "apps/web/src/lib/utils.ts")
-    .map((f) => ({ ...f, path: f.path.replace(/^apps\/web\/src\//, "src/") }));
+    .map((f) => {
+      if (!f.path.startsWith("apps/web/src/")) {
+        throw new Error(`Single-mode UI file is outside the web app source root: ${f.path}`);
+      }
+      return { ...f, path: f.path.replace(/^apps\/web\/src\//, "src/") };
+    });
 }
 
 export function webUiFiles(): TemplateFile[] {

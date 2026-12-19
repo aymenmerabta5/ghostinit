@@ -265,6 +265,33 @@ describe("Paddle transaction payment page", () => {
     }
   });
 
+  test("never derives default return URLs from the untrusted SITE_URL origin", () => {
+    const output = generate("monorepo", "nextjs", "postgres");
+    const policy = output.read("packages/services/src/billing/redirect-url-policy.ts");
+    const setup = output.read("apps/web/src/server/billing/paddle-checkout.ts");
+    class ServiceError extends Error {
+      constructor(_code: string, message: string) {
+        super(message);
+      }
+    }
+    const { resolvePaddleCheckoutPage } = load<{
+      resolvePaddleCheckoutPage: (input: unknown) => { state: string; options?: Options };
+    }>(policy + "\n" + setup, "resolvePaddleCheckoutPage", {
+      ServiceError,
+      process: {
+        env: {
+          SITE_URL: "https://app.example.test",
+          EXPO_PUBLIC_APP_URL: "myapp://billing",
+          PADDLE_ENVIRONMENT: "sandbox",
+        },
+      },
+    });
+    // SITE_URL is not a trusted redirect origin, so it cannot supply defaults.
+    expect(resolvePaddleCheckoutPage({ transactionId: TRANSACTION }).state).toBe("invalid");
+    // Explicit, validator-trusted return targets still work without an origin.
+    expect(resolvePaddleCheckoutPage(options)).toEqual({ state: "ready", options });
+  });
+
   test("initializes and opens once across effect cleanup/remount, then navigates at most once", async () => {
     const fixture = controller();
     const cancelFirst = fixture.start();

@@ -175,6 +175,11 @@ export function parseFile(source: string, ext: string): ParsedFile {
         "reexport",
         allSpecifiersTypeOnly(node, "exportKind"),
       );
+    } else if (node.type === "TSImportType") {
+      // `type X = import("pkg").Y` is a type-position import edge. It is erased
+      // like `import type`, but the module identity still participates in
+      // layer, module, dependency, and coverage rules.
+      addReference(node, literalString(node.source), "import", true);
     } else if (node.type === "TSImportEqualsDeclaration") {
       const moduleReference = asNode(node.moduleReference);
       const expression =

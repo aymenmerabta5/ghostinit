@@ -22,16 +22,27 @@ import type { PaymentLinkFormState } from "../types";
 export function BillingPaymentLinkView({ state }: { state: PaymentLinkFormState }): React.JSX.Element {
   const t = useSurfaceTranslations("billing");
   const { form, allowed, error, url } = state;
-  if (!allowed) return <p className="text-sm text-muted-foreground">{t("adminPaymentLinks")}</p>;
-  return <form.AppForm><Form form={form} className="flex flex-col gap-3">
-    <FieldGroup><form.AppField name="name">{(field) => <field.TextField label={t("paymentLinkName")} maxLength={120} required />}</form.AppField><form.AppField name="price">{(field) => <field.TextField label={t("providerPriceId")} maxLength={200} required />}</form.AppField></FieldGroup>
-    <form.SubmitButton variant="outline">{t("createPaymentLink")}</form.SubmitButton>
-    {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-    {url ? <a className="break-all text-sm underline" href={url} target="_blank" rel="noreferrer">{url}</a> : null}
-  </Form></form.AppForm>;
+  if (!allowed) return <Alert><AlertDescription>{t("adminPaymentLinks")}</AlertDescription></Alert>;
+  return (
+    <form.AppForm>
+      <Form form={form} className="flex flex-col gap-4 rounded-lg border border-border/70 bg-muted/20 p-4">
+        <div aria-hidden className="ui-rule" />
+        <FieldGroup>
+          <form.AppField name="name">{(field) => <field.TextField label={t("paymentLinkName")} maxLength={120} required />}</form.AppField>
+          <form.AppField name="price">{(field) => <field.TextField label={t("providerPriceId")} maxLength={200} required />}</form.AppField>
+        </FieldGroup>
+        <div className="flex flex-wrap items-center gap-3">
+          <form.SubmitButton variant="outline">{t("createPaymentLink")}</form.SubmitButton>
+          {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
+        </div>
+        {url ? <a className="break-all text-sm underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{url}</a> : null}
+      </Form>
+    </form.AppForm>
+  );
 }
 `;
 }
+
 export const billingProviderUrlContent = `export function safeBillingProviderUrl(value: string): string {
   const url = new URL(value);
   const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);

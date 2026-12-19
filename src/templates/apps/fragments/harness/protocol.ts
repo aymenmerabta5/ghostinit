@@ -193,7 +193,18 @@ export function createHarnessClient(transport: HarnessTransport) {
           throw new HarnessClientError("The Harness event batch is too large.", stream.status);
         }
         const events = parseEvents(await stream.text());
-        nextIndex += events.length;
+        // The authenticated stack reports the streamed tail index. A resumed
+        // cursor below the tail must advance past it instead of re-counting only
+        // the events in this response. Missing or stale headers fall back to the
+        // counted batch.
+        const tailHeader = stream.headers.get("x-eve-stream-tail-index");
+        const tailIndex =
+          tailHeader === null || tailHeader.trim() === "" ? Number.NaN : Number(tailHeader);
+        if (Number.isSafeInteger(tailIndex) && tailIndex >= nextIndex) {
+          nextIndex = tailIndex + 1;
+        } else {
+          nextIndex += events.length;
+        }
 
         for (const event of events) {
           if (event.type === "message.appended") {
@@ -266,6 +277,67 @@ describe("Harness platform client", () => {
       "/api/agent/harness/v1/session/wrun_platform/stream?startIndex=0&includeTailIndex=1",
     );
     expect(requests.every(({ path }) => path.startsWith("/api/agent/harness/v1/"))).toBe(true);
+  });
+
+  test("resumes a saved cursor below the streamed tail without re-counting the batch", async () => {
+    const requests: string[] = [];
+    const transport: HarnessTransport = {
+      async request(path, input) {
+        requests.push(\`\${input.method} \${path}\`);
+        if (input.method === "POST") {
+          return Response.json({ sessionId: "wrun_resume" }, { status: 202 });
+        }
+        const body =
+          [
+            { type: "message.completed", data: { message: "Resumed" } },
+            { type: "session.waiting", data: {} },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\\n") + "\\n";
+        return new Response(body, {
+          status: 200,
+          headers: { "content-type": "application/x-ndjson", "x-eve-stream-tail-index": "9" },
+        });
+      },
+    };
+
+    const result = await createHarnessClient(transport).invoke(
+      "Continue",
+      { sessionId: "wrun_resume", nextIndex: 4 },
+      { timeoutMs: 1_000 },
+    );
+    expect(result.session).toEqual({ sessionId: "wrun_resume", nextIndex: 10 });
+    expect(requests[1]).toBe(
+      "GET /api/agent/harness/v1/session/wrun_resume/stream?startIndex=4&includeTailIndex=1",
+    );
+  });
+
+  test("falls back to the counted batch when the tail header is missing or behind the cursor", async () => {
+    const transport: HarnessTransport = {
+      async request(_path, input) {
+        if (input.method === "POST") {
+          return Response.json({ sessionId: "wrun_fallback" }, { status: 202 });
+        }
+        const body =
+          [
+            { type: "message.completed", data: { message: "Counted" } },
+            { type: "session.waiting", data: {} },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\\n") + "\\n";
+        return new Response(body, {
+          status: 200,
+          headers: { "content-type": "application/x-ndjson", "x-eve-stream-tail-index": "1" },
+        });
+      },
+    };
+
+    const result = await createHarnessClient(transport).invoke(
+      "Continue",
+      { sessionId: "wrun_fallback", nextIndex: 5 },
+      { timeoutMs: 1_000 },
+    );
+    expect(result.session).toEqual({ sessionId: "wrun_fallback", nextIndex: 7 });
   });
 });
 `;

@@ -55,7 +55,8 @@ export const harnessAgentRuntimeSessions = pgTable("harness_agent_runtime_sessio
 /**
  * Append-only replay fence for lifecycle callbacks and authenticated tail
  * reconciliation. Event ids, rather than cross-process wall clocks, decide
- * whether one durable Harness event has already been applied.
+ * whether one durable Harness event has already been applied. Rows older than
+ * the adapter's bounded retention window are pruned per session.
  */
 export const harnessAgentRuntimeEvents = pgTable(
   "harness_agent_runtime_events",
@@ -71,7 +72,8 @@ export const harnessAgentRuntimeEvents = pgTable(
 
 /**
  * Durable admission leases bound successful paid operations per actor across
- * processes. Expired rows are pruned opportunistically by the adapter.
+ * processes. Expired rows are pruned opportunistically by the adapter, and
+ * released or long-expired rows after the bounded retention window.
  */
 export const harnessAgentAdmissions = pgTable(
   "harness_agent_admissions",

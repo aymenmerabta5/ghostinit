@@ -211,7 +211,7 @@ export function singleApiContextContent(
       : `import { auth } from "@/server/auth";\n`
     : "";
   const featureFlagImport = capabilities.featureFlags
-    ? `import { createAnonymousFeatureFlagSubjectFromSignedCookie, createAuthenticatedFeatureFlagSubject } from "@/server/services/feature-flags/posthog";\n`
+    ? `import { createAnonymousFeatureFlagSubjectFromSignedCookie${hasAuth ? ", createAuthenticatedFeatureFlagSubject" : ""} } from "@/server/services/feature-flags/posthog";\n`
     : "";
   const identityResolverImport = capabilities.identity
     ? `import { resolveIdentityActorForRequest } from "./composition/identity";\n`
@@ -244,6 +244,10 @@ export function singleApiContextContent(
       ? `    storageActor: suspended ? null : { id: userId, banned: false },`
       : "",
   ].filter(Boolean);
+  // `suspended` only feeds the capability actor fields. Auth without any
+  // capability actor left it declared and unread, which oxlint rejects.
+  const suspendedDeclaration =
+    capabilityFields.length > 0 ? "  const suspended: boolean = actor.banned ?? false;" : "";
   const requestApplicationCapabilityFields = [
     capabilities.identity ? `    identityActor: suspended ? null : identityActor,` : "",
     capabilities.notifications ? `    notificationActor: suspended ? null : { userId },` : "",
@@ -339,7 +343,7 @@ ${
   };`
     : ""
 }
-  const suspended: boolean = actor.banned ?? false;
+${suspendedDeclaration}
   return {
     headers,
     sessionId: verifiedSession.session.id,
@@ -369,7 +373,7 @@ ${
     : "  const actor = verifiedSession.user;"
 }
   const userId = actor.id;
-  const suspended: boolean = actor.banned ?? false;
+${suspendedDeclaration}
   return {
     headers,
     sessionId: verifiedSession.session.id,
@@ -537,7 +541,26 @@ export function singleApiHealthProcedureContent(): string {
   ].join("\n");
 }
 
-export function singleApiMeProcedureContent(): string {
+export function singleApiMeProcedureContent(hasApplication = true): string {
+  const handler = hasApplication
+    ? [
+        "export const me = implementer.me.handler(async ({ context }) => {",
+        "  return await context.application.me();",
+        "});",
+      ]
+    : [
+        "export const me = implementer.me.handler(async ({ context }) => {",
+        "  const user = context.user;",
+        "  return {",
+        "    user: user",
+        "      ? { id: user.id, email: user.email, name: user.name ?? null, role: user.role ?? null, banned: user.banned === true }",
+        "      : null,",
+        "    sessionId: context.sessionId ?? null,",
+        "    activeOrganizationId: null,",
+        "    activeTeamId: null,",
+        "  };",
+        "});",
+      ];
   return [
     'import { oc } from "@orpc/contract";',
     'import { implement } from "@orpc/server";',
@@ -556,9 +579,7 @@ export function singleApiMeProcedureContent(): string {
     "",
     "const implementer = implement<typeof contract, ApiContext>(contract);",
     "",
-    "export const me = implementer.me.handler(async ({ context }) => {",
-    "  return await context.application.me();",
-    "});",
+    ...handler,
     "",
   ].join("\n");
 }

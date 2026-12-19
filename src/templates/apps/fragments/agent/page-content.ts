@@ -44,14 +44,14 @@ export function AgentWorkspace({ messages, streaming, busy, error, input, setInp
   const t = useSurfaceTranslations("agent");
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <div className="flex min-w-0 flex-col gap-7">
+      <div className="flex min-w-0 flex-col gap-10">
         <AgentHeader />
-        <Card className="max-w-4xl">
-          <CardHeader><CardTitle as="h2">{t("conversationTitle")}</CardTitle><CardDescription className="max-w-[60ch]">{t("conversationDescription")}</CardDescription></CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <Card className="max-w-4xl overflow-hidden">
+          <CardHeader className="border-b border-border"><CardTitle as="h2" className="text-lg font-semibold tracking-[-0.02em]">{t("conversationTitle")}</CardTitle><CardDescription className="max-w-[60ch] leading-6">{t("conversationDescription")}</CardDescription></CardHeader>
+          <CardContent className="flex flex-col gap-5 pt-6">
             <AgentTranscript messages={messages} streaming={streaming} />
             <AgentPrompt busy={busy} input={input} onInputChange={setInput} onSend={submit} />
-            {error ? <Alert variant="destructive"><AlertTitle>{t("requestError")}</AlertTitle><AlertDescription className="break-all text-xs">{String(error)}</AlertDescription></Alert> : null}
+            {error ? <Alert variant="destructive"><AlertTitle>{t("requestError")}</AlertTitle><AlertDescription>{error.message || t("requestError")}</AlertDescription></Alert> : null}
           </CardContent>
         </Card>
       </div>

@@ -1,15 +1,57 @@
 import { file, type TemplateFile } from "../../shared.js";
 import * as v from "../../versions.js";
 
+/**
+ * AI Gateway catalog identifiers come from the @repo/versions `eve` group.
+ * They are non-npm values, registered in the dependency evidence as such.
+ */
+export const HARNESS_MODEL_ID = v.eve.harnessModel;
+export const HARNESS_MODEL_CONTEXT_WINDOW_TOKENS = Number(v.eve.harnessModelContextWindowTokens);
+
 export function harnessAgentFile(): TemplateFile {
   return file(
     "apps/harness/agent/agent.ts",
     `import { defineAgent } from "eve";
 export default defineAgent({
-  model: "anthropic/claude-sonnet-5",
+  model: "${HARNESS_MODEL_ID}",
   // Pin the AI Gateway catalog's context window so agent compilation never
   // depends on a network fetch to /v1/models/catalog.
-  modelContextWindowTokens: 1_000_000,
+  modelContextWindowTokens: ${HARNESS_MODEL_CONTEXT_WINDOW_TOKENS},
+});
+`,
+  );
+}
+
+export function harnessAiGatewayHookFile(): TemplateFile {
+  return file(
+    "apps/harness/agent/hooks/require-ai-gateway.ts",
+    `import { defineHook } from "eve/hooks";
+
+const PLACEHOLDER_PREFIX = "REPLACE_WITH";
+
+/**
+ * Validates AI Gateway credentials at the first agent session instead of at
+ * module import: @repo/config/server is loaded by the whole application, so a
+ * missing or placeholder agent key must never prevent the web app from booting.
+ */
+export function requireAiGatewayCredentials(
+  environment: NodeJS.ProcessEnv = process.env,
+): void {
+  const apiKey = environment.AI_GATEWAY_API_KEY?.trim();
+  if (apiKey && !apiKey.startsWith(PLACEHOLDER_PREFIX)) return;
+  // Vercel deployments may authenticate through OIDC instead of a static key.
+  if (environment.VERCEL_OIDC_TOKEN?.trim()) return;
+  throw new Error(
+    "AI_GATEWAY_API_KEY is not configured: set a real AI Gateway key (or Vercel OIDC credentials) before the Harness agent runs.",
+  );
+}
+
+export default defineHook({
+  events: {
+    "session.started"() {
+      requireAiGatewayCredentials();
+    },
+  },
 });
 `,
   );

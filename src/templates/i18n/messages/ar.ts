@@ -342,7 +342,7 @@ export const AR_MESSAGES = {
     signInTitle: "سجّل الدخول لاستخدام Agent",
     signInDescription: "يتوفر الوكيل الدائم فقط عبر حد التطبيق الموثق.",
     signIn: "تسجيل الدخول",
-    title: "وكيل Agent الدائم",
+    title: "وكيل دائم",
     mobileDescription:
       "تمر الرسائل عبر واجهة /api/agent التي يملكها التطبيق، ولا يتلقى تطبيق الهاتف بيانات اعتماد Agent.",
     desktopDescription:

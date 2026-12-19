@@ -25,19 +25,22 @@ export function AdminUsersFeature({ initialData }: AdminUsersFeatureProps): Reac
   const translate = useAdminUsersTranslations();
   const admin = useAdminUsers(initialData);
   const filters = useAdminUserFilters({ search: admin.filters.search, isFetching: admin.isFetching, onApply: admin.applyFilters, onClear: admin.clearFilters });
+  const accountCount = admin.total !== undefined ? formatAdminUsersAccountCount(translate, admin.total, admin.totalIsExact) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">{translate("list.title")}</h1>
-          <p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">
-            {translate("list.description")} {admin.total !== undefined ? formatAdminUsersAccountCount(translate, admin.total, admin.totalIsExact) : null}
-          </p>
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+      <header className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="ui-stagger flex min-w-0 flex-col gap-2">
+            <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{translate("list.title")}</h1>
+            <p className="max-w-[60ch] text-[0.9375rem] leading-6 text-muted-foreground">{translate("list.description")}</p>
+            {accountCount ? <p className="font-mono text-[0.6875rem] leading-4 tracking-[0.02em] text-muted-foreground tabular-nums">{accountCount}</p> : null}
+          </div>
+          <Button className="w-auto self-start sm:self-auto" render={<a href="/admin/users/create" />} nativeButton={false}>
+            {translate("list.create")}
+          </Button>
         </div>
-        <Button className="w-auto self-start" render={<a href="/admin/users/create" />} nativeButton={false}>
-          {translate("list.create")}
-        </Button>
+        <div className="ui-rule" aria-hidden="true" />
       </header>
 
       <AdminUserFilters {...filters} />
@@ -97,73 +100,79 @@ export interface AdminUsersResultsProps {
 
 export function AdminUsersResults({ admin, translate }: AdminUsersResultsProps): React.JSX.Element {
   const showEmpty = admin.total !== undefined && !admin.isPending && !admin.queryError && admin.users.length === 0;
-  return <>
-    {admin.queryError ? (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>{translate("list.loadErrorTitle")}</AlertTitle>
-        <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>{admin.queryError}</span>
-          {admin.retry ? <Button type="button" size="sm" variant="outline" onClick={() => void admin.retry?.()}>{translate("list.retry")}</Button> : null}
-        </AlertDescription>
-      </Alert>
-    ) : null}
-    {admin.mutationError ? (
-      <Alert variant="destructive" role="alert">
-        <AlertTitle>{translate("list.saveErrorTitle")}</AlertTitle>
-        <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span>{admin.mutationError}</span>
-          <Button type="button" size="sm" variant="outline" onClick={admin.resetMutationError}>{translate("list.dismiss")}</Button>
-        </AlertDescription>
-      </Alert>
-    ) : null}
-    {admin.isPending ? (
-      <UserTableSkeleton translate={translate} />
-    ) : showEmpty ? (
-      <Empty className="rounded-lg border bg-card">
-        <EmptyHeader>
-          <EmptyTitle>{translate(admin.filters.search ? "list.emptySearchTitle" : "list.emptyTitle")}</EmptyTitle>
-          <EmptyDescription>
-            {admin.filters.search
-              ? admin.hasMore
-                ? translate("list.emptyLoadedDescription")
-                : translate("list.emptySearchDescription")
-              : translate("list.emptyDescription")}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent className="flex justify-center gap-2">
-          {admin.filters.search ? (
-            admin.hasMore
-              ? <Button type="button" variant="outline" onClick={() => admin.nextPage()}>{translate("list.searchNextBatch")}</Button>
-              : <Button type="button" variant="outline" onClick={admin.clearFilters}>{translate("list.clearSearch")}</Button>
-          ) : (
-            <Button render={<a href="/admin/users/create" />} nativeButton={false}>{translate("list.create")}</Button>
-          )}
-        </EmptyContent>
-      </Empty>
-    ) : admin.total !== undefined ? (
-      <UserTable
-        translate={translate}
-        users={admin.users}
-        total={admin.total}
-        totalIsExact={admin.totalIsExact}
-        rolePendingId={admin.rolePendingId}
-        banPendingId={admin.banPendingId}
-        onToggleRole={admin.toggleRole}
-        onToggleBanned={admin.toggleBanned}
-      />
-    ) : null}
-    {admin.total !== undefined && !admin.isPending && !admin.queryError && !showEmpty ? (
-      <AdminUsersPagination
-        translate={translate}
-        page={admin.filters.page}
-        totalPages={admin.totalPages}
-        hasMore={admin.hasMore}
-        isFetching={admin.isFetching}
-        onPrevious={admin.previousPage}
-        onNext={admin.nextPage}
-      />
-    ) : null}
-  </>;
+  const showTable = admin.total !== undefined && !admin.isPending && !showEmpty;
+  const showPagination = admin.total !== undefined && !admin.isPending && !admin.queryError && !showEmpty;
+  return (
+    <>
+      {admin.queryError ? (
+        <Alert variant="destructive">
+          <AlertTitle>{translate("list.loadErrorTitle")}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{admin.queryError}</span>
+            {admin.retry ? <Button type="button" size="sm" variant="outline" onClick={() => void admin.retry?.()}>{translate("list.retry")}</Button> : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {admin.mutationError ? (
+        <Alert variant="destructive">
+          <AlertTitle>{translate("list.saveErrorTitle")}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{admin.mutationError}</span>
+            <Button type="button" size="sm" variant="outline" onClick={admin.resetMutationError}>{translate("list.dismiss")}</Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {admin.isPending ? (
+        <UserTableSkeleton translate={translate} />
+      ) : showEmpty ? (
+        <Empty className={admin.filters.search ? "border-dashed bg-transparent" : "ui-halo border-dashed bg-transparent"}>
+          <EmptyHeader className="max-w-md">
+            <EmptyTitle role="heading" aria-level={2}>
+              {translate(admin.filters.search ? "list.emptySearchTitle" : "list.emptyTitle")}
+            </EmptyTitle>
+            <EmptyDescription className="max-w-[52ch]">
+              {admin.filters.search
+                ? admin.hasMore
+                  ? translate("list.emptyLoadedDescription")
+                  : translate("list.emptySearchDescription")
+                : translate("list.emptyDescription")}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row justify-center gap-2">
+            {admin.filters.search ? (
+              admin.hasMore
+                ? <Button type="button" variant="outline" onClick={() => admin.nextPage()}>{translate("list.searchNextBatch")}</Button>
+                : <Button type="button" variant="outline" onClick={admin.clearFilters}>{translate("list.clearSearch")}</Button>
+            ) : (
+              <Button render={<a href="/admin/users/create" />} nativeButton={false}>{translate("list.create")}</Button>
+            )}
+          </EmptyContent>
+        </Empty>
+      ) : showTable ? (
+        <UserTable
+          translate={translate}
+          users={admin.users}
+          total={admin.total}
+          totalIsExact={admin.totalIsExact}
+          rolePendingId={admin.rolePendingId}
+          banPendingId={admin.banPendingId}
+          onToggleRole={admin.toggleRole}
+          onToggleBanned={admin.toggleBanned}
+        />
+      ) : null}
+      {showPagination ? (
+        <AdminUsersPagination
+          translate={translate}
+          page={admin.filters.page}
+          totalPages={admin.totalPages}
+          hasMore={admin.hasMore}
+          isFetching={admin.isFetching}
+          onPrevious={admin.previousPage}
+          onNext={admin.nextPage}
+        />
+      ) : null}
+    </>
+  );
 }
 `;
 }

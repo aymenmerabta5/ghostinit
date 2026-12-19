@@ -4,6 +4,7 @@ export function desktopRendererHtmlContent(): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <!-- CSP is set by the Electron main process (main.ts desktopCsp) so connect-src
          follows DESKTOP_API_URL automatically. No static CSP here. -->
     <title>GhostInit Desktop</title>
@@ -19,13 +20,15 @@ export function desktopRendererHtmlContent(): string {
 export function desktopRendererMainContent(): string {
   return `import React from "react";
 import ReactDOM from "react-dom/client";
-import { RouterProvider, createRouter } from "@tanstack/react-router";
+import { RouterProvider, createHashHistory, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { Providers } from "./lib/providers";
 
 import "./index.css";
 
-const router = createRouter({ routeTree });
+// Packaged Electron loads the renderer from file://, where the default browser
+// history cannot pushState and the initial pathname matches no route.
+const router = createRouter({ routeTree, history: createHashHistory() });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -60,10 +63,42 @@ html, body, #root {
   border-color: var(--border);
 }
 
+html {
+  color-scheme: light dark;
+}
+
 body {
+  margin: 0;
+  overflow: hidden;
   background: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Slim window scrollbars that stay visible in both themes. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted-foreground) 32%, transparent);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+  background-clip: content-box;
+  border: 3px solid transparent;
 }
 `;
 }

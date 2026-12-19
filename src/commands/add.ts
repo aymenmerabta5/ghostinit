@@ -19,7 +19,8 @@ import { generateAction } from "../generators/action.js";
 // and add.ts never both hold the lock at once; syncCommand remains the CLI
 // entry point that owns its own lock. See the fix comment in the body.
 import { validateArtifactName } from "../lib/reserved.js";
-import { checkGitStatus, assertCleanGit } from "../lib/git.js";
+import { assertCleanGit } from "../lib/git.js";
+import { checkGitStatusOrFail } from "./git-safety.js";
 import { validateProjectForMutation } from "../lib/validate-project.js";
 import { createAddManagedFileState } from "../generators/shared.js";
 import type { GlobalOptions } from "./types.js";
@@ -83,6 +84,7 @@ export async function addCommand(
     const rawModules: string[] = state?.modules ?? [];
     // Also scan FS for modules that exist but not yet in state (e.g., before sync)
     let fsModules: string[] = [];
+    let scanError: string | undefined;
     try {
       const { readdir } = await import("node:fs/promises");
       const { join: joinPath } = await import("node:path");
@@ -100,7 +102,10 @@ export async function addCommand(
           .map((e) => e.name)
           .sort();
       }
-    } catch {}
+    } catch (error) {
+      scanError = error instanceof Error ? error.message : String(error);
+      options.logger.warn(`Could not scan the modules directory: ${scanError}`);
+    }
     const modules = [...new Set([...rawModules, ...fsModules])].sort();
     const procedures = state?.procedures ?? [];
     if (options.json) {
@@ -108,7 +113,7 @@ export async function addCommand(
         envelope({
           success: true,
           exitCode: ExitCode.OK,
-          data: { modules, procedures, count: modules.length },
+          data: { modules, procedures, count: modules.length, ...(scanError ? { scanError } : {}) },
           command: "add",
           durationMs: Date.now() - start,
         }),
@@ -193,7 +198,7 @@ export async function addCommand(
   })();
 
   if (!options.force && !options.dryRun) {
-    const gitStatus = await checkGitStatus(options.cwd, options.logger);
+    const gitStatus = await checkGitStatusOrFail(options.cwd, options.logger);
     assertCleanGit(gitStatus, options.force, options.logger);
   }
 
@@ -210,6 +215,7 @@ export async function addCommand(
     : await acquireLock(options.cwd, options.logger, { force: options.force });
   let addedName = "";
   let noop = false;
+  let repaired = false;
   let syncExitCode: number = ExitCode.OK;
 
   try {
@@ -293,9 +299,16 @@ export async function addCommand(
     }
 
     if (noop) {
+      // The artifact exists, but its deterministic registries may not (a prior
+      // run can write the module and stop before the barrels). Keep going into
+      // the shared rebuild instead of silently skipping sync; `--list` offers
+      // the same information without mutating anything.
       options.logger.info(
-        `No changes for ${subcommand} ${addedName} (already exists), skipping sync`,
+        `No changes for ${subcommand} ${addedName} (already exists); checking registry wiring`,
       );
+    }
+
+    if (noop && options.check) {
       if (options.json) {
         const updated = await loadState(options.cwd);
         printJson(
@@ -318,6 +331,18 @@ export async function addCommand(
     }
 
     if (options.dryRun) {
+      // An existing artifact's message promises a registry-wiring check. Run
+      // the shared dry-run rebuild instead of returning before it: its dry-run
+      // path reports would-change registry files and never stages or commits.
+      if (noop) {
+        const rebuildRegistries =
+          dependencies.rebuildRegistries ?? (await import("./sync.js")).rebuildRegistries;
+        await rebuildRegistries({ ...options, json: false, force: true }, start, {
+          state: mutationState,
+          transaction,
+          deferCommit: true,
+        });
+      }
       options.logger.info(`[dry-run] Would add ${subcommand} ${addedName}`);
       if (options.json) {
         printJson(
@@ -327,7 +352,7 @@ export async function addCommand(
             data: {
               added: subcommand,
               name: addedName,
-              noop: false,
+              noop,
               dryRun: true,
               modules: projectState.modules,
               procedures: projectState.procedures,
@@ -364,6 +389,8 @@ export async function addCommand(
       syncExitCode = rebuilt.exitCode;
       if (syncExitCode !== ExitCode.OK) {
         await transaction.rollback();
+      } else if (noop && transaction.getStagedFiles().length === 0) {
+        options.logger.info(`Registries for ${subcommand} ${addedName} are already wired`);
       } else {
         const staged = transaction.getStagedFiles();
         const checksums = staged.map(({ path, content }) =>
@@ -383,6 +410,10 @@ export async function addCommand(
         );
         commitAttempted = true;
         await transaction.commit();
+        if (noop) {
+          repaired = true;
+          options.logger.info(`Repaired registry wiring for ${subcommand} ${addedName}`);
+        }
       }
     } catch (error) {
       if (error instanceof FsRollbackError) throw error;
@@ -393,7 +424,16 @@ export async function addCommand(
       throw error;
     }
   } finally {
-    await lock?.release();
+    try {
+      await lock?.release();
+    } catch (error) {
+      // The artifacts may already be committed. Rethrowing here would mask the
+      // real result with a stale-lock error (and a second JSON envelope); the
+      // next run can recover the stale lock, so warn only.
+      options.logger.warn(
+        `Project lock release failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   const updated = await loadState(options.cwd);
@@ -406,6 +446,7 @@ export async function addCommand(
           added: subcommand,
           name: addedName,
           noop,
+          repaired,
           modules: updated?.modules ?? [],
           procedures: updated?.procedures ?? [],
         },

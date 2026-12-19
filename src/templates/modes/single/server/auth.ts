@@ -68,6 +68,28 @@ export interface SingleServerAuthOptions {
   expoScheme?: string;
 }
 
+function twoFactorClientLines(): string[] {
+  return [
+    "    twoFactorClient({",
+    "      onTwoFactorRedirect(context) {",
+    "        if (context.twoFactorMethods?.includes('totp') && typeof window !== 'undefined') {",
+    "          window.location.href = '/2fa';",
+    "        }",
+    "      },",
+    "    }),",
+  ];
+}
+
+function twoFactorServerPluginLines(): string[] {
+  return [
+    "    twoFactor({ issuer: env.BETTER_AUTH_URL, twoFactorCookieMaxAge: 600, accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 } }),",
+  ];
+}
+
+function twoFactorSchemaLines(): string[] {
+  return ["      twoFactor: schema.twoFactors,"];
+}
+
 function normalizedExpoScheme(options: SingleServerAuthOptions): string | null {
   if (options.expoScheme === undefined) return null;
   return options.expoScheme.toLowerCase().replace(/[^a-z0-9]/g, "") || "app";
@@ -84,13 +106,7 @@ export function authClientSingle(
     "",
     "export const authClient = createAuthClient({",
     "  plugins: [",
-    "    twoFactorClient({",
-    "      onTwoFactorRedirect(context) {",
-    "        if (context.twoFactorMethods?.includes('totp') && typeof window !== 'undefined') {",
-    "          window.location.href = '/2fa';",
-    "        }",
-    "      },",
-    "    }),",
+    ...(hasEmail ? twoFactorClientLines() : ["    twoFactorClient(),"]),
     "    adminClient(),",
     "    passkeyClient(),",
     "    organizationClient(),",
@@ -118,13 +134,7 @@ export function authClientSingleConvex(
     "export const authClient = createAuthClient({",
     "  plugins: [",
     "    convexClient(),",
-    "    twoFactorClient({",
-    "      onTwoFactorRedirect(context) {",
-    "        if (context.twoFactorMethods?.includes('totp') && typeof window !== 'undefined') {",
-    "          window.location.href = '/2fa';",
-    "        }",
-    "      },",
-    "    }),",
+    ...(hasEmail ? twoFactorClientLines() : ["    twoFactorClient(),"]),
     ...(hasEmail ? ["    magicLinkClient(),", "    emailOTPClient(),"] : []),
     "  ],",
     "});",
@@ -145,12 +155,12 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     "import { drizzleAdapter } from 'better-auth/adapters/drizzle';",
     "import { transactionalAccountDeletion } from './account-deletion';",
     ...profileUpdateValidationImports.split("\n"),
-    "import { nextCookies } from 'better-auth/next-js';",
+    ...(expoScheme ? [] : ["import { nextCookies } from 'better-auth/next-js';"]),
     ...(expoScheme ? ["import { expo } from '@better-auth/expo';"] : []),
     "import { passkey } from '@better-auth/passkey';",
     "import { admin, type AdminOptions } from 'better-auth/plugins/admin';",
     "import { organization } from 'better-auth/plugins/organization';",
-    "import { twoFactor } from 'better-auth/plugins/two-factor';",
+    ...(hasEmail ? ["import { twoFactor } from 'better-auth/plugins/two-factor';"] : []),
     ...(hasEmail
       ? [
           "import { magicLink } from 'better-auth/plugins/magic-link';",
@@ -174,7 +184,7 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     '  throw new Error("BETTER_AUTH_SECRET must be set to a strong random value, not placeholder, at least 32 chars");',
     "}",
     "",
-    "export const selectedIdentityPlugins = ['admin', 'two-factor', 'passkey', 'organization'] as const;",
+    `export const selectedIdentityPlugins = ['admin', ${hasEmail ? "'two-factor', " : ""}'passkey', 'organization'] as const;`,
     "type AdminPlugin = ReturnType<typeof admin<AdminOptions>>;",
     "type PortableAuthOptions = BetterAuthOptions & { plugins: [AdminPlugin] };",
     "interface AdminCreationAuthContext {",
@@ -204,7 +214,7 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     "      session: schema.sessions,",
     "      verification: schema.verifications,",
     "      rateLimit: schema.rateLimits,",
-    "      twoFactor: schema.twoFactors,",
+    ...(hasEmail ? twoFactorSchemaLines() : []),
     "      passkey: schema.passkeys,",
     "      organization: schema.organizations,",
     "      member: schema.members,",
@@ -255,7 +265,7 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
     "    profileUpdateValidation(),",
     ...(expoScheme ? ["    expo(),"] : []),
     "    admin(),",
-    "    twoFactor({ issuer: env.BETTER_AUTH_URL, twoFactorCookieMaxAge: 600, accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 } }),",
+    ...(hasEmail ? twoFactorServerPluginLines() : []),
     "    passkey(),",
     secureOrganizationPlugin,
     ...(hasEmail
@@ -281,7 +291,10 @@ export function serverAuthSingle(hasEmail = true, options: SingleServerAuthOptio
           "    }),",
         ]
       : []),
-    "    nextCookies(),",
+    // Expo API routes return a real Response, so cookies are set by the expo()
+    // plugin and the handler itself; nextCookies() only exists to bridge Next's
+    // server-action cookie API and must not be imported without Next.
+    ...(expoScheme ? [] : ["    nextCookies(),"]),
     "  ],",
     "});",
     "",
@@ -311,7 +324,7 @@ export function serverAuthTanstackSingle(
     "import { passkey } from '@better-auth/passkey';",
     "import { admin, type AdminOptions } from 'better-auth/plugins/admin';",
     "import { organization } from 'better-auth/plugins/organization';",
-    "import { twoFactor } from 'better-auth/plugins/two-factor';",
+    ...(hasEmail ? ["import { twoFactor } from 'better-auth/plugins/two-factor';"] : []),
     ...(hasEmail
       ? [
           "import { magicLink } from 'better-auth/plugins/magic-link';",
@@ -335,7 +348,7 @@ export function serverAuthTanstackSingle(
     '  throw new Error("BETTER_AUTH_SECRET must be set to a strong random value, not placeholder, at least 32 chars");',
     "}",
     "",
-    "export const selectedIdentityPlugins = ['admin', 'two-factor', 'passkey', 'organization'] as const;",
+    `export const selectedIdentityPlugins = ['admin', ${hasEmail ? "'two-factor', " : ""}'passkey', 'organization'] as const;`,
     "type AdminPlugin = ReturnType<typeof admin<AdminOptions>>;",
     "type PortableAuthOptions = BetterAuthOptions & { plugins: [AdminPlugin] };",
     "interface AdminCreationAuthContext {",
@@ -365,7 +378,7 @@ export function serverAuthTanstackSingle(
     "      session: schema.sessions,",
     "      verification: schema.verifications,",
     "      rateLimit: schema.rateLimits,",
-    "      twoFactor: schema.twoFactors,",
+    ...(hasEmail ? twoFactorSchemaLines() : []),
     "      passkey: schema.passkeys,",
     "      organization: schema.organizations,",
     "      member: schema.members,",
@@ -416,7 +429,7 @@ export function serverAuthTanstackSingle(
     "    profileUpdateValidation(),",
     ...(expoScheme ? ["    expo(),"] : []),
     "    admin(),",
-    "    twoFactor({ issuer: env.BETTER_AUTH_URL, twoFactorCookieMaxAge: 600, accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 900 } }),",
+    ...(hasEmail ? twoFactorServerPluginLines() : []),
     "    passkey(),",
     secureOrganizationPlugin,
     ...(hasEmail

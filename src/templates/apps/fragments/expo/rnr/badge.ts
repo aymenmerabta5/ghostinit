@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Text } from "./text";
 
 const badgeVariants = tv({
-  base: "inline-flex items-center rounded-full border px-2.5 py-0.5",
+  base: "inline-flex shrink-0 flex-row items-center gap-1 rounded-full border px-2.5 py-1",
   variants: {
     variant: {
       default: "border-transparent bg-primary",
@@ -19,7 +19,7 @@ const badgeVariants = tv({
 });
 
 const badgeTextVariants = tv({
-  base: "text-xs font-semibold",
+  base: "text-xs font-medium",
   variants: {
     variant: {
       default: "text-primary-foreground",

@@ -186,10 +186,12 @@ export type AddonInstallerMap = Record<AddonKey, AddonInstaller> & Record<string
 /* ------------------------------------------------------------------ */
 
 /**
- * Parse billing flags with case folding, deduplication and the shared selection policy.
+ * Parse billing flags with case folding and the shared selection policy.
  * `both` remains the Stripe + Chargily compatibility alias. `all` is invalid because
- * global providers are mutually exclusive. Partial unknown tokens retain the
- * existing forward-compatible behavior; fully unknown input fails closed.
+ * global providers are mutually exclusive. `none` is exclusive: it selects no billing
+ * and cannot be combined with a provider. Duplicate providers are rejected exactly as
+ * persisted config rejects them instead of being silently collapsed. Partial unknown
+ * tokens retain the existing forward-compatible behavior; fully unknown input fails closed.
  */
 export function parseBillingInput(input?: string): BillingProviderName[] {
   if (!input) return [];
@@ -203,32 +205,39 @@ export function parseBillingInput(input?: string): BillingProviderName[] {
 
   const parts = normalized.split(/[,\s]+/).filter(Boolean);
   const result: BillingProviderName[] = [];
+  let selectedNone = false;
 
   for (const part of parts) {
     const p = part.trim().toLowerCase();
-    if (p === "" || p === "none") continue;
+    if (p === "") continue;
+    if (p === "none") {
+      selectedNone = true;
+      continue;
+    }
     if (p === "all")
       throw new ValidationError(`--billing all is not supported. ${BILLING_SELECTION_MESSAGE}`);
     if (p === "both") {
-      if (!result.includes("stripe")) result.push("stripe");
-      if (!result.includes("chargily")) result.push("chargily");
+      result.push("stripe", "chargily");
       continue;
     }
     if ((BILLING_PROVIDERS as readonly string[]).includes(p)) {
-      const typed = p as BillingProviderName;
-      if (!result.includes(typed)) result.push(typed);
+      result.push(p as BillingProviderName);
     }
     // Unknown tokens are intentionally ignored here for partial matches,
     // but fully-unknown input will be rejected after the loop (see below).
   }
 
+  if (selectedNone && result.length > 0) {
+    throw new ValidationError(
+      `--billing none cannot be combined with billing providers. ${BILLING_SELECTION_MESSAGE}`,
+    );
+  }
+  if (selectedNone) return [];
+
   if (result.length === 0) {
-    // If result is empty, check whether input contained meaningful non-none tokens.
-    // If user explicitly passed "none" anywhere, treat as [] (no throw).
-    // Otherwise, fully unknown like "foobar" or "foo,bar" must throw ValidationError.
-    const hasExplicitNone = parts.includes("none");
-    const hasMeaningfulToken = parts.some((p) => p !== "" && p !== "none");
-    if (hasMeaningfulToken && !hasExplicitNone) {
+    // Fully unknown like "foobar" or "foo,bar" must throw ValidationError.
+    const hasMeaningfulToken = parts.some((p) => p !== "");
+    if (hasMeaningfulToken) {
       throw new ValidationError(
         `Invalid --billing value: ${input}. Allowed: ${BILLING_PROVIDERS.join(", ")}, both, none`,
       );
@@ -379,31 +388,46 @@ export function parseAppsInput(input?: string): AppName[] {
   if (trimmedInput === "") return ["web"];
   const normalized = trimmedInput.toLowerCase();
   if (normalized === "none") return [];
-  if (normalized === "all") return [...availableApps];
-  if (normalized === "both") return ["web", "mobile"] as AppName[];
 
   const parts = normalized.split(/[,\s]+/).filter(Boolean);
-  const result: AppName[] = [];
   // Unlike billing/features, apps does NOT allow partial-unknown for
   // forward-compat (see AGENTS.md). Silently dropping an unknown token meant
   // `--apps web,totally-not-real` exited 0 and quietly built a web-only project.
+  // Validate every token before expanding `all`/`both`: otherwise "garbage,all"
+  // returned early and never reported the unknown token.
   const unknown: string[] = [];
   for (const raw of parts) {
     const p = raw.trim().toLowerCase();
-    if (p === "" || p === "none") continue;
-    if (p === "all") return [...availableApps];
-    if (p === "both") return ["web", "mobile"] as AppName[];
-    if ((availableApps as readonly string[]).includes(p)) {
-      const typed = p as AppName;
-      if (!result.includes(typed)) result.push(typed);
-    } else {
-      unknown.push(raw);
-    }
+    if (p === "" || p === "none" || p === "all" || p === "both") continue;
+    if (!(availableApps as readonly string[]).includes(p)) unknown.push(raw);
   }
   if (unknown.length > 0) {
     throw new ValidationError(
       `Invalid --apps value: ${unknown.join(", ")}. Allowed: ${availableApps.join(", ")}, both, all`,
     );
+  }
+
+  // Expand aliases token by token instead of returning early: `both,desktop`
+  // must keep the explicit desktop target, not silently drop it.
+  const result: AppName[] = [];
+  const include = (value: string): void => {
+    if (!(availableApps as readonly string[]).includes(value)) return;
+    const typed = value as AppName;
+    if (!result.includes(typed)) result.push(typed);
+  };
+  for (const raw of parts) {
+    const p = raw.trim().toLowerCase();
+    if (p === "" || p === "none") continue;
+    if (p === "all") {
+      for (const app of availableApps) include(app);
+      continue;
+    }
+    if (p === "both") {
+      include("web");
+      include("mobile");
+      continue;
+    }
+    include(p);
   }
   if (result.length === 0) {
     const hasExplicitNone = parts.includes("none");

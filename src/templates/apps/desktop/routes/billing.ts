@@ -20,7 +20,7 @@ ${i18n.importLine}
 export const Route = createFileRoute("/billing")({ component: BillingPage });
 function BillingPage(): React.JSX.Element {
 ${i18n.hookLine}
-  return <main className="mx-auto flex max-w-5xl flex-col gap-6"><h1 className="text-2xl font-semibold tracking-tight">${i18n.child("title", "Billing")}</h1><ManualBillingPanel /></main>;
+  return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8"><header className="flex flex-col gap-1 border-b pb-5"><h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Billing")}</h1><p className="max-w-[60ch] text-sm text-muted-foreground">${i18n.child("description", "Secure checkout and account billing through the typed application API.")}</p></header><ManualBillingPanel /></main>;
 }
 `;
   }
@@ -145,18 +145,53 @@ ${i18n.hookLine}
   }
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6">
-      <div className="flex items-center justify-between gap-4"><div className="flex flex-col gap-1"><h1 className="text-2xl font-semibold tracking-tight">${i18n.child("title", "Billing")}</h1><p className="max-w-[65ch] text-sm text-muted-foreground">${i18n.child("description", "Secure checkout and account billing through the typed application API.")}</p></div><Button render={<Link to="/dashboard" />} nativeButton={false} size="sm" variant="outline">${i18n.child("dashboard", "Dashboard")}</Button></div>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
+      <header className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Billing")}</h1>
+          <p className="max-w-[60ch] text-sm text-muted-foreground">${i18n.child("description", "Secure checkout and account billing through the typed application API.")}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={!isAuthenticated || snapshot.isFetching} onClick={() => void snapshot.refetch()}>${i18n.child("refresh", "Refresh billing")}</Button>
+          <Button render={<Link to="/dashboard" />} nativeButton={false} size="sm" variant="outline">${i18n.child("dashboard", "Dashboard")}</Button>
+        </div>
+      </header>
       {actionError ? <Alert variant="destructive"><AlertTitle>${i18n.child("checkoutError", "Checkout failed")}</AlertTitle><AlertDescription>{actionError}</AlertDescription></Alert> : null}
       {snapshot.error ? <Alert variant="destructive"><AlertTitle>${i18n.child("dataUnavailable", "Billing data is unavailable")}</AlertTitle><AlertDescription>{${hasI18n ? 't("dataUnavailable")' : 'snapshot.error instanceof Error ? snapshot.error.message : "Billing data is unavailable"'}}</AlertDescription></Alert> : null}
       {!isAuthenticated ? <Alert><AlertTitle>${i18n.child("signInRequired", "Sign in required")}</AlertTitle><AlertDescription>${i18n.child("signInDescription", "Billing data and actions are actor-owned.")}</AlertDescription></Alert> : null}
       ${hasManual ? "<ManualBillingPanel />" : ""}
       <div className="grid gap-4 md:grid-cols-2">
-        {SELECTED_PROVIDERS.map((provider) => <Card key={provider.id}><CardHeader><CardTitle>{provider.label}</CardTitle><CardDescription>${i18n.child("providerDescription", "Only server-selected provider capabilities are exposed.")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-4"><div className="flex flex-wrap gap-2"><Button type="button" disabled={!isAuthenticated || busy} onClick={() => startCheckout(provider.id)}>${i18n.child("startCheckout", "Start checkout")}</Button>{provider.portal ? <Button type="button" variant="outline" disabled={!isAuthenticated || busy} onClick={() => openPortal(provider.id)}>${i18n.child("openPortal", "Open portal")}</Button> : null}</div>{provider.paymentLink ? isAdmin ? <FieldGroup><Field><FieldLabel htmlFor={provider.id + "-payment-link-name"}>${i18n.child("paymentLinkName", "Payment-link name")}</FieldLabel><Input id={provider.id + "-payment-link-name"} value={linkName} onChange={(event) => setLinkName(event.target.value)} /></Field><Field><FieldLabel htmlFor={provider.id + "-payment-link-price"}>${i18n.child("providerPriceId", "Provider price ID")}</FieldLabel><Input id={provider.id + "-payment-link-price"} value={linkPrice} onChange={(event) => setLinkPrice(event.target.value)} /></Field><Button type="button" variant="outline" disabled={busy} onClick={() => createPaymentLink(provider.id)}>${i18n.child("createPaymentLink", "Create payment link")}</Button></FieldGroup> : <p className="text-xs text-muted-foreground">${i18n.child("adminPaymentLinks", "Merchant administrators can create payment links.")}</p> : null}</CardContent></Card>)}
+        {SELECTED_PROVIDERS.map((provider) => <Card key={provider.id} className="flex flex-col">
+            <CardHeader>
+              <CardTitle as="h2">{provider.label}</CardTitle>
+              <CardDescription>${i18n.child("providerDescription", "Only server-selected provider capabilities are exposed.")}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col gap-4">
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" disabled={!isAuthenticated || busy} onClick={() => startCheckout(provider.id)}>${i18n.child("startCheckout", "Start checkout")}</Button>
+                {provider.portal ? <Button type="button" variant="outline" disabled={!isAuthenticated || busy} onClick={() => openPortal(provider.id)}>${i18n.child("openPortal", "Open portal")}</Button> : null}
+              </div>
+              {provider.paymentLink ? (
+                isAdmin ? (
+                  <FieldGroup className="rounded-md border border-border bg-muted/30 p-3">
+                    <Field>
+                      <FieldLabel htmlFor={provider.id + "-payment-link-name"}>${i18n.child("paymentLinkName", "Payment-link name")}</FieldLabel>
+                      <Input id={provider.id + "-payment-link-name"} value={linkName} onChange={(event) => setLinkName(event.target.value)} />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor={provider.id + "-payment-link-price"}>${i18n.child("providerPriceId", "Provider price ID")}</FieldLabel>
+                      <Input id={provider.id + "-payment-link-price"} value={linkPrice} onChange={(event) => setLinkPrice(event.target.value)} />
+                    </Field>
+                    <Button type="button" variant="outline" disabled={busy} onClick={() => createPaymentLink(provider.id)}>${i18n.child("createPaymentLink", "Create payment link")}</Button>
+                  </FieldGroup>
+                ) : (
+                  <p className="text-xs text-muted-foreground">${i18n.child("adminPaymentLinks", "Merchant administrators can create payment links.")}</p>
+                )
+              ) : null}
+            </CardContent></Card>)}
       </div>
-      <Card><CardHeader><CardTitle>${i18n.child("subscriptions", "Subscriptions")}</CardTitle><CardDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-2">{snapshot.isPending ? <div aria-busy="true" aria-label={${i18n.value("loadingSubscriptions", "Loading subscriptions")}}><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : subscriptions.length === 0 ? snapshot.error ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("noSubscriptionsTitle", "No subscriptions yet.")}</EmptyTitle><EmptyDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</EmptyDescription></EmptyHeader></Empty> : subscriptions.map((item) => <div key={item.id} className="flex items-center justify-between rounded-md border p-3"><div><p className="text-sm font-medium">{item.provider}</p>{item.currentPeriodEnd ? <p className="text-xs text-muted-foreground">${renews}</p> : null}</div><Badge variant="outline">{formatBillingSubscriptionStatus(item.status${hasI18n ? ", t" : ""})}</Badge></div>)}</CardContent></Card>
-      <Card><CardHeader><CardTitle>${i18n.child("invoices", "Invoices")}</CardTitle><CardDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-2">{snapshot.isPending ? <div aria-busy="true" aria-label={${i18n.value("invoices", "Invoices")}}><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : invoices.length === 0 ? snapshot.error ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("noInvoices", "No invoices yet.")}</EmptyTitle><EmptyDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</EmptyDescription></EmptyHeader></Empty> : invoices.map((item) => <div key={item.id} className="flex items-center justify-between rounded-md border p-3"><span className="text-sm">{item.provider} · {formatBillingInvoiceAmount(item, locale)}</span><Badge variant="outline">{formatBillingInvoiceStatus(item.status${hasI18n ? ", t" : ""})}</Badge></div>)}</CardContent></Card>
-      <Button type="button" variant="outline" disabled={!isAuthenticated || snapshot.isFetching} onClick={() => void snapshot.refetch()}>${i18n.child("refresh", "Refresh billing")}</Button>
+      <Card><CardHeader><CardTitle as="h2">${i18n.child("subscriptions", "Subscriptions")}</CardTitle><CardDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</CardDescription></CardHeader><CardContent className="flex flex-col divide-y divide-border p-0">{snapshot.isPending ? <div aria-busy="true" aria-label={${i18n.value("loadingSubscriptions", "Loading subscriptions")}} className="flex flex-col gap-3 p-5"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div> : subscriptions.length === 0 ? snapshot.error ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("noSubscriptionsTitle", "No subscriptions yet.")}</EmptyTitle><EmptyDescription>${i18n.child("subscriptionDescription", "Actor-scoped subscription state.")}</EmptyDescription></EmptyHeader></Empty> : subscriptions.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{item.provider}</p>{item.currentPeriodEnd ? <p className="text-xs text-muted-foreground">${renews}</p> : null}</div><Badge variant="outline" className="shrink-0">{formatBillingSubscriptionStatus(item.status${hasI18n ? ", t" : ""})}</Badge></div>)}</CardContent></Card>
+      <Card><CardHeader><CardTitle as="h2">${i18n.child("invoices", "Invoices")}</CardTitle><CardDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</CardDescription></CardHeader><CardContent className="flex flex-col divide-y divide-border p-0">{snapshot.isPending ? <div aria-busy="true" aria-label={${i18n.value("invoices", "Invoices")}} className="flex flex-col gap-3 p-5"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div> : invoices.length === 0 ? snapshot.error ? null : <Empty><EmptyHeader><EmptyTitle>${i18n.child("noInvoices", "No invoices yet.")}</EmptyTitle><EmptyDescription>${i18n.child("invoiceDescription", "Recent actor-scoped invoices.")}</EmptyDescription></EmptyHeader></Empty> : invoices.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-5 py-3"><span className="min-w-0 truncate text-sm">{item.provider} / <span className="tabular-nums">{formatBillingInvoiceAmount(item, locale)}</span></span><Badge variant="outline" className="shrink-0">{formatBillingInvoiceStatus(item.status${hasI18n ? ", t" : ""})}</Badge></div>)}</CardContent></Card>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runProjectInstall } from "../../src/commands/create/installer.js";
@@ -61,11 +61,14 @@ describe("create security installation boundary", () => {
   test("retains the candidate and caller lease when dependency process cleanup is unknown", async () => {
     const { value } = await input();
     let candidate = "";
+    let lockRoot = "";
     let releases = 0;
     const failure = new InstallerProcessTreeError("Injected unknown descendant cleanup");
     await expect(
       runProjectInstall(value, {
         acquireLock: async (cwd) => {
+          lockRoot = cwd;
+          mkdirSync(cwd, { recursive: true });
           const owner = {
             pid: process.pid,
             startTime: new Date().toISOString(),
@@ -93,7 +96,9 @@ describe("create security installation boundary", () => {
       }),
     ).rejects.toBe(failure);
     expect(releases).toBe(0);
-    expect(existsSync(join(candidate, ".ghostinit.lock"))).toBe(true);
+    // The caller-owned lease is destination-scoped (a sibling gate while the
+    // destination is absent), so it survives with the candidate.
+    expect(existsSync(join(lockRoot, ".ghostinit.lock"))).toBe(true);
     expect(existsSync(join(candidate, "package.json"))).toBe(true);
     expect(existsSync(value.projectRoot)).toBe(false);
   });
@@ -103,16 +108,39 @@ describe("create security installation boundary", () => {
     const resolution = installationSecurityResolution();
     let formats = 0;
     let verified = false;
+    let lockRoot = "";
     const result = await runProjectInstall(value, {
       formatGenerationPlan: async (plan) => {
         formats += 1;
         return await canonicalizeGenerationPlan(plan);
       },
+      acquireLock: async (cwd) => {
+        lockRoot = cwd;
+        mkdirSync(cwd, { recursive: true });
+        const owner = {
+          pid: process.pid,
+          startTime: new Date().toISOString(),
+          host: "fixture",
+          token: "00000000-0000-4000-8000-000000000002",
+        };
+        const content = JSON.stringify(owner);
+        const tx = new FsTransaction(cwd);
+        await tx.write(".ghostinit.lock", content);
+        await tx.commit();
+        return {
+          owner,
+          release: async () => {
+            const release = new FsTransaction(cwd);
+            await release.deleteIfUnchanged(".ghostinit.lock", content);
+            await release.commit();
+          },
+        };
+      },
       runInstall: async (cwd, _runtime, _fallback, context) => {
-        expect(context?.leaseOwner).toBeDefined();
-        expect(JSON.parse(readFileSync(join(cwd, ".ghostinit.lock"), "utf8")).token).toBe(
-          context?.leaseOwner?.token,
-        );
+        // A private candidate is not the locked root, so dependency security
+        // owns its own candidate lease instead of reusing the destination one.
+        expect(context?.leaseOwner).toBeUndefined();
+        expect(lockRoot).not.toBe(cwd);
         const tx = new FsTransaction(cwd);
         await stageInstallationSecurity(tx, before.plan, before.desired, resolution);
         await tx.commit();
@@ -129,6 +157,7 @@ describe("create security installation boundary", () => {
     expect(result.installFailed).toBe(false);
     expect(verified).toBe(true);
     expect(formats).toBe(2);
+    expect(existsSync(join(lockRoot, ".ghostinit.lock"))).toBe(false);
     expect(result.plan.planHash).not.toBe(before.plan.planHash);
     const state = (await loadState(value.projectRoot))!;
     expect(state.desiredConfig.dependencySecurity?.resolutions).toEqual([resolution]);

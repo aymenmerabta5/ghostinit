@@ -16,6 +16,7 @@ import {
   expoOrganizationsCardContent,
   expoMembersCardContent,
   expoTeamsCardContent,
+  expoTeamMembersCardContent,
   expoInvitationsCardContent,
 } from "./expo-workspace-views.js";
 
@@ -81,16 +82,18 @@ export function WorkspaceScreen(): React.JSX.Element {
 ${i18n.hookLine}
   const selection = useWorkspaceSelection();
   const { organizationId, teamId, permissions } = selection.queries;
-  return <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic"><View className="w-full max-w-[960px] self-center gap-5 p-5">
-    <View className="gap-1"><Text className="text-xs font-semibold uppercase tracking-widest text-primary">${i18n.child("kicker", "Identity workspace")}</Text><Text className="text-3xl font-bold tracking-tight">${i18n.child("title", "Organizations and teams")}</Text><Text className="text-sm text-muted-foreground">${i18n.child("mobileDescription", "Manage organizations, teammates, and invitations.")}</Text></View>
-    {permissions.isPending ? <Text accessibilityLiveRegion="polite">${i18n.child("checkingPermissions", "Checking permissions")}</Text> : null}
-    {permissions.hasError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>${i18n.child("permissionsUnavailableDescription", "Permissions could not be loaded. Try again.")}</AlertDescription><Button variant="outline" onPress={() => void permissions.retry()}><Text>${i18n.child("retry", "Retry")}</Text></Button></Alert> : null}
+  return <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic"><View className="w-full max-w-[720px] self-center gap-6 px-5 pb-12 pt-4">
+    <View className="gap-2"><Text accessibilityRole="header" className="text-[2rem] font-semibold leading-tight tracking-[-0.03em]">${i18n.child("title", "Organizations and teams")}</Text><Text className="text-base leading-6 text-muted-foreground">${i18n.child("mobileDescription", "Manage organizations, teammates, and invitations.")}</Text><View className="mt-1 h-px w-12 bg-primary" /></View>
+    {permissions.isPending ? <Text accessibilityLiveRegion="polite" className="text-sm text-muted-foreground">${i18n.child("checkingPermissions", "Checking permissions")}</Text> : null}
+    {permissions.hasError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>${i18n.child("permissionsUnavailableDescription", "Permissions could not be loaded. Try again.")}</AlertDescription><Button variant="outline" size="sm" className="self-start" onPress={() => void permissions.retry()}><Text>${i18n.child("retry", "Retry")}</Text></Button></Alert> : null}
+    <View className="gap-5">
     <WorkspaceOrganizations selection={selection} />
     {organizationId ? <>
     <WorkspaceMembers key={"members:" + organizationId} selection={selection} />
     <WorkspaceTeams key={"teams:" + organizationId + ":" + teamId} selection={selection} />
     <WorkspaceInvitations key={"invitations:" + organizationId} selection={selection} />
     </> : null}
+    </View>
   </View></ScrollView>;
 }
 `,
@@ -106,7 +109,7 @@ import { useWorkspace${name} } from "./use-workspace-${name.toLowerCase()}";
 import type { WorkspaceSelection } from "./use-workspace-selection";
 export function Workspace${name}({ selection }: { selection: WorkspaceSelection }): React.JSX.Element {
   const model = useWorkspace${name}(selection);
-  return <View className="gap-3"><${name}Card model={model}${name === "Organizations" ? "" : ` loading={Boolean(selection.queries.organizationId) && selection.queries.${name === "Members" ? "members" : name === "Teams" ? "teams" : "invitations"}.isPending}`} /><WorkspaceError error={model.error} /></View>;
+  return <View className="gap-3"><${name}Card model={model}${name === "Organizations" ? "" : ` loading={Boolean(selection.queries.organizationId) && selection.queries.${name === "Members" ? "members" : name === "Teams" ? "teams" : "invitations"}.isPending}`} /><WorkspaceError error={model.error}${name === "Organizations" ? " retry={model.readRecovery?.retry}" : ""} /></View>;
 }
 `,
       ),
@@ -114,15 +117,18 @@ export function Workspace${name}({ selection }: { selection: WorkspaceSelection 
     file(`${root}/components/organizations-card.tsx`, expoOrganizationsCardContent(hasI18n)),
     file(`${root}/components/members-card.tsx`, expoMembersCardContent(hasI18n)),
     file(`${root}/components/teams-card.tsx`, expoTeamsCardContent(hasI18n)),
+    file(`${root}/components/team-members-card.tsx`, expoTeamMembersCardContent(hasI18n)),
     file(`${root}/components/invitations-card.tsx`, expoInvitationsCardContent(hasI18n)),
     file(
       `${root}/components/workspace-error.tsx`,
       `import type * as React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 ${i18n.importLine}
-export function WorkspaceError({ error }: { error: unknown }): React.JSX.Element | null {
+export function WorkspaceError({ error, retry }: { error: unknown; retry?: () => void }): React.JSX.Element | null {
 ${i18n.hookLine}
-  return error ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>${i18n.child("operationError", "The workspace operation failed. Try again.")}</AlertDescription></Alert> : null;
+  return error ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>${i18n.child("operationError", "The workspace operation failed. Try again.")}</AlertDescription>{retry ? <Button variant="outline" size="sm" className="self-start" onPress={retry}><Text>${i18n.child("retry", "Retry")}</Text></Button> : null}</Alert> : null;
 }
 `,
     ),

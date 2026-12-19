@@ -68,6 +68,28 @@ describe("architecture import parser", () => {
     );
   });
 
+  test("records TSImportType edges exactly like import type", () => {
+    const source = [
+      'import type { Mirrored } from "type-import";',
+      'type Alias = import("type-import-type").Value;',
+      'export type Query = typeof import("query-type");',
+    ].join("\n");
+    const parsed = parseFile(source, ".ts");
+
+    expect(
+      parsed.importReferences.map(({ specifier, kind, typeOnly }) => ({
+        specifier,
+        kind,
+        typeOnly,
+      })),
+    ).toEqual([
+      { specifier: "type-import", kind: "import", typeOnly: true },
+      { specifier: "type-import-type", kind: "import", typeOnly: true },
+      { specifier: "query-type", kind: "import", typeOnly: true },
+    ]);
+    expect(parsed.imports).toEqual(["type-import", "type-import-type", "query-type"]);
+  });
+
   test.each([
     [".ts", 'import type { A } from "ts-dep";', "ts-dep", "import"],
     [".tsx", 'import React from "tsx-dep"; export const el = <div />;', "tsx-dep", "import"],

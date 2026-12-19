@@ -8,20 +8,25 @@ function queriesContent(alias: string): string {
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpcClient } from "${alias}/lib/orpc";
+import { authScopedQueryKey, currentQueryAuthScope } from "${alias}/lib/query-client";
 import { subscribeRealtime, type MessagingRealtimeEvent } from "${alias}/lib/realtime";
 import { useAuthOwnedEffect } from "${alias}/hooks/use-auth-owned-effect";
 
 export function useMessagingReads(conversationId: string | null) {
   const queryClient = useQueryClient();
   const captureOwner = useAuthOwnedEffect();
+  // Remote reads are actor-owned: scope every cache entry to the authenticated
+  // owner exactly like the web adapters so an account switch cannot reuse data.
+  const scope = currentQueryAuthScope(queryClient);
+  const scopedKey = (key: readonly unknown[]) => scope ? authScopedQueryKey(scope, key) : ["auth", "anonymous", ...key];
   const [connection, setConnection] = useState<{ id: string | null; transport: "polling" | "realtime"; typing: Set<string> }>({ id: null, transport: "polling", typing: new Set() });
   const activeConnection = connection.id === conversationId ? connection : null;
   const transport = activeConnection?.transport ?? "polling";
-  const conversations = useQuery({ queryKey: ["messaging", "conversations"],
+  const conversations = useQuery({ queryKey: scopedKey(["messaging", "conversations"]), enabled: Boolean(scope),
     refetchInterval: transport === "polling" ? 5_000 : false,
     queryFn: async ({ signal }) => (await orpcClient.messaging.listConversations(undefined, { signal })).conversations,
   });
-  const messages = useQuery({ queryKey: ["messaging", "messages", conversationId], enabled: Boolean(conversationId),
+  const messages = useQuery({ queryKey: scopedKey(["messaging", "messages", conversationId]), enabled: Boolean(scope) && Boolean(conversationId),
     refetchInterval: transport === "polling" ? 5_000 : false,
     queryFn: async ({ signal }) => conversationId ? (await orpcClient.messaging.listMessages({ conversationId, limit: 50 }, { signal })).messages : [],
   });
@@ -38,8 +43,8 @@ export function useMessagingReads(conversationId: string | null) {
       unsubscribe = subscribeRealtime(conversationId, (event: MessagingRealtimeEvent) => {
         if (!isCurrent() || event.conversationId !== conversationId) return;
         if (event.type === "message") {
-          void queryClient.invalidateQueries({ queryKey: ["messaging", "messages", conversationId] });
-          void queryClient.invalidateQueries({ queryKey: ["messaging", "conversations"] });
+          void queryClient.invalidateQueries({ queryKey: scopedKey(["messaging", "messages", conversationId]) });
+          void queryClient.invalidateQueries({ queryKey: scopedKey(["messaging", "conversations"]) });
         }
         if (event.type === "typing") setConnection((current) => {
           const typing = new Set(current.id === conversationId ? current.typing : []);
@@ -49,7 +54,7 @@ export function useMessagingReads(conversationId: string | null) {
       }, status);
     } catch { status(false); }
     return () => { active = false; unsubscribe?.(); };
-  }, [conversationId, queryClient, captureOwner]);
+  }, [conversationId, queryClient, captureOwner, scope]);
   return {
     conversations: conversations.data ?? [], conversationsPending: conversations.isPending,
     conversationsError: conversations.error, conversationsFetching: conversations.isFetching,
@@ -70,8 +75,9 @@ function mutationsContent(target: Target, alias: string): string {
   const upload = target === "expo" ? "uploadNativeAttachment" : "uploadDesktopAttachment";
   return `"use client";
 import { useCallback, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { orpcClient } from "${alias}/lib/orpc";
+import { authScopedQueryKey, currentQueryAuthScope } from "${alias}/lib/query-client";
 import { sendTypingRealtime } from "${alias}/lib/realtime";
 import { useAuthOwnedEffect } from "${alias}/hooks/use-auth-owned-effect";
 import { useMessagingCommandMutation } from "./use-messaging-command-mutation";
@@ -79,10 +85,15 @@ import { messagingSendSignature, type MessagingCommandScope } from "./command-ty
 import { ${upload} } from "${alias}/adapters/messaging/postgres";
 import type { SendMessageInput } from "./types";
 
+function scopedMessagingKey(client: QueryClient, key: readonly unknown[]) {
+  const scope = currentQueryAuthScope(client);
+  return scope ? authScopedQueryKey(scope, key) : ["auth", "anonymous", ...key];
+}
+
 export function useStartConversationMutation(scope: MessagingCommandScope) {
   const client = useQueryClient();
   return useMessagingCommandMutation(scope, "start", async (peerEmail: string): Promise<string> => (await orpcClient.messaging.getOrCreateConversation({ peerEmail })).id, (peerEmail) => peerEmail,
-    { onSuccess: () => { void client.invalidateQueries({ queryKey: ["messaging", "conversations"] }); } });
+    { onSuccess: () => { void client.invalidateQueries({ queryKey: scopedMessagingKey(client, ["messaging", "conversations"]) }); } });
 }
 
 export function useSendMessageMutation(scope: MessagingCommandScope) {
@@ -109,8 +120,8 @@ export function useSendMessageMutation(scope: MessagingCommandScope) {
     // Typing is advisory and must never turn a confirmed send into a retry.
     try { sendTypingRealtime(input.conversationId, false); } catch { /* Realtime may have disconnected. */ }
   }, messagingSendSignature, { onSuccess: (_data, input) => {
-    void client.invalidateQueries({ queryKey: ["messaging", "messages", input.conversationId] });
-    void client.invalidateQueries({ queryKey: ["messaging", "conversations"] });
+    void client.invalidateQueries({ queryKey: scopedMessagingKey(client, ["messaging", "messages", input.conversationId]) });
+    void client.invalidateQueries({ queryKey: scopedMessagingKey(client, ["messaging", "conversations"]) });
   } });
 }
 

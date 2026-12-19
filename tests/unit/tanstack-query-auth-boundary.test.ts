@@ -481,7 +481,7 @@ describe("generated TanStack authenticated Query boundary", () => {
     expect(route).not.toContain("No billing configured");
   });
 
-  test("TanStack messaging is protected and scoped without changing the Next transport", () => {
+  test("TanStack and Next messaging share the protected auth-scoped transport", () => {
     const tanstack = messagingTanstackFiles("monorepo");
     const route = tanstack.find(({ path }) => path.endsWith("/routes/messages.tsx"))?.content ?? "";
     const hook =
@@ -500,7 +500,8 @@ describe("generated TanStack authenticated Query boundary", () => {
     const next = messagingNextFiles("monorepo")
       .map(({ content }) => content)
       .join("\n");
-    expect(next).not.toContain("authScopedQueryKey");
+    expect(next).toContain("authScopedQueryKey");
+    expect(next).toContain("currentQueryAuthScope");
     expect(next).not.toContain("requireProtectedRoute");
   });
 
@@ -543,7 +544,9 @@ describe("generated TanStack authenticated Query boundary", () => {
     const nextMutations =
       nextIdentity.get("apps/web/src/features/identity-workspace/mutations.ts") ?? "";
     const nextActions = nextIdentity.get("apps/web/src/app/settings/workspace/actions.ts") ?? "";
-    expect(nextAdmin).not.toContain("authScopedQueryKey");
+    expect(nextAdmin).toMatch(/authScopedQueryKey|adminUsersQueryKey/);
+    expect(nextAdmin).toContain("currentQueryAuthScope");
+    expect(nextAdmin).toContain("adminUsersQueryKey(scope, input)");
     expect(nextQueries).toContain("authScopedQueryKey(scope, meOptions.queryKey)");
     expect(nextQueries).toContain("authScopedQueryKey(scope, options.queryKey)");
     expect(nextMutations).toContain(

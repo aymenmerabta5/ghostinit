@@ -320,7 +320,10 @@ describe("selected Expo and Electron billing parity", () => {
           } else {
             expect(mutations).toContain("desktopBillingReturnUrl");
             expect(mutations).toContain("window.desktopBridge.shellOpenExternal");
-            expect(queries).toContain("orpc.me.queryOptions({ enabled })");
+            expect(queries).toContain(
+              "orpc.me.queryOptions({ enabled: enabled && Boolean(scope) })",
+            );
+            expect(queries).toContain("authScopedQueryKey(scope, options.queryKey)");
             expect(snapshot).toContain("const identity = useBillingIdentityQuery(true)");
             expect(snapshot).toContain(
               "Boolean(identity.data?.user && !identity.data.user.banned)",

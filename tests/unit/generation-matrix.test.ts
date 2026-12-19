@@ -20,12 +20,22 @@
 import { describe, it, expect } from "bun:test";
 import { parseSync } from "oxc-parser";
 import { parseFile } from "../../src/lib/architecture/parsers/imports";
-import { generateProjectFiles } from "../../src/templates/default";
-import { dependencyOverrides } from "../../packages/versions/src/index.js";
+import { buildProjectGenerationPlan } from "../../src/templates/default";
+import {
+  resolveCreateConfig,
+  type CreateResolutionInput,
+} from "../../src/commands/create/resolution.js";
+import { GLOBAL_BILLING_PROVIDERS } from "../../src/domain/project/choices.js";
+import { BILLING_PROVIDER_PACKAGES } from "../../src/templates/billing/provider-packages.js";
+import {
+  billing as billingVersions,
+  dependencyOverrides,
+} from "../../packages/versions/src/index.js";
 import type { ProjectConfig } from "../../src/lib/config";
+import type { GenerationPlan } from "../../src/domain/generation/types";
 import type { TemplateFile } from "../../src/templates/shared";
 
-type Corner = { label: string; config: ProjectConfig };
+type Corner = { label: string; config: ProjectConfig; maximal?: boolean };
 
 function cfg(partial: Partial<ProjectConfig>): ProjectConfig {
   return {
@@ -76,7 +86,19 @@ const CORNER_DEFINITIONS: Corner[] = [
     label: "monorepo/next/postgres/no-billing+features",
     config: cfg({ features: ["agent", "i18n"] }),
   },
-  { label: "monorepo/next/none/no-billing", config: cfg({ database: "none" }) },
+  {
+    // Production rejects auth (and every other server capability) without a
+    // database, so the database-free corner is a frontend-only web app. The
+    // legacy matrix generated auth without a database, a shape create refuses.
+    label: "monorepo/next/none/no-billing",
+    config: cfg({
+      database: "none",
+      auth: false,
+      api: false,
+      email: false,
+      analytics: false,
+    } as Partial<ProjectConfig>),
+  },
   {
     label: "monorepo/next/postgres/frontend+desktop",
     config: cfg({
@@ -111,10 +133,172 @@ const CORNER_DEFINITIONS: Corner[] = [
       analytics: false,
     } as Partial<ProjectConfig>),
   },
+  {
+    label: "single/mobile/expo/frontend",
+    config: cfg({
+      mode: "single",
+      apps: ["mobile"],
+      preset: "frontend",
+      database: "none",
+      auth: false,
+      api: false,
+      email: false,
+      analytics: false,
+    } as Partial<ProjectConfig>),
+  },
+  {
+    // Remote feature flags without auth: the shared query-ownership hooks stay
+    // emitted, the API context must not import the authenticated subject helper,
+    // and the TanStack route must not depend on the absent protected-route foundation.
+    label: "single/tanstack/postgres/feature-flags-no-auth",
+    config: cfg({
+      mode: "single",
+      framework: "tanstack-start",
+      featureFlags: "posthog",
+      auth: false,
+      email: false,
+      analytics: false,
+    } as Partial<ProjectConfig>),
+  },
 ];
 
-const GLOBAL_PROVIDERS = ["stripe", "paddle", "polar"] as const;
+const GLOBAL_PROVIDERS: readonly string[] = GLOBAL_BILLING_PROVIDERS;
+
+/**
+ * One maximal corner per mode/framework/database: every capability the renderer
+ * can emit at once (deploy, cache, messaging, storage, notifications, jobs, PDF,
+ * email, analytics, feature flags, Agent, i18n, manual payments, Node runtime).
+ * Billing keeps one global provider because production resolution rejects more
+ * than one of Stripe/Paddle/Polar. These corners are the broadest guard against
+ * a capability-specific template regression hidden behind a default config.
+ */
+function maximalConfig(partial: Partial<ProjectConfig>): ProjectConfig {
+  return cfg({
+    preset: "custom",
+    runtime: "node",
+    billing: ["stripe", "chargily", "manual"],
+    features: ["agent", "i18n"],
+    auth: true,
+    api: true,
+    email: true,
+    analytics: true,
+    agent: true,
+    i18n: true,
+    pdf: true,
+    messaging: true,
+    storage: true,
+    notifications: true,
+    featureFlags: "posthog",
+    jobs: true,
+    jobsUserFacingApi: true,
+    cache: "redis",
+    deploy: "docker",
+    ...partial,
+  });
+}
+
+const MAXIMAL_CORNERS: Corner[] = (["monorepo", "single"] as const).flatMap((mode) =>
+  (["nextjs", "tanstack-start"] as const).flatMap((framework) =>
+    (["postgres", "convex"] as const).map((database) => ({
+      label: `${mode}/${framework}/${database}/maximal`,
+      config: maximalConfig({ mode, framework, database }),
+      maximal: true,
+    })),
+  ),
+);
+
+/**
+ * One representative artifact per capability. If a capability flag were
+ * silently dropped by the renderer the maximal config would still "pass" every
+ * structural invariant, so the corner must prove it actually emitted the family.
+ *
+ * The map is keyed by an explicit capability union and typed as a total
+ * `Record`, so adding a capability without its marker is a compile error. Each
+ * entry also carries the config predicate that says whether the capability is
+ * selected; the guard fails when the predicate is true but the artifact is
+ * missing, and the negative control below fails when a marker matches a corner
+ * that selected nothing.
+ */
+const MAXIMAL_CAPABILITY_FIELDS = [
+  "deploy",
+  "cache",
+  "messaging",
+  "storage",
+  "notifications",
+  "jobs",
+  "pdf",
+  "email",
+  "analytics",
+  "agent",
+  "i18n",
+  "manualBilling",
+  "auth",
+  "transport",
+  "featureFlags",
+] as const;
+
+type MaximalCapability = (typeof MAXIMAL_CAPABILITY_FIELDS)[number];
+
+interface CapabilityMarker {
+  readonly pattern: RegExp;
+  readonly selected: (config: ProjectConfig) => boolean;
+}
+
+const MAXIMAL_CAPABILITY_MARKERS: Record<MaximalCapability, CapabilityMarker> = {
+  deploy: { pattern: /(?:^|\/)Dockerfile$/, selected: (config) => config.deploy === "docker" },
+  cache: {
+    pattern: /(?:^|\/)(?:packages\/cache\/|server\/cache\.ts$)/,
+    selected: (config) => config.cache === "redis",
+  },
+  messaging: { pattern: /messaging/, selected: (config) => config.messaging === true },
+  storage: {
+    pattern: /(?:^|\/)(?:features\/storage\/|lib\/storage(?:-server)?\.ts$)/,
+    selected: (config) => config.storage === true,
+  },
+  notifications: {
+    pattern: /(?:^|\/)notifications\//,
+    selected: (config) => config.notifications === true,
+  },
+  jobs: { pattern: /(?:^|\/)jobs?\//, selected: (config) => config.jobs === true },
+  pdf: { pattern: /(?:^|\/)pdf\//, selected: (config) => config.pdf === true },
+  email: {
+    pattern: /(?:^|\/)(?:packages\/email\/|server\/email\/)/,
+    selected: (config) => config.email === true,
+  },
+  analytics: {
+    pattern: /(?:^|\/)(?:packages\/analytics\/|components\/analytics\/index\.ts$)/,
+    selected: (config) => config.analytics === true,
+  },
+  agent: {
+    pattern: /(?:^|\/)agent\/agent\.ts$/,
+    selected: (config) => config.agent === true || config.features.includes("agent"),
+  },
+  i18n: {
+    pattern: /(?:^|\/)i18n(?:\/|\.ts$)/,
+    selected: (config) => config.i18n === true || config.features.includes("i18n"),
+  },
+  manualBilling: {
+    pattern: /(?:^|\/)manual-payments?\//,
+    selected: (config) => config.billing.includes("manual"),
+  },
+  auth: {
+    pattern:
+      /(?:^|\/)(?:lib\/auth-client\.ts|packages\/auth\/src\/index\.ts|server\/auth\/index\.ts)$/,
+    selected: (config) => config.auth === true,
+  },
+  transport: {
+    pattern:
+      /(?:^|\/)(?:packages\/api\/src\/index\.ts|server\/api\/|app\/api\/\[\.\.\.path\]\/route\.ts$)/,
+    selected: (config) => config.api === true,
+  },
+  featureFlags: {
+    pattern: /feature-flags/,
+    selected: (config) => config.featureFlags === "posthog",
+  },
+};
+
 const CORNERS: Corner[] = [
+  ...MAXIMAL_CORNERS,
   ...CORNER_DEFINITIONS.flatMap((corner): Corner[] => {
     const globals = GLOBAL_PROVIDERS.filter((provider) =>
       corner.config.billing?.includes(provider),
@@ -142,15 +326,94 @@ const CORNERS: Corner[] = [
   ),
 ];
 
-const generatedByConfig = new Map<string, TemplateFile[]>();
+interface GeneratedCorner {
+  readonly files: TemplateFile[];
+  readonly plan: GenerationPlan;
+}
 
-function filesFor(config: ProjectConfig): TemplateFile[] {
+const generatedByConfig = new Map<string, GeneratedCorner>();
+
+/**
+ * Map a raw matrix config onto the CLI input shape. `resolveCreateConfig`
+ * normally derives auth/api/email/analytics from the preset and can only turn
+ * them on for saas/frontend, so a corner whose explicit booleans disagree with
+ * the preset is expressed through the custom preset with every boolean passed
+ * explicitly. That keeps the corner's selected capabilities identical while
+ * still exercising the real create resolution.
+ */
+function resolutionInputFor(config: ProjectConfig): CreateResolutionInput {
+  const preset = config.preset ?? "saas";
+  const effective = {
+    auth: config.auth ?? preset === "saas",
+    api: config.api ?? preset === "saas",
+    email: config.email ?? preset === "saas",
+    analytics: config.analytics ?? preset === "saas",
+  };
+  const presetDefault = preset === "saas";
+  const disagrees =
+    preset !== "custom" &&
+    (["auth", "api", "email", "analytics"] as const).some(
+      (key) => config[key] !== undefined && config[key] !== presetDefault,
+    );
+  const effectivePreset = disagrees ? "custom" : preset;
+
+  return {
+    name: config.name,
+    runtime: config.runtime,
+    mode: config.mode,
+    framework: config.framework,
+    billing: config.billing,
+    features: config.features,
+    database: config.database,
+    databaseWasExplicit: true,
+    apps: config.apps,
+    preset: effectivePreset,
+    cache: config.cache ?? "none",
+    deploy: config.deploy ?? "none",
+    withAuth: effective.auth,
+    withApi: effective.api,
+    withEmail: effective.email,
+    withAnalytics: effective.analytics,
+    withAgent: config.agent === true,
+    withI18n: config.i18n === true,
+    withPdf: config.pdf === true,
+    withMessaging: config.messaging === true,
+    withStorage: config.storage === true,
+    withNotifications: config.notifications === true,
+    featureFlags: config.featureFlags === "posthog" ? "posthog" : undefined,
+    withJobs: config.jobs === true,
+  } as CreateResolutionInput;
+}
+
+/**
+ * Run the production chain for one corner: `resolveCreateConfig` ->
+ * `buildProjectGenerationPlan` -> renderers. The legacy `generateProjectFiles`
+ * dispatcher has no production caller; testing it let the matrix pass on output
+ * that create never emits.
+ */
+function cornerFor(config: ProjectConfig): GeneratedCorner {
   const key = JSON.stringify(config);
   const cached = generatedByConfig.get(key);
   if (cached) return cached;
-  const files = generateProjectFiles(config, { dryRun: false });
-  generatedByConfig.set(key, files);
-  return files;
+  const resolution = resolveCreateConfig(resolutionInputFor(config));
+  if (!resolution.ok) {
+    throw new Error(
+      `Matrix corner is not production-valid (${resolution.reason}): ${resolution.message}`,
+    );
+  }
+  const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
+    desiredConfig: resolution.desiredConfig,
+  });
+  const generated: GeneratedCorner = {
+    files: plan.files.map(({ physicalPath, content }) => ({ path: physicalPath, content })),
+    plan,
+  };
+  generatedByConfig.set(key, generated);
+  return generated;
+}
+
+function filesFor(config: ProjectConfig): TemplateFile[] {
+  return cornerFor(config).files;
 }
 
 function posixNormalize(p: string): string {
@@ -180,7 +443,118 @@ function importsOf(content: string): string[] {
   return out;
 }
 
+/**
+ * Every emitted JS/TS module must parse. Templates are assembled as string
+ * arrays, so nothing in the host build typechecks the OUTPUT; this catches the
+ * class of breakage a `toContain` assertion cannot see - unbalanced quotes,
+ * stray braces, a botched interpolation.
+ */
+function parseErrors(files: readonly TemplateFile[]): string[] {
+  const broken: string[] = [];
+  for (const file of files) {
+    if (!PARSEABLE_EXT.test(file.path)) continue;
+    const result = parseSync(file.path, file.content);
+    if (result.errors.length > 0) {
+      broken.push(`${file.path}: ${result.errors[0]?.message ?? "parse error"}`);
+    }
+  }
+  return broken;
+}
+
 const CODE_EXT = /\.(ts|tsx)$/;
+/** JS-family modules are emitted too: .mjs deploy scripts, .js Convex bootstrap files. */
+const PARSEABLE_EXT = /\.(?:[cm]?[jt]sx?)$/;
+
+/** Online billing providers, derived from the provider -> SDK package SSOT. */
+const ONLINE_BILLING_PROVIDERS: readonly string[] = Object.keys(BILLING_PROVIDER_PACKAGES);
+
+function packageScope(packageName: string): string | undefined {
+  return packageName.startsWith("@")
+    ? packageName.slice(0, packageName.indexOf("/") + 1)
+    : undefined;
+}
+
+/**
+ * Every SDK a provider can import, derived from the SSOT plus the version
+ * catalog: a scoped provider owns all catalog packages in its scope (Paddle:
+ * node-sdk + js, Polar: sdk + nextjs). A provider missing from the SSOT is a
+ * hard failure, never "imports nothing".
+ */
+const BILLING_SDK_IMPORTS: Record<string, readonly string[]> = Object.fromEntries(
+  Object.entries(BILLING_PROVIDER_PACKAGES).map(([provider, packageName]) => {
+    const scope = packageScope(packageName);
+    const packages = Object.keys(billingVersions).filter(
+      (candidate) =>
+        candidate === packageName || (scope !== undefined && candidate.startsWith(scope)),
+    );
+    if (!packages.includes(packageName)) {
+      throw new Error(`Version catalog is missing the ${provider} SDK ${packageName}`);
+    }
+    return [provider, packages];
+  }),
+);
+
+function billingSdkImports(provider: string): readonly string[] {
+  const packages = BILLING_SDK_IMPORTS[provider];
+  if (!packages) {
+    throw new Error(
+      `Unknown billing provider ${JSON.stringify(provider)}: add it to BILLING_PROVIDER_PACKAGES`,
+    );
+  }
+  return packages;
+}
+
+/** Provider-owned file names: providers/<p>.ts, providers/<p>/, webhooks/<p>, <p>-panel.tsx. */
+function providerModulePaths(files: TemplateFile[], provider: string): string[] {
+  return files
+    .filter((file) =>
+      file.path
+        .split("/")
+        .some(
+          (segment) =>
+            segment === provider ||
+            segment.startsWith(`${provider}.`) ||
+            segment.startsWith(`${provider}-`),
+        ),
+    )
+    .map((file) => file.path);
+}
+
+function providerSdkImporters(files: TemplateFile[], provider: string): string[] {
+  const packages = billingSdkImports(provider);
+  return files
+    .filter((file) => CODE_EXT.test(file.path))
+    .filter((file) =>
+      importsOf(file.content).some((specifier) =>
+        packages.some(
+          (packageName) => specifier === packageName || specifier.startsWith(`${packageName}/`),
+        ),
+      ),
+    )
+    .map((file) => file.path);
+}
+
+/**
+ * Next.js App Router artifacts. Deliberately narrow: a TanStack project may
+ * legitimately ship `packages/config/src/next.ts`, a `nextjs.json` tooling
+ * preset, or an oRPC `middleware/auth.ts`, so a bare "next"/"middleware" match
+ * would be a false positive.
+ */
+const NEXT_APP_ROUTER_ARTIFACT =
+  /(?:^|\/)app\/(?:.*\/)?(?:route|page|layout|template|loading|error|global-error|not-found)\.(?:ts|tsx)$/;
+const NEXT_CONFIG_ARTIFACT = /(?:^|\/)next\.config\.(?:ts|js|mjs|cjs)$/;
+const NEXT_ROOT_MIDDLEWARE = /^(?:apps\/[^/]+\/)?(?:src\/)?middleware\.ts$/;
+
+function nextOnlyArtifacts(files: TemplateFile[]): string[] {
+  return files
+    .filter(
+      (file) =>
+        NEXT_APP_ROUTER_ARTIFACT.test(file.path) ||
+        NEXT_CONFIG_ARTIFACT.test(file.path) ||
+        NEXT_ROOT_MIDDLEWARE.test(file.path),
+    )
+    .map((file) => file.path);
+}
 
 function parserExtension(path: string): string {
   if (path.endsWith(".d.ts")) return ".d.ts";
@@ -243,14 +617,72 @@ function aliasRootForFile(path: string, config: ProjectConfig): string | undefin
   return path.startsWith("src/") ? "src" : undefined;
 }
 
+/**
+ * Resolve every `@/` import against the emitted tree and report how many were
+ * actually examined. The count matters: a broken alias-root mapping would make
+ * the scan silently check nothing while still returning no unresolved imports.
+ */
+function aliasImportScan(
+  files: TemplateFile[],
+  config: ProjectConfig,
+): { unresolved: string[]; examined: number } {
+  const byPath = new Map(files.map((file) => [file.path, file.content]));
+  const unresolved: string[] = [];
+  let examined = 0;
+
+  for (const f of files) {
+    if (!CODE_EXT.test(f.path)) continue;
+    const root = aliasRootForFile(f.path, config);
+    if (!root) continue;
+    for (const spec of importsOf(f.content)) {
+      if (!spec.startsWith("@/")) continue;
+      examined += 1;
+      // Vite's asset query changes the imported value, not the source file.
+      const target = `${root}/${spec.slice(2).replace(/\?(?:url|raw)$/, "")}`;
+      const candidates = [
+        target,
+        `${target}.ts`,
+        `${target}.tsx`,
+        `${target}.css`,
+        `${target}/index.ts`,
+        `${target}/index.tsx`,
+        // ESM specifiers write `.js` for a `.ts` source.
+        target.replace(/\.js$/, ".ts"),
+        target.replace(/\.js$/, ".tsx"),
+      ];
+      if (!candidates.some((candidate) => byPath.has(candidate))) {
+        unresolved.push(`${f.path} -> ${spec}`);
+      }
+    }
+  }
+  return { unresolved, examined };
+}
+
 describe("generation matrix — structural invariants across every mode/framework/database corner", () => {
-  for (const { label, config } of CORNERS) {
+  for (const { label, config, maximal } of CORNERS) {
     describe(label, () => {
       const files = filesFor(config);
       const byPath = new Map(files.map((f) => [f.path, f.content]));
 
       it("emits files", () => {
         expect(files.length).toBeGreaterThan(10);
+      });
+
+      it("maximal corner emits every capability family", () => {
+        if (!maximal) return;
+        const paths = files.map((file) => file.path);
+        const unexercised = MAXIMAL_CAPABILITY_FIELDS.filter(
+          (capability) => !MAXIMAL_CAPABILITY_MARKERS[capability].selected(config),
+        );
+        // The maximal config is supposed to select every capability the guard
+        // knows about; otherwise the marker silently guards nothing.
+        expect(unexercised).toEqual([]);
+        const missing = MAXIMAL_CAPABILITY_FIELDS.filter(
+          (capability) =>
+            MAXIMAL_CAPABILITY_MARKERS[capability].selected(config) &&
+            !paths.some((path) => MAXIMAL_CAPABILITY_MARKERS[capability].pattern.test(path)),
+        );
+        expect(missing).toEqual([]);
       });
 
       it("pins the eve undici override exactly when Agent is enabled", () => {
@@ -294,20 +726,8 @@ describe("generation matrix — structural invariants across every mode/framewor
         }
       });
 
-      it("every emitted TS/TSX file parses", () => {
-        // Templates are assembled as string arrays, so nothing in the host build
-        // typechecks the OUTPUT. Parsing each generated file catches the class of
-        // breakage a `toContain` assertion cannot see — unbalanced quotes, stray
-        // braces, a botched interpolation.
-        const broken: string[] = [];
-        for (const f of files) {
-          if (!CODE_EXT.test(f.path)) continue;
-          const result = parseSync(f.path, f.content);
-          if (result.errors.length > 0) {
-            broken.push(`${f.path}: ${result.errors[0]?.message ?? "parse error"}`);
-          }
-        }
-        expect(broken).toEqual([]);
+      it("every emitted TS/TSX/JS-family file parses", () => {
+        expect(parseErrors(files)).toEqual([]);
       });
 
       it("every relative import resolves to an emitted file", () => {
@@ -319,33 +739,11 @@ describe("generation matrix — structural invariants across every mode/framewor
         // @/components/ui/* and @/lib/utils that were never generated (webUiFiles()
         // was only wired into the Next.js composer), so the whole app failed with
         // TS2307 — invisible until a real install + typecheck.
-        const unresolved: string[] = [];
-
-        for (const f of files) {
-          if (!CODE_EXT.test(f.path)) continue;
-          const root = aliasRootForFile(f.path, config);
-          if (!root) continue;
-          for (const spec of importsOf(f.content)) {
-            if (!spec.startsWith("@/")) continue;
-            // Vite's asset query changes the imported value, not the source file.
-            const target = `${root}/${spec.slice(2).replace(/\?(?:url|raw)$/, "")}`;
-            const candidates = [
-              target,
-              `${target}.ts`,
-              `${target}.tsx`,
-              `${target}.css`,
-              `${target}/index.ts`,
-              `${target}/index.tsx`,
-              // ESM specifiers write `.js` for a `.ts` source.
-              target.replace(/\.js$/, ".ts"),
-              target.replace(/\.js$/, ".tsx"),
-            ];
-            if (!candidates.some((c) => byPath.has(c))) {
-              unresolved.push(`${f.path} -> ${spec}`);
-            }
-          }
-        }
+        const { unresolved, examined } = aliasImportScan(files, config);
         expect(unresolved).toEqual([]);
+        // Without this, a broken alias-root mapping would make the invariant
+        // check nothing and still pass.
+        expect(examined, "alias scan examined no imports").toBeGreaterThan(0);
       });
 
       it("does not import the eve SDK unless the Agent capability is enabled", () => {
@@ -359,8 +757,9 @@ describe("generation matrix — structural invariants across every mode/framewor
         }
       });
 
-      it("TanStack Start apps contain no Next.js route handlers or next imports", () => {
+      it("TanStack Start apps contain no Next.js route handlers, config, or next imports", () => {
         if (config.framework !== "tanstack-start") return;
+        expect(nextOnlyArtifacts(files)).toEqual([]);
         const nextImporters = files
           .filter((f) => CODE_EXT.test(f.path))
           .filter((f) => importsOf(f.content).some((s) => s === "next" || s.startsWith("next/")))
@@ -372,54 +771,109 @@ describe("generation matrix — structural invariants across every mode/framewor
         // `types: ["node"]` without a matching @types/node dependency fails the
         // generated typecheck with TS2688 — invisible to the host build, and only
         // surfaced by a real `bun install` + `turbo run typecheck`.
-        const TYPE_PACKAGE: Record<string, string> = {
-          node: "@types/node",
-          react: "@types/react",
-          "react-dom": "@types/react-dom",
-          pg: "@types/pg",
-        };
         const problems: string[] = [];
+        // A type reference resolves either through @types/<name> or through a
+        // package that ships its own declarations (bun-types, vite/client,
+        // expo/types). Both candidates are accepted; neither being declared is
+        // the failure.
+        const requiredPackages = (typeName: string): string[] => {
+          const [head, second] = typeName.split("/");
+          if (head === undefined || head === "") return [];
+          if (head.startsWith("@") && second !== undefined) {
+            // Scoped references resolve to the package itself or the flattened
+            // @types/scope__name convention.
+            return [`${head}/${second}`, `@types/${head.slice(1)}__${second}`];
+          }
+          return [`@types/${head}`, head];
+        };
 
         for (const f of files) {
-          if (!f.path.endsWith("/tsconfig.json")) continue;
+          if (f.path !== "tsconfig.json" && !f.path.endsWith("/tsconfig.json")) continue;
           const dir = dirOf(f.path);
-          const manifest = byPath.get(`${dir}/package.json`);
+          const manifestPath = dir === "" ? "package.json" : `${dir}/package.json`;
+          const manifest = byPath.get(manifestPath);
           if (!manifest) continue;
 
-          let types: unknown;
-          let deps: Record<string, string> = {};
+          let tsconfig: { compilerOptions?: { types?: unknown } };
           try {
-            types = JSON.parse(f.content)?.compilerOptions?.types;
-            const pkg = JSON.parse(manifest);
-            deps = { ...pkg.dependencies, ...pkg.devDependencies };
-          } catch {
+            // tsconfig is JSONC; a real parse error must fail the invariant, not
+            // silently skip the file.
+            tsconfig = Bun.JSONC.parse(f.content) as typeof tsconfig;
+          } catch (error) {
+            problems.push(
+              `${f.path}: malformed tsconfig JSON (${error instanceof Error ? error.message : String(error)})`,
+            );
             continue;
           }
-          if (!Array.isArray(types)) continue;
+          let pkg: {
+            dependencies?: Record<string, string>;
+            devDependencies?: Record<string, string>;
+          };
+          try {
+            pkg = JSON.parse(manifest) as typeof pkg;
+          } catch (error) {
+            problems.push(
+              `${manifestPath}: malformed package manifest (${error instanceof Error ? error.message : String(error)})`,
+            );
+            continue;
+          }
 
+          const types = tsconfig.compilerOptions?.types;
+          if (types === undefined) continue;
+          if (!Array.isArray(types)) {
+            problems.push(`${f.path}: compilerOptions.types must be an array`);
+            continue;
+          }
+          const deps = { ...pkg.dependencies, ...pkg.devDependencies };
           for (const t of types as string[]) {
-            // bun-types is the package name itself, not an @types/* alias.
-            const required = t === "bun-types" ? "bun-types" : TYPE_PACKAGE[t];
-            if (!required) continue;
-            if (!deps[required]) {
-              problems.push(`${dir} declares types:["${t}"] but does not depend on ${required}`);
+            const candidates = requiredPackages(t);
+            if (!candidates.some((candidate) => deps[candidate])) {
+              problems.push(
+                `${dir || "."} declares types:["${t}"] but depends on none of ${candidates.join(", ")}`,
+              );
             }
           }
         }
         expect(problems).toEqual([]);
       });
 
-      it("does not emit billing provider code for providers that were not selected", () => {
-        const notSelected = (["stripe", "chargily", "paddle", "polar"] as const).filter(
-          (p) => !config.billing.includes(p),
+      it("does not emit or import billing provider code for unselected providers", () => {
+        const notSelected = ONLINE_BILLING_PROVIDERS.filter(
+          (provider) => !config.billing.includes(provider),
         );
         for (const provider of notSelected) {
-          const webhook = files.find((f) => f.path.includes(`webhooks/${provider}`));
-          expect(webhook, `unselected ${provider} webhook leaked`).toBeUndefined();
+          expect(
+            providerModulePaths(files, provider),
+            `unselected ${provider} modules leaked`,
+          ).toEqual([]);
+          expect(
+            providerSdkImporters(files, provider),
+            `unselected ${provider} SDK imported`,
+          ).toEqual([]);
         }
       });
     });
   }
+
+  it("capability markers do not match a capability-free corner", () => {
+    // Negative control for the marker map: a marker that matches even when the
+    // capability is unselected would keep "maximal emits every family" green
+    // after the renderer dropped that family.
+    const paths = filesFor(
+      cfg({
+        preset: "frontend",
+        database: "none",
+        auth: false,
+        api: false,
+        email: false,
+        analytics: false,
+      } as Partial<ProjectConfig>),
+    ).map((file) => file.path);
+    const falsePositives = MAXIMAL_CAPABILITY_FIELDS.filter((capability) =>
+      paths.some((path) => MAXIMAL_CAPABILITY_MARKERS[capability].pattern.test(path)),
+    );
+    expect(falsePositives).toEqual([]);
+  });
 
   it("keeps hosted desktop Convex imports behind the application-owned client adapter", () => {
     const files = filesFor(cfg({ database: "convex", apps: ["web", "desktop"], messaging: true }));
@@ -481,8 +935,10 @@ describe("generation matrix — structural invariants across every mode/framewor
       "RESEND_API_KEY",
     ];
 
+    let declaredSelfIssued = 0;
     for (const { label, config } of CORNERS) {
-      const envLocal = filesFor(config).find((f) => f.path === ".env.local")?.content ?? "";
+      const { files: cornerFiles, plan } = cornerFor(config);
+      const envLocal = cornerFiles.find((f) => f.path === ".env.local")?.content ?? "";
       if (!envLocal) continue;
       for (const key of vendorKeys) {
         const match = new RegExp(`^${key}=(.*)$`, "m").exec(envLocal);
@@ -491,10 +947,158 @@ describe("generation matrix — structural invariants across every mode/framewor
           /^(REPLACE_WITH|pk_test_REPLACE|pdl_ntf_REPLACE|phc_REPLACE)/,
         );
       }
-      // Self-issued secrets are still genuinely minted.
-      const authSecret = /^BETTER_AUTH_SECRET=(.*)$/m.exec(envLocal)?.[1] ?? "";
-      expect(authSecret.length, `${label}: auth secret must be generated`).toBeGreaterThan(20);
-      expect(authSecret.startsWith("REPLACE_WITH")).toBe(false);
+      // The plan never materializes secrets: a self-issued value stays a
+      // placeholder and the minting operation is declared for the
+      // post-verification materialization step. A real-looking value here would
+      // be an invented credential.
+      const selfIssuedKeys = [
+        "BETTER_AUTH_SECRET",
+        "POSTGRES_PASSWORD",
+        "NOTIFICATION_TOKEN_ENCRYPTION_KEY",
+        "HARNESS_INTERNAL_AUTH_SECRET",
+      ];
+      for (const key of selfIssuedKeys) {
+        const value = new RegExp(`^${key}=(.*)$`, "m").exec(envLocal)?.[1];
+        if (!value) continue;
+        declaredSelfIssued += 1;
+        expect(value, `${label}: ${key} must be a plan placeholder`).toStartWith("REPLACE_WITH");
+        expect(
+          plan.secrets.some(
+            (operation) =>
+              operation.kind === "generate-self-issued" && operation.environmentKey === key,
+          ),
+          `${label}: ${key} must be declared as a self-issued secret operation`,
+        ).toBe(true);
+      }
     }
+    expect(declaredSelfIssued, "no corner emitted a self-issued secret").toBeGreaterThan(0);
+  });
+
+  it("@/ alias scan flags a missing module (negative control)", () => {
+    const synthetic: TemplateFile[] = [
+      {
+        path: "apps/web/src/control.ts",
+        content: 'import { missing } from "@/definitely-not-emitted";',
+      },
+    ];
+    const { unresolved, examined } = aliasImportScan(synthetic, cfg({}));
+    expect(examined).toBe(1);
+    expect(unresolved).toEqual(["apps/web/src/control.ts -> @/definitely-not-emitted"]);
+  });
+
+  it("Next-only artifact detector matches route shapes and ignores look-alikes", () => {
+    const synthetic: TemplateFile[] = [
+      { path: "apps/web/src/app/dashboard/page.tsx", content: "" },
+      { path: "apps/web/src/app/api/health/route.ts", content: "" },
+      { path: "apps/web/next.config.ts", content: "" },
+      { path: "apps/web/src/middleware.ts", content: "" },
+      // Legitimate in a TanStack project: config entrypoint, tooling preset,
+      // and an oRPC middleware module.
+      { path: "packages/config/src/next.ts", content: "" },
+      { path: "packages/typescript-config/nextjs.json", content: "" },
+      { path: "packages/api/src/middleware/auth.ts", content: "" },
+    ];
+    expect(nextOnlyArtifacts(synthetic)).toEqual([
+      "apps/web/src/app/dashboard/page.tsx",
+      "apps/web/src/app/api/health/route.ts",
+      "apps/web/next.config.ts",
+      "apps/web/src/middleware.ts",
+    ]);
+  });
+});
+
+const PRODUCTION_INPUT_BASE: CreateResolutionInput = {
+  name: "production-path",
+  runtime: "bun",
+  mode: "monorepo",
+  framework: "nextjs",
+  billing: [],
+  features: [],
+  database: "postgres",
+  databaseWasExplicit: true,
+  apps: ["web"],
+  preset: "saas",
+  cache: "none",
+  deploy: "none",
+};
+
+/**
+ * The corner matrix above already follows the production chain through
+ * `resolveCreateConfig`. These corners additionally pin representative
+ * fully-resolved inputs (messaging, jobs, storage, PDF, notifications) and
+ * re-check the structural invariants on the resulting plan.
+ */
+const PRODUCTION_CORNERS: ReadonlyArray<{ label: string; input: CreateResolutionInput }> = [
+  {
+    label: "monorepo/nextjs/postgres",
+    input: { ...PRODUCTION_INPUT_BASE, billing: ["stripe"], withMessaging: true, withJobs: true },
+  },
+  {
+    label: "monorepo/tanstack-start/convex",
+    input: {
+      ...PRODUCTION_INPUT_BASE,
+      framework: "tanstack-start",
+      database: "convex",
+      billing: ["polar"],
+      withMessaging: true,
+      withStorage: true,
+    },
+  },
+  {
+    label: "single/nextjs/postgres",
+    input: { ...PRODUCTION_INPUT_BASE, mode: "single", billing: ["stripe"], withPdf: true },
+  },
+  {
+    label: "single/tanstack-start/convex",
+    input: {
+      ...PRODUCTION_INPUT_BASE,
+      mode: "single",
+      framework: "tanstack-start",
+      database: "convex",
+      runtime: "node",
+      billing: ["paddle"],
+      withNotifications: true,
+    },
+  },
+];
+
+describe("production create path", () => {
+  for (const { label, input } of PRODUCTION_CORNERS) {
+    it(`${label} resolves, compiles a plan, and keeps the structural invariants`, () => {
+      const resolution = resolveCreateConfig(input);
+      expect(resolution.ok, resolution.ok ? "" : resolution.message).toBe(true);
+      if (!resolution.ok) return;
+
+      const plan = buildProjectGenerationPlan(resolution.resolvedConfig, {
+        desiredConfig: resolution.desiredConfig,
+      });
+      const files: TemplateFile[] = plan.files.map(({ physicalPath, content }) => ({
+        path: physicalPath,
+        content,
+      }));
+
+      expect(plan.projectConfigHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(plan.planHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(new Set(files.map((file) => file.path)).size).toBe(files.length);
+      expect(files.length).toBeGreaterThan(10);
+      expect(unresolvedRelativeImports(files)).toEqual([]);
+      const alias = aliasImportScan(files, resolution.config);
+      expect(alias.unresolved).toEqual([]);
+      expect(alias.examined, "alias scan examined no imports").toBeGreaterThan(0);
+
+      expect(parseErrors(files)).toEqual([]);
+    });
+  }
+
+  it("documents that multiple global billing providers are not production-valid", () => {
+    // The matrix splits multi-global billing into per-provider corners (and the
+    // maximal corners keep one global provider), but create must reject more
+    // than one of Stripe/Paddle/Polar.
+    const resolution = resolveCreateConfig({
+      ...PRODUCTION_INPUT_BASE,
+      billing: ["stripe", "paddle", "polar"],
+    });
+    expect(resolution.ok).toBe(false);
+    if (!resolution.ok) expect(resolution.reason).toBe("addon-combination-invalid");
   });
 });

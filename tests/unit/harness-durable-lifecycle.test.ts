@@ -108,9 +108,9 @@ describe("Harness server-authoritative admission lifecycle", () => {
       expect(sourceFrom(files, `${root}/features/agent/queries.ts`)).toContain(
         'useEveAgent({ host: "/api/agent" })',
       );
-      expect(sourceFrom(files, ".env.local")).toContain(
-        "EVE_NEXT_PRODUCTION_ORIGIN=http://127.0.0.1:4274",
-      );
+      const localEnv = sourceFrom(files, ".env.local");
+      expect(localEnv).toContain("EVE_NEXT_PRODUCTION_ORIGIN=\n");
+      expect(localEnv).toContain("EVE_NEXT_PRODUCTION_PORT=4274");
       const manifestPath = mode === "monorepo" ? "apps/harness/package.json" : "package.json";
       const manifest = JSON.parse(sourceFrom(files, manifestPath)) as {
         scripts: Record<string, string>;

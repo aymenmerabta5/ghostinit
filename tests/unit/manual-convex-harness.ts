@@ -103,6 +103,9 @@ export function manualConvexHarness() {
       async take(limit: number) {
         return matching().slice(0, limit);
       },
+      async collect() {
+        return matching();
+      },
       async first() {
         return matching()[0] ?? null;
       },
@@ -197,7 +200,7 @@ export function manualConvexHarness() {
         },
       },
     },
-    "requireActor,requireAdminActor",
+    "requireActor,requireAdminActor,isAdminRole",
   );
   const retention = execute(
     convexManualRetentionContent(),

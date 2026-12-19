@@ -2,7 +2,7 @@
  * Paddle customer creation.
  */
 import type { CreateCustomerInput, CreateCustomerOutput } from "../interface.js";
-import { getPaddleClient, type PaddleConfig } from "./client.js";
+import { getPaddleClient, type PaddleConfig, type PaddleCustomer } from "./client.js";
 import { requirePaddleResponseString } from "./mappers.js";
 
 export async function createPaddleCustomer(
@@ -24,7 +24,15 @@ export async function createPaddleCustomer(
   }
 
   const findExisting = async () => {
-    const page = await paddle.customers.list({ email: [input.email] }).next();
+    // A retry must reconcile across every page, not only the first one, or a
+    // customer created by the previous attempt can be missed and duplicated.
+    const collection = paddle.customers.list({ email: [input.email] });
+    const page: PaddleCustomer[] = [];
+    let pages = 0;
+    do {
+      page.push(...(await collection.next()));
+      pages += 1;
+    } while (collection.hasMore && pages < 20);
     if (!actorId) return page.find((candidate) => candidate.email === input.email);
 
     const owned = page.find((candidate) => providerOwner(candidate) === actorId);

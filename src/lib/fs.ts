@@ -1,4 +1,4 @@
-// @allow-long 1352: path-safe staging, read dependencies, atomic rename, CAS rollback, and stale-staging GC share one transaction boundary
+// @allow-long 1787: path-safe staging, read dependencies, atomic rename, CAS rollback, and stale staging/rollback GC and inspection share one transaction boundary
 /**
  * Transactional filesystem helpers.
  *
@@ -24,6 +24,14 @@ import type { Dirent } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { STAGING_SUFFIX, STAGING_TTL_MS } from "./constants.js";
+
+/** Crash-recovery layout of the private quarantine directory used during commit. */
+const ROLLBACK_CONTAINER_PREFIX = ".ghostinit-rollback-";
+const ROLLBACK_MANIFEST_FILE = "target";
+const ROLLBACK_DISPLACED_FILE = "displaced";
+const ROLLBACK_REPLACEMENT_FILE = "replacement";
+const ROLLBACK_CONTAINER_PATTERN =
+  /^\.ghostinit-rollback-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type FileOperation =
   | {
@@ -78,6 +86,33 @@ export interface FailedRollbackResult {
 export interface FsSafetyDiagnostics {
   pathValidations: number;
   realpathCalls: number;
+}
+
+export interface StaleRollbackCleanup {
+  /** Containers whose captured bytes were put back at their original path. */
+  recovered: string[];
+  /** Containers that held no unique bytes and were removed. */
+  removed: string[];
+  /** Containers left untouched because ownership or contents are ambiguous. */
+  unrecovered: string[];
+}
+
+/**
+ * Read-only description of one crash-recovery container. Produced by
+ * {@link FsTransaction.inspectRollbackContainers}, which never restores or
+ * removes anything.
+ */
+export interface RollbackContainerReport {
+  /** Project-relative container path. */
+  path: string;
+  /** Original target recorded in the manifest, when it is safe to report. */
+  targetPath?: string;
+  /** Entries currently held by the container. */
+  entries: string[];
+  /** Milliseconds since the container was last modified. */
+  ageMs: number;
+  /** Whether automatic recovery would treat the container as stale. */
+  stale: boolean;
 }
 
 /**
@@ -194,6 +229,143 @@ export class FsTransaction {
     return { removed };
   }
 
+  /**
+   * Recover rollback containers left behind by a crashed process. The target
+   * manifest is written before the original entry is moved, so a crash between
+   * quarantine and install no longer strands the only copy. Stale containers
+   * are restored only while the original path is absent (an atomic
+   * create-if-absent hard link), never over bytes written afterwards.
+   */
+  async cleanupStaleRollback(): Promise<StaleRollbackCleanup> {
+    const recovered: string[] = [];
+    const removed: string[] = [];
+    const unrecovered: string[] = [];
+    const now = Date.now();
+    let containers: string[];
+    try {
+      containers = await this.recursiveFindRollback(this.root);
+    } catch {
+      return { recovered, removed, unrecovered };
+    }
+    for (const containerPath of containers) {
+      try {
+        const container = await this.assertSafePath(containerPath);
+        const info = await lstat(container);
+        if (!info.isDirectory() || info.isSymbolicLink()) continue;
+        if (now - info.mtimeMs <= STAGING_TTL_MS) continue;
+        const outcome = await this.recoverRollbackContainer(containerPath);
+        if (outcome === "recovered") recovered.push(containerPath);
+        else if (outcome === "removed") removed.push(containerPath);
+        else unrecovered.push(containerPath);
+      } catch {
+        unrecovered.push(containerPath);
+      }
+    }
+    return { recovered, removed, unrecovered };
+  }
+
+  /**
+   * Read-only view of crash-recovery containers. Unlike cleanupStaleRollback,
+   * this never restores or removes anything, so a read-only command can report
+   * stranded originals before the TTL-based opportunistic recovery runs.
+   */
+  async inspectRollbackContainers(): Promise<RollbackContainerReport[]> {
+    const reports: RollbackContainerReport[] = [];
+    let containers: string[];
+    try {
+      containers = await this.recursiveFindRollback(this.root);
+    } catch {
+      return reports;
+    }
+    const now = Date.now();
+    for (const containerPath of containers) {
+      try {
+        const container = await this.assertSafePath(containerPath);
+        const info = await lstat(container);
+        if (!info.isDirectory() || info.isSymbolicLink()) continue;
+        const entries = await readdir(container, { withFileTypes: true });
+        const manifest = await this.readDiskFile(
+          `${containerPath}/${ROLLBACK_MANIFEST_FILE}`,
+        ).catch(() => undefined);
+        let targetPath: string | undefined;
+        if (manifest !== undefined) {
+          const candidate = manifest.toString("utf8").trim();
+          try {
+            this.toAbsolute(candidate);
+            if (candidate !== containerPath && !candidate.startsWith(`${containerPath}/`)) {
+              targetPath = candidate;
+            }
+          } catch {
+            // An unsafe manifest target is not reported as a recovery hint.
+          }
+        }
+        const ageMs = now - info.mtimeMs;
+        reports.push({
+          path: containerPath,
+          ...(targetPath === undefined ? {} : { targetPath }),
+          entries: entries.map((entry) => entry.name).sort(),
+          ageMs,
+          stale: ageMs > STAGING_TTL_MS,
+        });
+      } catch {
+        // A container behind a swapped link is not a trustworthy report.
+      }
+    }
+    return reports;
+  }
+
+  private async recursiveFindRollback(dir: string): Promise<string[]> {
+    const results: string[] = [];
+    let entries: Dirent<string>[];
+    try {
+      await this.assertSafeDirectory(dir);
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return results;
+    }
+    for (const entry of entries) {
+      const abs = join(dir, entry.name);
+      let info: Awaited<ReturnType<typeof lstat>>;
+      try {
+        info = await lstat(abs);
+      } catch {
+        continue;
+      }
+      if (entry.isSymbolicLink() || info.isSymbolicLink()) continue;
+
+      const relPath = relative(this.root, abs).split(sep).join("/");
+      if (info.isDirectory() && ROLLBACK_CONTAINER_PATTERN.test(entry.name)) {
+        try {
+          await this.assertSafePath(relPath);
+          results.push(relPath);
+        } catch {
+          // A container behind a swapped link is not trustworthy cleanup.
+        }
+        continue;
+      }
+      if (this.isExcludedCleanupDirectory(entry.name)) continue;
+      // Never descend into staging-looking or rollback-looking directories:
+      // they are transaction-private, not project content.
+      if (info.isDirectory() && entry.name.includes(STAGING_SUFFIX)) continue;
+      if (info.isDirectory()) {
+        results.push(...(await this.recursiveFindRollback(abs)));
+      }
+    }
+    return results;
+  }
+
+  private isExcludedCleanupDirectory(name: string): boolean {
+    return (
+      name === "node_modules" ||
+      name === ".git" ||
+      name === ".next" ||
+      name === "dist" ||
+      name === ".output" ||
+      name === ".vercel" ||
+      name === ".turbo"
+    );
+  }
+
   private async recursiveFindStaging(dir: string): Promise<string[]> {
     const results: string[] = [];
     let entries: Dirent<string>[];
@@ -234,15 +406,7 @@ export class FsTransaction {
       if (info.isDirectory() && entry.name.includes(STAGING_SUFFIX)) {
         continue;
       }
-      if (
-        entry.name === "node_modules" ||
-        entry.name === ".git" ||
-        entry.name === ".next" ||
-        entry.name === "dist" ||
-        entry.name === ".output" ||
-        entry.name === ".vercel" ||
-        entry.name === ".turbo"
-      ) {
+      if (this.isExcludedCleanupDirectory(entry.name)) {
         continue;
       }
       if (info.isDirectory()) {
@@ -368,7 +532,14 @@ export class FsTransaction {
       } catch (error) {
         if ((error as { code?: string })?.code !== "ENOENT") throw error;
         const parent = dirname(deepestExisting);
-        if (parent === deepestExisting || !this.isContained(this.root, parent)) {
+        if (parent === deepestExisting) {
+          throw new Error(`Path escapes the canonical project root: ${relPath}`);
+        }
+        if (!this.isContained(this.root, parent)) {
+          // The climb reached the project root and it does not exist yet. That
+          // is an empty tree, not an escape: reads report absence and commit
+          // creates the root before re-validating the chain.
+          if (deepestExisting === this.root) return absPath;
           throw new Error(`Path escapes the canonical project root: ${relPath}`);
         }
         deepestExisting = parent;
@@ -443,10 +614,18 @@ export class FsTransaction {
     if (this.pendingWrites.has(relPath)) {
       return true;
     }
+    // The overlay is the transaction's view of the tree: a staged delete hides
+    // the on-disk bytes from later reads in the same transaction.
+    if (this.pendingDeletes.has(relPath)) {
+      return false;
+    }
     return (await this.readDiskFile(relPath)) !== undefined;
   }
 
   async readText(relPath: string): Promise<string | undefined> {
+    if (this.pendingDeletes.has(relPath)) {
+      return undefined;
+    }
     const pending = this.pendingWrites.get(relPath);
     if (pending) {
       return pending.content;
@@ -509,6 +688,20 @@ export class FsTransaction {
 
     const existingPending = this.pendingWrites.get(relPath);
     if (existingPending) {
+      // A prior unguarded write() must not bypass this call's expected-content
+      // contract: the guard is checked against the bytes captured on staging,
+      // exactly as it would be for a first read from disk.
+      if (enforceExpected) {
+        const mismatch =
+          expectedPreviousContent === null
+            ? !existingPending.wasCreated
+            : existingPending.wasCreated ||
+              existingPending.previousContent === undefined ||
+              existingPending.previousContent.toString("utf8") !== expectedPreviousContent;
+        if (mismatch) {
+          throw new Error(`File changed before it could be staged: ${relPath}`);
+        }
+      }
       if (existingPending.content === content) {
         return;
       }
@@ -560,7 +753,17 @@ export class FsTransaction {
     if (this.pendingWrites.has(relPath)) {
       throw new Error(`Path is already staged for writing: ${relPath}`);
     }
-    if (this.pendingDeletes.has(relPath)) return;
+    if (this.pendingDeletes.has(relPath)) {
+      // An earlier unguarded delete() must not bypass this call's expected-content
+      // contract: validate the bytes captured on staging exactly as stageWrite does.
+      if (
+        enforceExpected &&
+        this.pendingDeletes.get(relPath)!.toString("utf8") !== expectedPreviousContent
+      ) {
+        throw new Error(`File changed before it could be staged: ${relPath}`);
+      }
+      return;
+    }
     const content = await this.readDiskFile(relPath);
     if (
       enforceExpected &&
@@ -723,6 +926,26 @@ export class FsTransaction {
     return error instanceof Error ? error.message : String(error);
   }
 
+  /**
+   * Flush a directory entry after a rename/link/unlink. POSIX requires this for
+   * the crash-recovery ordering (a synced file is not durable until its name
+   * is); Windows has no directory handle, so ordering there is best-effort. A
+   * filesystem that rejects directory fsync does not turn an already completed
+   * data operation into a failure.
+   */
+  private async syncDirectory(absDir: string): Promise<void> {
+    if (process.platform === "win32") return;
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      handle = await open(absDir, "r");
+      await handle.sync();
+    } catch {
+      // Durability is best-effort on filesystems without directory fsync.
+    } finally {
+      await handle?.close().catch(() => undefined);
+    }
+  }
+
   private rollbackFailureFor(
     operation: FileOperation,
     reason: RollbackFailureReason,
@@ -749,24 +972,157 @@ export class FsTransaction {
   private rollbackContainerPath(relPath: string): string {
     const slash = relPath.lastIndexOf("/");
     const parent = slash < 0 ? "" : relPath.slice(0, slash);
-    const name = `.ghostinit-rollback-${randomUUID()}`;
+    const name = `${ROLLBACK_CONTAINER_PREFIX}${randomUUID()}`;
     return parent ? `${parent}/${name}` : name;
   }
 
-  private async quarantineCurrentFile(relPath: string): Promise<QuarantinedFile> {
+  /**
+   * Create the private quarantine directory and record the original target
+   * path before any entry is moved. A later process can then put the displaced
+   * bytes back instead of finding an anonymous `displaced` file. The directory
+   * entry and its synced manifest are flushed before the caller moves anything,
+   * so the recorded target cannot be lost by a crash between rename and
+   * discovery (on platforms that support directory fsync).
+   */
+  private async createRollbackContainer(relPath: string): Promise<string> {
     const containerPath = this.rollbackContainerPath(relPath);
-    const source = await this.assertSafePath(relPath);
     const container = this.toAbsolute(containerPath);
     await mkdir(container, { mode: 0o700 });
     await this.rememberCreatedDirectory(container);
-    const displacedPath = `${containerPath}/displaced`;
+    await this.syncDirectory(dirname(container));
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      const manifest = await this.assertSafePath(`${containerPath}/${ROLLBACK_MANIFEST_FILE}`);
+      handle = await open(manifest, "wx", 0o600);
+      await handle.writeFile(relPath, "utf8");
+      await handle.sync();
+      await handle.close();
+      handle = undefined;
+      await this.syncDirectory(container);
+      return containerPath;
+    } catch (error) {
+      await handle?.close().catch(() => undefined);
+      await this.removeRollbackManifest(containerPath).catch(() => undefined);
+      await rmdir(container).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async removeRollbackManifest(containerPath: string): Promise<void> {
+    const manifest = this.toAbsolute(`${containerPath}/${ROLLBACK_MANIFEST_FILE}`);
+    try {
+      await unlink(manifest);
+    } catch (error) {
+      if (this.errorCode(error) !== "ENOENT") throw error;
+    }
+  }
+
+  private async removeRollbackEntry(relPath: string): Promise<void> {
+    const absPath = await this.assertSafePath(relPath);
+    const info = await lstat(absPath);
+    if (!info.isFile() || info.isSymbolicLink()) {
+      throw new Error(`Refusing to remove a linked or non-file rollback entry: ${relPath}`);
+    }
+    await this.assertSafePath(relPath);
+    await unlink(absPath);
+  }
+
+  /**
+   * Inspect one stale container. Captured bytes are linked back only while the
+   * target path is absent; an existing entry with equal bytes consumes the
+   * capture, and any other collision is left for explicit recovery.
+   */
+  private async recoverRollbackContainer(
+    containerPath: string,
+  ): Promise<"recovered" | "removed" | "unrecovered"> {
+    // A crash between mkdir and the manifest write (or after the last cleanup)
+    // leaves an empty, transaction-private directory. It is old enough to be
+    // stale by the caller's TTL check, so removing it loses nothing.
+    const containerBefore = await this.assertSafePath(containerPath);
+    const initialEntries = await readdir(containerBefore, { withFileTypes: true }).catch(
+      () => undefined,
+    );
+    if (initialEntries === undefined) return "unrecovered";
+    if (initialEntries.length === 0) {
+      try {
+        await rmdir(containerBefore);
+      } catch {
+        return "unrecovered";
+      }
+      return "removed";
+    }
+
+    const manifest = await this.readDiskFile(`${containerPath}/${ROLLBACK_MANIFEST_FILE}`).catch(
+      () => undefined,
+    );
+    if (manifest === undefined) return "unrecovered";
+    const targetRelPath = manifest.toString("utf8").trim();
+    try {
+      this.toAbsolute(targetRelPath);
+    } catch {
+      return "unrecovered";
+    }
+    if (targetRelPath === containerPath || targetRelPath.startsWith(`${containerPath}/`)) {
+      return "unrecovered";
+    }
+
+    let recovered = false;
+    // `replacement` holds the pre-rollback bytes, `displaced` whatever was
+    // moved out of the target. Restore the replacement first when both exist.
+    for (const name of [ROLLBACK_REPLACEMENT_FILE, ROLLBACK_DISPLACED_FILE]) {
+      const sourceRelPath = `${containerPath}/${name}`;
+      const source = await this.readDiskFile(sourceRelPath).catch(() => undefined);
+      if (source === undefined) continue;
+      const current = await this.readDiskFile(targetRelPath).catch(() => undefined);
+      if (current === undefined) {
+        try {
+          const sourceAbs = await this.assertSafePath(sourceRelPath);
+          const targetAbs = await this.assertSafePath(targetRelPath);
+          await link(sourceAbs, targetAbs);
+          recovered = true;
+        } catch (error) {
+          if (this.errorCode(error) !== "EEXIST") return "unrecovered";
+        }
+      }
+      const after = await this.readDiskFile(targetRelPath).catch(() => undefined);
+      if (after !== undefined && after.equals(source)) {
+        await this.removeRollbackEntry(sourceRelPath).catch(() => undefined);
+      }
+    }
+
+    const container = await this.assertSafePath(containerPath);
+    const remaining = await readdir(container, { withFileTypes: true }).catch(() => undefined);
+    if (remaining === undefined) return "unrecovered";
+    const leftover = remaining.filter(
+      (entry) => !(entry.isFile() && entry.name === ROLLBACK_MANIFEST_FILE),
+    );
+    if (leftover.length > 0) return "unrecovered";
+    await this.removeRollbackManifest(containerPath).catch(() => undefined);
+    try {
+      await rmdir(container);
+    } catch {
+      return "unrecovered";
+    }
+    return recovered ? "recovered" : "removed";
+  }
+
+  private async quarantineCurrentFile(relPath: string): Promise<QuarantinedFile> {
+    const source = await this.assertSafePath(relPath);
+    const containerPath = await this.createRollbackContainer(relPath);
+    const container = this.toAbsolute(containerPath);
+    const displacedPath = `${containerPath}/${ROLLBACK_DISPLACED_FILE}`;
     try {
       // The destination is inside the just-created private directory. The
       // source and its parent were canonicalized immediately before creation.
       const displaced = this.toAbsolute(displacedPath);
       await rename(source, displaced);
+      // The manifest was synced before the move; flush the moved entry and the
+      // source removal so a crash cannot leave neither path discoverable.
+      await this.syncDirectory(container);
+      await this.syncDirectory(dirname(source));
       return { containerPath, displacedPath };
     } catch (error) {
+      await this.removeRollbackManifest(containerPath).catch(() => undefined);
       await rmdir(container).catch(() => undefined);
       throw error;
     }
@@ -780,6 +1136,7 @@ export class FsTransaction {
       throw new Error(`Refusing to remove a linked or non-file rollback entry`);
     }
     await unlink(displaced);
+    await this.removeRollbackManifest(quarantine.containerPath);
     await rmdir(container);
   }
 
@@ -800,9 +1157,13 @@ export class FsTransaction {
       }
       const target = await this.assertSafePath(relPath);
       await link(displaced, target);
+      await this.syncDirectory(dirname(target));
       await unlink(displaced);
+      // The bytes are back at the target; an empty container is best-effort
+      // cleanup and must not turn a successful restore into a failure.
+      await this.removeRollbackManifest(quarantine.containerPath).catch(() => undefined);
       const container = await this.assertSafePath(quarantine.containerPath);
-      await rmdir(container);
+      await rmdir(container).catch(() => undefined);
       return { restored: true };
     } catch {
       return { restored: false, recoveryPath: quarantine.displacedPath };
@@ -810,7 +1171,7 @@ export class FsTransaction {
   }
 
   private async createReplacement(quarantine: QuarantinedFile, content: Buffer): Promise<string> {
-    const replacementPath = `${quarantine.containerPath}/replacement`;
+    const replacementPath = `${quarantine.containerPath}/${ROLLBACK_REPLACEMENT_FILE}`;
     const replacement = await this.assertSafePath(replacementPath);
     let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
@@ -818,6 +1179,9 @@ export class FsTransaction {
       await handle.writeFile(content);
       await handle.sync();
       await handle.close();
+      handle = undefined;
+      // The replacement name must survive a crash before it is linked back.
+      await this.syncDirectory(dirname(replacement));
       return replacementPath;
     } catch (error) {
       await handle?.close().catch(() => undefined);
@@ -846,28 +1210,52 @@ export class FsTransaction {
       );
     }
 
-    const quarantine: QuarantinedFile = {
-      containerPath: this.rollbackContainerPath(operation.path),
-      displacedPath: "",
-    };
-    const container = await this.assertSafePath(quarantine.containerPath);
-    await mkdir(container, { mode: 0o700 });
-    await this.rememberCreatedDirectory(container);
+    const containerPath = await this.createRollbackContainer(operation.path);
+    const quarantine: QuarantinedFile = { containerPath, displacedPath: "" };
+    const container = this.toAbsolute(containerPath);
     let replacementPath: string | undefined;
     try {
       replacementPath = await this.createReplacement(quarantine, operation.previousContent);
       const replacement = await this.assertSafePath(replacementPath);
       const target = await this.assertSafePath(operation.path);
       await link(replacement, target);
+      await this.syncDirectory(dirname(target));
+      // Re-check immediately before releasing the replacement: a peer may have
+      // claimed the target since the link. If so, the replacement is still the
+      // only copy of the original and the catch below must report it.
+      const stillRestored =
+        (await this.readDiskFile(operation.path).catch(() => undefined))?.equals(
+          operation.previousContent,
+        ) === true;
+      if (!stillRestored) {
+        throw new Error(`Target changed while restoring deleted bytes: ${operation.path}`);
+      }
       await this.removeReplacement(replacementPath);
       replacementPath = undefined;
+      await this.removeRollbackManifest(containerPath);
       await rmdir(container);
       return { operation, restored: operation.path };
     } catch (error) {
+      let replacementSurvives = false;
       if (replacementPath !== undefined) {
-        await this.removeReplacement(replacementPath).catch(() => undefined);
+        const target = await this.readDiskFile(operation.path).catch(() => undefined);
+        if (target?.equals(operation.previousContent)) {
+          try {
+            await this.removeReplacement(replacementPath);
+          } catch {
+            replacementSurvives = true;
+          }
+        } else {
+          // The replacement is the only on-disk copy of the original content.
+          // Never unlink it; keep the manifest so the container stays
+          // discoverable instead of becoming an anonymous directory.
+          replacementSurvives = true;
+        }
       }
-      await rmdir(container).catch(() => undefined);
+      if (!replacementSurvives) {
+        await this.removeRollbackManifest(containerPath).catch(() => undefined);
+        await rmdir(container).catch(() => undefined);
+      }
       const after = await this.readDiskFile(operation.path).catch(() => undefined);
       if (after?.equals(operation.previousContent)) {
         return { operation, restored: operation.path };
@@ -879,6 +1267,7 @@ export class FsTransaction {
         appeared
           ? `Refusing to restore a deleted file because another file appeared: ${operation.path}`
           : `Could not restore deleted file ${operation.path}: ${this.errorMessage(error)}`,
+        replacementSurvives ? `${containerPath}/${ROLLBACK_REPLACEMENT_FILE}` : undefined,
       );
     }
   }
@@ -975,24 +1364,58 @@ export class FsTransaction {
       const replacement = await this.assertSafePath(replacementPath);
       const target = await this.assertSafePath(operation.path);
       await link(replacement, target);
+      await this.syncDirectory(dirname(target));
+
+      // The target now names the original bytes. Release the container in an
+      // order that never destroys the last recoverable copy of those bytes:
+      // first the displaced transaction bytes (verified above), then the
+      // replacement (which duplicates the target), and only then the manifest
+      // and directory. If any step fails, the replacement is still on disk for
+      // the classification below.
+      await this.removeRollbackEntry(quarantine.displacedPath);
+      // Re-check immediately before releasing the replacement: a peer may have
+      // claimed the target since the link. If so, the replacement is still the
+      // only copy of the original and the catch below must report it.
+      const stillRestored =
+        (await this.readDiskFile(operation.path).catch(() => undefined))?.equals(
+          previousContent,
+        ) === true;
+      if (!stillRestored) {
+        throw new Error(`Target changed while restoring overwritten bytes: ${operation.path}`);
+      }
       await this.removeReplacement(replacementPath);
       replacementPath = undefined;
-      await this.removeQuarantine(quarantine);
+      await this.removeRollbackManifest(quarantine.containerPath);
+      const container = await this.assertSafePath(quarantine.containerPath);
+      await rmdir(container).catch(() => undefined);
       return { operation, restored: operation.path };
     } catch (error) {
-      if (replacementPath !== undefined) {
-        await this.removeReplacement(replacementPath).catch(() => undefined);
-      }
       let recoveryPath: string | undefined;
+      const targetAfterFailure = await this.readDiskFile(operation.path).catch(() => undefined);
+      const originalAtTarget = targetAfterFailure?.equals(previousContent) === true;
+
+      if (replacementPath !== undefined) {
+        if (!originalAtTarget) {
+          // The replacement is the only on-disk copy of the original bytes.
+          // Leave the whole container intact and report it, rather than
+          // unlinking the original and classifying the failure afterwards.
+          recoveryPath = quarantine?.containerPath ?? replacementPath;
+        }
+      }
+
       if (quarantine !== undefined) {
         const displaced = await this.readDiskFile(quarantine.displacedPath).catch(() => undefined);
-        if (displaced?.equals(operation.writtenContent)) {
-          await this.removeQuarantine(quarantine).catch(() => undefined);
-        } else {
+        if (originalAtTarget && displaced !== undefined) {
+          // The original is back at the target. The displaced entry is this
+          // transaction's own published bytes (verified before the move), so
+          // retry releasing it; never touch the replacement.
+          await this.removeRollbackEntry(quarantine.displacedPath).catch(() => undefined);
+        } else if (recoveryPath === undefined && displaced !== undefined) {
           const putBack = await this.putBackQuarantined(operation.path, quarantine);
           if (!putBack.restored) recoveryPath = putBack.recoveryPath;
         }
       }
+
       const after = await this.readDiskFile(operation.path).catch(() => undefined);
       if (after?.equals(previousContent)) {
         return { operation, restored: operation.path };
@@ -1072,13 +1495,17 @@ export class FsTransaction {
       return { written: this.operations.map((op) => op.path) };
     }
 
-    // Proactively clean old stale staging files before starting new writes
+    // Proactively clean old stale staging files and crashed rollback
+    // containers before starting new writes.
     await this.cleanupStaleStaging().catch(() => {
+      // ignore
+    });
+    await this.cleanupStaleRollback().catch(() => {
       // ignore
     });
 
     const stagingFilesCreated: string[] = [];
-    const appliedQuarantines: QuarantinedFile[] = [];
+    const appliedQuarantines: Array<{ path: string; quarantine: QuarantinedFile }> = [];
     try {
       for (const [relPath, pending] of this.pendingWrites) {
         const absPath = this.toAbsolute(relPath);
@@ -1096,6 +1523,13 @@ export class FsTransaction {
           handle = await open(staging, "wx", 0o600);
           ownsStagingFile = true;
           await handle.writeFile(pending.content, "utf-8");
+          // The published inode must have durable bytes before previous bytes
+          // are unlinked: rollback metadata and replacement bytes are synced
+          // too, and a crash right after link() must not leave an empty/partial
+          // staged payload behind. Pure creates keep the original path absent
+          // on a crash (only the new file is lost), so they skip the per-file
+          // fsync that would otherwise dominate bulk generation.
+          if (!pending.wasCreated) await handle.sync();
           await handle.close();
           handle = undefined;
           stagingFilesCreated.push(stagingRelPath);
@@ -1119,6 +1553,10 @@ export class FsTransaction {
               // The target is absent after quarantine. Hard-linking the staged
               // inode installs only if no racing writer has claimed the path.
               await link(staging, target);
+              // Make the published name durable (where directory fsync is
+              // supported) before the previous bytes are released from
+              // quarantine.
+              await this.syncDirectory(dirname(target));
             } catch (error) {
               const putBack = await this.putBackQuarantined(relPath, previousQuarantine);
               if (!putBack.restored) {
@@ -1155,7 +1593,8 @@ export class FsTransaction {
             wasCreated: pending.wasCreated,
             writtenContent: Buffer.from(pending.content, "utf8"),
           });
-          if (previousQuarantine !== undefined) appliedQuarantines.push(previousQuarantine);
+          if (previousQuarantine !== undefined)
+            appliedQuarantines.push({ path: relPath, quarantine: previousQuarantine });
 
           await this.removeStagingEntry(stagingRelPath);
           ownsStagingFile = false;
@@ -1163,7 +1602,9 @@ export class FsTransaction {
           if (idx >= 0) stagingFilesCreated.splice(idx, 1);
           if (previousQuarantine !== undefined) {
             await this.removeQuarantine(previousQuarantine);
-            const quarantineIndex = appliedQuarantines.indexOf(previousQuarantine);
+            const quarantineIndex = appliedQuarantines.findIndex(
+              (entry) => entry.quarantine === previousQuarantine,
+            );
             if (quarantineIndex >= 0) appliedQuarantines.splice(quarantineIndex, 1);
             previousQuarantine = undefined;
           }
@@ -1188,7 +1629,7 @@ export class FsTransaction {
           previousContent,
           `File changed while the staged deletion was being applied: ${relPath}`,
         );
-        appliedQuarantines.push(quarantine);
+        appliedQuarantines.push({ path: relPath, quarantine });
         this.operations.push({
           path: relPath,
           kind: "delete",
@@ -1196,7 +1637,9 @@ export class FsTransaction {
           wasCreated: false,
         });
         await this.removeQuarantine(quarantine);
-        const quarantineIndex = appliedQuarantines.indexOf(quarantine);
+        const quarantineIndex = appliedQuarantines.findIndex(
+          (entry) => entry.quarantine === quarantine,
+        );
         if (quarantineIndex >= 0) appliedQuarantines.splice(quarantineIndex, 1);
       }
       await this.assertReadDependencies(true);
@@ -1220,11 +1663,16 @@ export class FsTransaction {
       }
       // These containers belong only to already-recorded operations. Their
       // previous bytes are also held in operation metadata for compensation.
-      for (const quarantine of appliedQuarantines) {
+      // A container whose rollback failed may hold the only remaining copy of
+      // the previous bytes, so it is never removed here.
+      const failedPaths = new Set(rollbackAttempt.failures.map((failure) => failure.path));
+      for (const { path, quarantine } of appliedQuarantines) {
+        if (failedPaths.has(path)) continue;
         await this.removeQuarantine(quarantine).catch(() => undefined);
       }
-      // Also cleanup any old stale staging files
+      // Also cleanup any old stale staging files and rollback containers
       await this.cleanupStaleStaging().catch(() => {});
+      await this.cleanupStaleRollback().catch(() => {});
 
       // Attempt to clean dirs created in this commit
       const uniqueDirs = [...new Set(this.createdDirs)];
@@ -1256,8 +1704,12 @@ export class FsTransaction {
   }
 
   async rollback(): Promise<RollbackResult> {
-    if (this.rollbackFailure !== undefined) throw this.rollbackFailure;
     if (this.rollbackResult !== undefined) return this.rollbackResult;
+    // A previous incomplete rollback may be retried: every compensation step is
+    // compare-and-swap, so a retry can recover transient failures without
+    // overwriting peer bytes. If it makes no progress, the original failure is
+    // reported unchanged.
+    const priorFailure = this.rollbackFailure;
 
     const rollbackAttempt = await this.rollbackOperations([...this.operations]);
     this.forgetCompletedOperations(rollbackAttempt.completed);
@@ -1276,20 +1728,24 @@ export class FsTransaction {
       }
     }
 
-    // Final safety: clean any stale staging leftovers after rollback
+    // Final safety: clean any stale staging or rollback leftovers
     await this.cleanupStaleStaging().catch(() => {});
+    await this.cleanupStaleRollback().catch(() => {});
 
     if (rollbackAttempt.failures.length > 0) {
+      const progressed = rollbackAttempt.restored.length + rollbackAttempt.removed.length > 0;
+      if (priorFailure !== undefined && !progressed) throw priorFailure;
       const failure = new FsRollbackError("Filesystem rollback was incomplete", {
         success: false,
-        restored: rollbackAttempt.restored,
-        removed: rollbackAttempt.removed,
+        restored: [...(priorFailure?.result.restored ?? []), ...rollbackAttempt.restored],
+        removed: [...(priorFailure?.result.removed ?? []), ...rollbackAttempt.removed],
         failures: rollbackAttempt.failures,
       });
       this.rollbackFailure = failure;
       throw failure;
     }
 
+    this.rollbackFailure = undefined;
     this.rolledBack = true;
     this.rollbackResult = {
       success: true,
@@ -1313,7 +1769,16 @@ export class FsTransaction {
     const absolute = resolve(absDir);
     const rel = relative(this.root, absolute);
     if (rel === "") {
-      await this.assertCurrentRoot();
+      try {
+        await this.assertCurrentRoot();
+      } catch (error) {
+        if (this.errorCode(error) !== "ENOENT") throw error;
+        // A fresh project root is created on the first write and then verified
+        // through the same canonical walk as an existing root.
+        await mkdir(this.root, { recursive: true });
+        created.push(this.root);
+        await this.assertCurrentRoot();
+      }
       return created;
     }
     if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
@@ -1333,8 +1798,14 @@ export class FsTransaction {
         info = await lstat(current);
       } catch (error) {
         if ((error as { code?: string })?.code !== "ENOENT") throw error;
-        await mkdir(current);
-        made = true;
+        try {
+          await mkdir(current);
+          made = true;
+        } catch (mkdirError) {
+          // A concurrent creator may have won between lstat and mkdir. The
+          // directory is re-verified below, so EEXIST is not a commit failure.
+          if (this.errorCode(mkdirError) !== "EEXIST") throw mkdirError;
+        }
         info = await lstat(current);
       }
       if (!info.isDirectory() || info.isSymbolicLink()) {

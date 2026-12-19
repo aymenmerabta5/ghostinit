@@ -11,7 +11,9 @@ linker = "isolated"
 # Disable hoisting at host level - ghostinit CLI depends on strict isolated resolution
 # Generated projects omit this (default hoist=true) for Next.js compatibility
 hoist = false
-# Keep lockfile stable and deterministic - allow updates during development
+# Keep the lockfile stable and deterministic: installs must not update it.
+# Change dependencies deliberately (and commit bun.lock) instead of relying on
+# an implicit resolution update during development.
 frozenLockfile = true
 # Reject newly published dependency versions for seven days by default. The
 # empty exclusion list is intentional: no package bypasses the age gate.
@@ -21,3 +23,8 @@ minimumReleaseAgeExcludes = []
 [install.scopes]
 # Default public registry
 "@*" = { url = "https://registry.npmjs.org/" }
+
+[test]
+# Restore process.env before each test file: Bun runs all files in one process
+# and does not isolate them by default. See tests/setup/env-isolation.ts.
+preload = ["./tests/setup/env-isolation.ts"]

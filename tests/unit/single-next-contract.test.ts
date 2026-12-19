@@ -515,7 +515,7 @@ describe("single Next boundary contracts", () => {
           expect(queries, key).toContain("orpc.adminUsers.list.queryOptions({");
           expect(mutations, key).toContain("queryClient.invalidateQueries({");
           if (framework === "nextjs") {
-            expect(queries, key).toContain('orpc.adminUsers.list.key({ type: "query" })');
+            expect(queries, key).toContain("adminUsersQueryKey(scope, input)");
             expect(paths, key).toContain(actionsPath);
             expect(actions, key).toMatch(/^["']use server["'];/);
             expect(actions, key).toContain("createRequestApplicationForRequest");
@@ -526,7 +526,7 @@ describe("single Next boundary contracts", () => {
             expect(mutations, key).toContain("createAdminUserAction");
             expect(mutations, key).toContain("changeAdminUserRoleAction");
             expect(mutations, key).toContain("setAdminUserBannedAction");
-            expect(mutations, key).toContain("queryKey: adminUsersQueryKey()");
+            expect(mutations, key).toContain("queryKey: adminUsersQueryKey(scope)");
             expect(featureSource, key).not.toContain("queryKey: [");
           } else {
             expect(paths, key).not.toContain(actionsPath);

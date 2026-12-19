@@ -10,10 +10,10 @@
 
 import { readdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { ExitCode, ConflictError, exitCodeName } from "../lib/errors.js";
+import { ExitCode, ConflictError, CancelledError, exitCodeName } from "../lib/errors.js";
 import { envelope, printJson } from "../lib/json.js";
 import { PROJECT_NAME_RE } from "../lib/interactive.js";
-import { runProjectInstall } from "./create/installer.js";
+import { InstallerInterruptedError, runProjectInstall } from "./create/installer.js";
 import { resolveCreateConfig } from "./create/resolution.js";
 import { validateProjectName } from "./create/validation.js";
 import { publicGenerationPlan } from "../templates/default.js";
@@ -44,7 +44,8 @@ export async function initCommand(args: string[], options: GlobalOptions): Promi
   validateProjectName(name);
 
   // Guard BEFORE generating: any real content (not just package.json) requires --force.
-  if (!options.dryRun && !options.force && hasExistingContent(cwd)) {
+  // Dry runs predict the same outcome instead of reporting success.
+  if (!options.force && hasExistingContent(cwd)) {
     throw new ConflictError(
       `Directory ${cwd} is not empty. Use --force to initialize anyway (existing files may be overwritten).`,
     );
@@ -112,20 +113,32 @@ export async function initCommand(args: string[], options: GlobalOptions): Promi
   const desiredConfig = resolution.desiredConfig;
   const resolvedProjectConfig = resolution.resolvedConfig;
 
+  let installResult: Awaited<ReturnType<typeof runProjectInstall>>;
+  try {
+    installResult = await runProjectInstall({
+      projectName: name,
+      projectRoot: cwd,
+      desiredConfig,
+      resolvedConfig: resolvedProjectConfig,
+      options,
+      noInstall: options.noInstall,
+    });
+  } catch (error) {
+    if (error instanceof InstallerInterruptedError) {
+      throw new CancelledError(`Project initialization cancelled by ${error.signal}`);
+    }
+    throw error;
+  }
   const {
     filesWritten,
     installFailed,
     isDryRun,
     plan,
     resolvedProjectConfig: installedProjectConfig,
-  } = await runProjectInstall({
-    projectName: name,
-    projectRoot: cwd,
-    desiredConfig,
-    resolvedConfig: resolvedProjectConfig,
-    options,
-    noInstall: options.noInstall,
-  });
+    retained: installRetained,
+    discardedFiles,
+  } = installResult;
+  const retained = installRetained ?? true;
 
   if (options.json) {
     printJson(
@@ -134,8 +147,13 @@ export async function initCommand(args: string[], options: GlobalOptions): Promi
         exitCode: installFailed ? ExitCode.GENERATION_ERROR : ExitCode.OK,
         data: {
           projectName: name,
+          // init always runs in the resolved working directory, which exists;
+          // a failed installation retains no generated candidate files.
           projectRoot: cwd,
-          filesWritten,
+          filesWritten: retained ? filesWritten : 0,
+          discardedFiles: retained ? 0 : (discardedFiles ?? filesWritten),
+          retained,
+          discarded: !retained,
           installFailed,
           dryRun: Boolean(isDryRun),
           resolvedConfig: config,
@@ -160,11 +178,15 @@ export async function initCommand(args: string[], options: GlobalOptions): Promi
       options.logger.error(
         `Project initialization did not complete in ${cwd}. Review the installation or verification error before retrying.`,
       );
+    } else if (isDryRun) {
+      options.logger.info(
+        `Dry run — would initialize ghostinit project "${name}" in ${cwd} (${filesWritten} files)`,
+      );
     } else {
       options.logger.info(
-        `Initialized ghostinit project "${name}" in ${cwd} (${filesWritten} files${isDryRun ? ", dry-run" : ""})`,
+        `Initialized ghostinit project "${name}" in ${cwd} (${filesWritten} files)`,
       );
-      if (!options.noInstall && !isDryRun) {
+      if (!options.noInstall) {
         options.logger.info("Next: bun run dev");
       }
     }

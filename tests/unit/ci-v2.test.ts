@@ -1089,6 +1089,7 @@ test("generated workflow is immutable, least-privilege, frozen, and blocking", (
     BETTER_AUTH_SECRET:
       "ghostinit-ci-only-not-a-production-secret-${{ github.run_id }}-${{ github.run_attempt }}",
     BETTER_AUTH_URL: "https://ghostinit-ci.example.test",
+    TRUSTED_PROXY: "true",
     NOTIFICATION_TOKEN_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     UPSTASH_REDIS_REST_URL: "https://redis.example.test",
     UPSTASH_REDIS_REST_TOKEN: "ghostinit-ci-only-${{ github.run_id }}-${{ github.run_attempt }}",
@@ -1107,4 +1108,33 @@ test("generated workflow is immutable, least-privilege, frozen, and blocking", (
   expect(workerRuns.indexOf("bun run audit:lock")).toBeLessThan(
     workerRuns.indexOf("bun install --frozen-lockfile"),
   );
+});
+
+test("generated workflow build step supplies only synthetic non-secret values", () => {
+  const rendered = githubWorkflow("bun", "none", {
+    database: "postgres",
+    framework: "tanstack-start",
+    auth: true,
+    notifications: true,
+    apps: ["web", "mobile", "desktop"],
+    agent: true,
+  }).content;
+  const workflow = Bun.YAML.parse(rendered) as Workflow;
+  const build = workflow.jobs.build.steps.find(({ run }) => run === "bun run build");
+  expect(build?.env).toMatchObject({
+    SITE_URL: "https://ghostinit-ci.example.test",
+    VITE_APP_URL: "https://ghostinit-ci.example.test",
+    DATABASE_URL: "postgresql://ghostinit:ghostinit@127.0.0.1:5432/ghostinit",
+    BETTER_AUTH_SECRET:
+      "ghostinit-ci-only-not-a-production-secret-${{ github.run_id }}-${{ github.run_attempt }}",
+    BETTER_AUTH_URL: "https://ghostinit-ci.example.test",
+    TRUSTED_PROXY: "true",
+    NOTIFICATION_TOKEN_ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    HARNESS_INTERNAL_AUTH_SECRET:
+      "ghostinit-ci-only-harness-internal-auth-secret-${{ github.run_id }}",
+    EXPO_PUBLIC_APP_URL: "https://ghostinit-ci.example.test",
+    DESKTOP_API_URL: "https://ghostinit-ci.example.test",
+    VITE_API_URL: "https://ghostinit-ci.example.test",
+  });
+  expect(JSON.stringify(build?.env)).not.toContain("${{ secrets.");
 });

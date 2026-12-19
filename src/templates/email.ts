@@ -1,4 +1,4 @@
-// @allow-long 416: email package + React Email templates + Resend wiring
+// @allow-long 500: email package + React Email templates + Resend wiring
 import {
   codeScripts,
   file,
@@ -153,7 +153,10 @@ const emailLayoutContent = `import {
   Container,
   Head,
   Html,
+  Preview,
+  Section,
   Tailwind,
+  Text,
   pixelBasedPreset,
   type TailwindConfig,
 } from "react-email";
@@ -165,20 +168,20 @@ const tailwindConfig: TailwindConfig = {
   theme: {
     extend: {
       colors: {
-        background: "#f9f6f1",
-        foreground: "#0a0a0a",
-        card: "#f9f6f1",
-        cardForeground: "#0a0a0a",
-        primary: "#d33d00",
-        primaryForeground: "#f9f6f1",
-        secondary: "#0a0a0a",
-        secondaryForeground: "#f9f6f1",
-        muted: "#efebe2",
-        mutedForeground: "#6a6560",
-        accent: "#efebe2",
-        accentForeground: "#0a0a0a",
-        destructive: "#e7000f",
-        border: "#e1deda",
+        background: "#f6f7f9",
+        foreground: "#202127",
+        card: "#fdfeff",
+        cardForeground: "#202127",
+        primary: "#3155d9",
+        primaryForeground: "#fdfeff",
+        secondary: "#eef0f4",
+        secondaryForeground: "#202127",
+        muted: "#eef0f4",
+        mutedForeground: "#626b79",
+        accent: "#edf0fb",
+        accentForeground: "#1e2a5a",
+        destructive: "#c4314b",
+        border: "#e1e4ea",
       },
     },
   },
@@ -190,9 +193,18 @@ export default function EmailLayout({ children, title = "GhostInit", locale = "e
       <Head>
         <title>{title}</title>
       </Head>
+      <Preview>{title}</Preview>
       <Tailwind config={tailwindConfig}>
         <Body className="bg-background text-foreground">
-          <Container className="mx-auto max-w-2xl px-6 py-10">{children}</Container>
+          <Container className="mx-auto w-full max-w-[560px] px-5 py-10">
+            <Section className="mb-7">
+              <Text className="m-0 text-[13px] font-semibold tracking-[-0.01em] text-foreground">GhostInit</Text>
+              <Section className="mt-3 h-[2px] w-12 bg-primary" />
+              <Section className="mt-1 h-[1px] w-8 bg-border" />
+            </Section>
+            <Section className="rounded-xl border border-border bg-card px-6 py-8">{children}</Section>
+            <Text className="mb-0 mt-6 text-center text-[11px] leading-5 text-mutedForeground">Transactional message from your GhostInit application.</Text>
+          </Container>
         </Body>
       </Tailwind>
     </Html>
@@ -218,42 +230,28 @@ export default function VerifyEmail({ link, otp, appName = "GhostInit", locale =
   const values = { appName };
   return (
     <EmailLayout title={transactionalEmailSubject(copyKind, locale, appName)} locale={locale}>
-      <Section className="bg-card my-6 rounded-lg px-6 py-12 text-center">
-        <Heading as="h1" className="text-primary mb-2 text-2xl font-bold">
-          {appName}
-        </Heading>
-        <Heading as="h2" className="text-foreground mb-4 text-3xl font-bold">
-          {copy.title}
-        </Heading>
-        <Text className="text-mutedForeground mb-6 text-base">
-          {formatTransactionalEmailMessage(copy.body, values)}
-        </Text>
-        {otp ? (
-          <Text className="bg-muted text-foreground my-2 rounded-lg px-6 py-4 text-3xl font-bold tracking-[0.3em]">
-            {otp}
-          </Text>
-        ) : link ? (
-          <>
-            <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={link}>
-              {copy.action}
-            </Button>
-            <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text>
-            <Text className="text-mutedForeground mt-2 text-xs">{getTransactionalEmailFallbackLink(locale)}</Text>
-            <Text className="text-mutedForeground mt-2 text-xs break-all">
-              <a href={link} className="text-foreground underline">
-                {link}
-              </a>
-            </Text>
-          </>
-        ) : null}
-        {otp ? <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text> : null}
-      </Section>
+      <Text className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-mutedForeground">{appName}</Text>
+      <Heading as="h1" className="mb-0 mt-3 text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-foreground">{copy.title}</Heading>
+      <Text className="mb-0 mt-3 text-[15px] leading-6 text-mutedForeground">{formatTransactionalEmailMessage(copy.body, values)}</Text>
+      {otp ? (
+        <Section className="my-6 rounded-lg border border-border bg-muted px-5 py-4">
+          <Text dir="ltr" className="m-0 text-center text-[28px] font-semibold tracking-[0.3em] text-foreground">{otp}</Text>
+        </Section>
+      ) : link ? (
+        <>
+          <Button className="mt-6 rounded-md bg-primary px-5 py-3 text-[14px] font-medium text-primaryForeground" href={link}>{copy.action}</Button>
+          <Text className="mb-0 mt-6 text-[13px] leading-5 text-mutedForeground">{copy.detail}</Text>
+          <Text className="mb-0 mt-4 text-[12px] leading-5 text-mutedForeground">{getTransactionalEmailFallbackLink(locale)}</Text>
+          <Text className="mb-0 mt-1 break-all text-[12px] leading-5"><a href={link} className="text-primary underline">{link}</a></Text>
+        </>
+      ) : null}
+      {otp ? <Text className="mb-0 mt-4 text-[13px] leading-5 text-mutedForeground">{copy.detail}</Text> : null}
     </EmailLayout>
   );
 }
 `;
 
-const resetPasswordContent = `import { Button, Heading, Section, Text } from "react-email";
+const resetPasswordContent = `import { Button, Heading, Text } from "react-email";
 import EmailLayout from "./EmailLayout.js";
 import {
   formatTransactionalEmailMessage,
@@ -267,33 +265,19 @@ export default function ResetPasswordEmail({ link, appName = "GhostInit", locale
   const copy = getTransactionalEmailCopy(locale, "password-reset");
   return (
     <EmailLayout title={transactionalEmailSubject("password-reset", locale, appName)} locale={locale}>
-      <Section className="bg-card my-6 rounded-lg px-6 py-12 text-center">
-        <Heading as="h1" className="text-primary mb-2 text-2xl font-bold">
-          {appName}
-        </Heading>
-        <Heading as="h2" className="text-foreground mb-4 text-3xl font-bold">
-          {copy.title}
-        </Heading>
-        <Text className="text-mutedForeground mb-6 text-base">
-          {formatTransactionalEmailMessage(copy.body, { appName })}
-        </Text>
-        <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={link}>
-          {copy.action}
-        </Button>
-        <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs">{getTransactionalEmailFallbackLink(locale)}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs break-all">
-          <a href={link} className="text-foreground underline">
-            {link}
-          </a>
-        </Text>
-      </Section>
+      <Text className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-mutedForeground">{appName}</Text>
+      <Heading as="h1" className="mb-0 mt-3 text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-foreground">{copy.title}</Heading>
+      <Text className="mb-0 mt-3 text-[15px] leading-6 text-mutedForeground">{formatTransactionalEmailMessage(copy.body, { appName })}</Text>
+      <Button className="mt-6 rounded-md bg-primary px-5 py-3 text-[14px] font-medium text-primaryForeground" href={link}>{copy.action}</Button>
+      <Text className="mb-0 mt-6 text-[13px] leading-5 text-mutedForeground">{copy.detail}</Text>
+      <Text className="mb-0 mt-4 text-[12px] leading-5 text-mutedForeground">{getTransactionalEmailFallbackLink(locale)}</Text>
+      <Text className="mb-0 mt-1 break-all text-[12px] leading-5"><a href={link} className="text-primary underline">{link}</a></Text>
     </EmailLayout>
   );
 }
 `;
 
-const welcomeContent = `import { Button, Heading, Section, Text } from "react-email";
+const welcomeContent = `import { Button, Heading, Text } from "react-email";
 import EmailLayout from "./EmailLayout.js";
 import {
   formatTransactionalEmailMessage,
@@ -309,26 +293,17 @@ export default function WelcomeEmail({ appName = "GhostInit", name, dashboardUrl
     : copy.title;
   return (
     <EmailLayout title={transactionalEmailSubject("welcome", locale, appName)} locale={locale}>
-      <Section className="bg-card my-6 rounded-lg px-6 py-12 text-center">
-        <Heading as="h1" className="text-primary mb-2 text-2xl font-bold">
-          {appName}
-        </Heading>
-        <Heading as="h2" className="text-foreground mb-4 text-3xl font-bold">
-          {title}
-        </Heading>
-        <Text className="text-mutedForeground mb-6 text-base">
-          {formatTransactionalEmailMessage(copy.body, { appName })}
-        </Text>
-        <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={dashboardUrl}>
-          {copy.action}
-        </Button>
-      </Section>
+      <Text className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-mutedForeground">{appName}</Text>
+      <Heading as="h1" className="mb-0 mt-3 text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-foreground">{title}</Heading>
+      <Text className="mb-0 mt-3 text-[15px] leading-6 text-mutedForeground">{formatTransactionalEmailMessage(copy.body, { appName })}</Text>
+      <Button className="mt-6 rounded-md bg-primary px-5 py-3 text-[14px] font-medium text-primaryForeground" href={dashboardUrl}>{copy.action}</Button>
+      <Text className="mb-0 mt-6 text-[13px] leading-5 text-mutedForeground">{copy.detail}</Text>
     </EmailLayout>
   );
 }
 `;
 
-const magicLinkContent = `import { Button, Heading, Section, Text } from "react-email";
+const magicLinkContent = `import { Button, Heading, Text } from "react-email";
 import EmailLayout from "./EmailLayout.js";
 import {
   formatTransactionalEmailMessage,
@@ -342,14 +317,13 @@ export default function MagicLinkEmail({ link, appName = "GhostInit", locale = "
   const copy = getTransactionalEmailCopy(locale, "magic-link");
   return (
     <EmailLayout title={transactionalEmailSubject("magic-link", locale, appName)} locale={locale}>
-      <Section className="bg-card my-6 rounded-lg px-6 py-12 text-center">
-        <Heading as="h2" className="text-foreground mb-4 text-3xl font-bold">{copy.title}</Heading>
-        <Text className="text-mutedForeground mb-6 text-base">{formatTransactionalEmailMessage(copy.body, { appName })}</Text>
-        <Button className="bg-primary rounded-lg px-6 py-3 font-semibold text-white" href={link}>{copy.action}</Button>
-        <Text className="text-mutedForeground mt-6 text-sm">{copy.detail}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs">{getTransactionalEmailFallbackLink(locale)}</Text>
-        <Text className="text-mutedForeground mt-2 text-xs break-all"><a href={link} className="text-foreground underline">{link}</a></Text>
-      </Section>
+      <Text className="m-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-mutedForeground">{appName}</Text>
+      <Heading as="h1" className="mb-0 mt-3 text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-foreground">{copy.title}</Heading>
+      <Text className="mb-0 mt-3 text-[15px] leading-6 text-mutedForeground">{formatTransactionalEmailMessage(copy.body, { appName })}</Text>
+      <Button className="mt-6 rounded-md bg-primary px-5 py-3 text-[14px] font-medium text-primaryForeground" href={link}>{copy.action}</Button>
+      <Text className="mb-0 mt-6 text-[13px] leading-5 text-mutedForeground">{copy.detail}</Text>
+      <Text className="mb-0 mt-4 text-[12px] leading-5 text-mutedForeground">{getTransactionalEmailFallbackLink(locale)}</Text>
+      <Text className="mb-0 mt-1 break-all text-[12px] leading-5"><a href={link} className="text-primary underline">{link}</a></Text>
     </EmailLayout>
   );
 }
@@ -366,12 +340,12 @@ import VerifyEmail from "${templateImport}";
 
 const configTypeContract = {
   presets: [],
-  theme: { extend: { colors: { primary: "#d33d00" } } },
+  theme: { extend: { colors: { primary: "#3155d9" } } },
 } satisfies TailwindConfig;
 
 describe("React Email integration", () => {
   it("renders a typed template with the supported unified package", async () => {
-    expect(configTypeContract.theme.extend.colors.primary).toBe("#d33d00");
+    expect(configTypeContract.theme.extend.colors.primary).toBe("#3155d9");
     const html = await render(
       React.createElement(VerifyEmail, {
         link: "https://example.test/verify",

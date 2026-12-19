@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { runtime, typescript } from "../../packages/versions/src/index.js";
-
-const root = resolve(import.meta.dir, "../..");
-const fixtures = ["drizzle-betterauth-orpc", "next-tailwind-biome", "expo-uniwind-rnr"] as const;
+import { FIXTURE_PLANS, FIXTURE_ROOT } from "../../scripts/test-fixtures.js";
 
 describe("committed compatibility fixture toolchains", () => {
-  for (const fixture of fixtures) {
+  for (const plan of FIXTURE_PLANS) {
+    const fixture = relative(FIXTURE_ROOT, plan.directory).replaceAll("\\", "/");
     test(`${fixture} uses Bun ${runtime.bun}, TypeScript ${typescript.typescript}, and a matching lock root`, () => {
-      const directory = resolve(root, "tests/fixtures/compatibility", fixture);
+      const directory = plan.directory;
       const pkg = JSON.parse(readFileSync(resolve(directory, "package.json"), "utf8")) as {
         name: string;
         packageManager?: string;
@@ -44,4 +43,17 @@ describe("committed compatibility fixture toolchains", () => {
       expect(lock.workspaces[""].devDependencies ?? {}).toEqual(pkg.devDependencies ?? {});
     });
   }
+
+  test("every committed fixture directory is installed and audited by a plan", () => {
+    // A new fixture directory that is not bound to FIXTURE_PLANS would never be
+    // installed or audited, while `bun run test:fixtures` still reported success.
+    const planned = FIXTURE_PLANS.map((plan) =>
+      relative(FIXTURE_ROOT, plan.directory).replaceAll("\\", "/"),
+    ).sort();
+    const committed = readdirSync(FIXTURE_ROOT, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    expect(committed).toEqual(planned);
+  });
 });

@@ -23,8 +23,11 @@ export function analyzeFrontendFile(input: FrontendAnalysisInput): FrontendFindi
     context.add("frontend-policy-invalid", policyErrors.join("; "));
     return context.findings;
   }
-  if (["other", "primitive", "infrastructure"].includes(context.role)) return [];
+  if (context.role === "other") return [];
   checkFrontendOwnership(context);
+  // Shared primitives/infrastructure enforce ownership, not feature-level state
+  // or workflow budgets: providers legitimately own client lifecycles.
+  if (context.role === "primitive" || context.role === "infrastructure") return context.findings;
   checkFrontendState(context);
   checkWorkflowBudget(context);
   return context.findings;

@@ -24,34 +24,6 @@ export function desktopMainContent(
   return process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text";
 }
 
-function getSafeValue(key: "auth:session"): string | undefined {
-  const raw = desktopStore().get(key);
-  if (!raw) return undefined;
-  if (!secureStorageAvailable()) throw new Error("Secure credential storage is unavailable");
-  try {
-    return safeStorage.decryptString(Buffer.from(raw, "base64"));
-  } catch {
-    throw new Error("Stored credential could not be decrypted");
-  }
-}
-
-function setSafeValue(key: "auth:session", value: string): void {
-  if (!secureStorageAvailable()) throw new Error("Secure credential storage is unavailable");
-  try {
-    desktopStore().set(key, safeStorage.encryptString(value).toString("base64"));
-  } catch {
-    throw new Error("Credential could not be encrypted");
-  }
-}
-
-function isAsciiCredential(value: string): boolean {
-  for (const character of value) {
-    const code = character.charCodeAt(0);
-    if (code < 0x21 || code > 0x7e) return false;
-  }
-  return true;
-}
-
 type DesktopOAuthRequest = {
   authorizationURL: string;
   callbackURL: string;
@@ -146,16 +118,7 @@ async function startDesktopOAuth(value: unknown): Promise<{ completed: true }> {
 `
     : "";
   const authHandlers = hasAuth
-    ? `  ipcMain.handle("desktop:auth-get-session", (event) => {
-    assertTrustedIpc(event);
-    return getSafeValue("auth:session");
-  });
-  ipcMain.handle("desktop:auth-set-session", (event, token: unknown) => {
-    assertTrustedIpc(event);
-    if (typeof token !== "string" || token.length < 16 || token.length > 4096 || !isAsciiCredential(token)) throw new Error("Invalid auth token");
-    setSafeValue("auth:session", token);
-  });
-  ipcMain.handle("desktop:auth-start-oauth", async (event, input: unknown) => {
+    ? `  ipcMain.handle("desktop:auth-start-oauth", async (event, input: unknown) => {
     assertTrustedIpc(event);
     return await startDesktopOAuth(input);
   });

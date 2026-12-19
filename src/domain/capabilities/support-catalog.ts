@@ -93,6 +93,7 @@ export interface SupportCatalogManifest {
 }
 
 const ALL_WEB_DEPLOY_TARGETS = ["none", "vercel", "fly", "docker", "cloudflare"] as const;
+const NON_WORKERS_WEB_DEPLOY_TARGETS = ["none", "vercel", "fly", "docker"] as const;
 const LOCAL_ONLY_DEPLOY_TARGETS = ["none"] as const;
 
 const deployBindings = [
@@ -198,6 +199,34 @@ const capabilityDeployBindings = [
     capability,
     database,
     deployTargets: ALL_WEB_DEPLOY_TARGETS,
+  })),
+  // Every remaining capability/database tuple is declared explicitly. A
+  // missing tuple is denied below, so adding a capability or database forces
+  // a support decision instead of inheriting "supported everywhere".
+  ...(
+    [
+      ["transport", "postgres"],
+      ["auth", "postgres"],
+      ["billing", "postgres"],
+      ["email", "postgres"],
+      ["cache", "postgres"],
+      ["analytics", "postgres"],
+      ["i18n", "postgres"],
+      ["notifications", "postgres"],
+      ["featureFlags", "postgres"],
+      ["auth", "none"],
+      ["billing", "none"],
+      ["messaging", "none"],
+      ["storage", "none"],
+      ["pdf", "none"],
+      ["agent", "none"],
+      ["notifications", "none"],
+      ["jobs", "none"],
+    ] as const
+  ).map(([capability, database]) => ({
+    capability,
+    database,
+    deployTargets: NON_WORKERS_WEB_DEPLOY_TARGETS,
   })),
 ] as const satisfies readonly CapabilityDeployBinding[];
 
@@ -329,14 +358,14 @@ const capabilities = [
         "billing.portal.v1",
         "billing.subscriptions.v1",
       ]),
+      // Mobile renders the balance and manual history and hands receipt
+      // submission/review off to the web app, so Expo never promises those
+      // manual-payment operations even though the server exposes them.
       supportedClientSurface([
         "billing.balance.v1",
         "billing.checkout.v1",
         "billing.invoices.v1",
         "billing.manual.list.v1",
-        "billing.manual.receipt.v1",
-        "billing.manual.review.v1",
-        "billing.manual.submit.v1",
         "billing.payment-link.v1",
         "billing.portal.v1",
         "billing.subscriptions.v1",
@@ -610,7 +639,7 @@ export const SUPPORT_CATALOG = deepFreeze({
   },
   deployBindings,
   databaseDeployBindings,
-  defaultDenyCapabilityDeployTargets: ["cloudflare"],
+  defaultDenyCapabilityDeployTargets: DEPLOY_TARGETS,
   capabilityDeployBindings,
   billingProviderSelection: BILLING_SELECTION_POLICY,
   billingProviderClientBindings: BILLING_PROVIDER_CLIENT_BINDINGS,
@@ -701,17 +730,12 @@ export function isCapabilityDeployBindingSupported(args: {
   const binding = SUPPORT_CATALOG.capabilityDeployBindings.find(
     (candidate) => candidate.capability === args.capability && candidate.database === args.database,
   );
-  if (
-    binding === undefined &&
-    (SUPPORT_CATALOG.defaultDenyCapabilityDeployTargets as readonly DeployTarget[]).includes(
-      args.deployTarget,
-    )
-  ) {
-    return false;
+  if (binding === undefined) {
+    return !(
+      SUPPORT_CATALOG.defaultDenyCapabilityDeployTargets as readonly DeployTarget[]
+    ).includes(args.deployTarget);
   }
-  return (
-    binding === undefined || binding.deployTargets.some((target) => target === args.deployTarget)
-  );
+  return binding.deployTargets.some((target) => target === args.deployTarget);
 }
 
 export function hasCompleteCapabilityCatalog(): boolean {
@@ -740,8 +764,12 @@ export function hasCompleteCapabilityCatalog(): boolean {
   const capabilityDeployKeys = SUPPORT_CATALOG.capabilityDeployBindings.map(
     ({ capability, database }) => `${capability}:${database}`,
   );
+  const expectedCapabilityDeployKeys = CAPABILITY_IDS.flatMap((capability) =>
+    DATABASE_PROVIDERS.map((database) => `${capability}:${database}`),
+  );
   const hasClosedDeployPolicy =
     new Set(capabilityDeployKeys).size === capabilityDeployKeys.length &&
+    expectedCapabilityDeployKeys.every((key) => capabilityDeployKeys.includes(key)) &&
     SUPPORT_CATALOG.defaultDenyCapabilityDeployTargets.every((target) =>
       (DEPLOY_TARGETS as readonly DeployTarget[]).includes(target),
     );

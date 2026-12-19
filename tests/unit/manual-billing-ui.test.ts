@@ -11,6 +11,7 @@ import { billingFiles as tanstackBillingFiles } from "../../src/templates/apps/f
 import { billingClientProviderOptions } from "../../src/templates/apps/fragments/billing/client-capabilities.js";
 import { singleTanstackBillingFeatureFiles } from "../../src/templates/modes/single/tanstack/pages/dashboard.js";
 import { expoBillingContent } from "../../src/templates/apps/fragments/expo/billing.js";
+import { nativeBillingFeatureFiles } from "../../src/templates/apps/fragments/billing/native.js";
 import { EN_MESSAGES } from "../../src/templates/i18n/messages/en.js";
 import { FR_MESSAGES } from "../../src/templates/i18n/messages/fr.js";
 import { AR_MESSAGES } from "../../src/templates/i18n/messages/ar.js";
@@ -368,6 +369,14 @@ describe("manual billing generated UI", () => {
     }
     const mobile = expoBillingContent("monorepo", ["manual"], true);
     expect(parseSync("billing.tsx", mobile).errors).toEqual([]);
+    const manualNative = nativeBillingFeatureFiles("expo", "monorepo", ["manual"], true);
+    const route = manualNative.find(({ path }) => path === "apps/mobile/app/billing.tsx");
+    expect(route?.content).toContain("features/billing/screen");
+    expect(route?.content).not.toContain("ManualMobilePayments");
+    const splitScreen = manualNative.find(
+      ({ path }) => path === "apps/mobile/src/features/billing/screen.tsx",
+    );
+    expect(splitScreen?.content).toContain("ManualMobilePayments");
     const mobileFeature = manualMobileFeatureFiles("monorepo", true)
       .map(({ content }) => content)
       .join("\n");

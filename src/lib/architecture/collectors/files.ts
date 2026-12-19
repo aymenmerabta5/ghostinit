@@ -26,8 +26,22 @@ import {
 } from "./source-policy.js";
 import { tryAddSourceFile, walkSource } from "./source-traversal.js";
 
-const ROOT_SOURCE_DIRS = ["src", "app", "tests", "convex", "agent"] as const;
-const APP_SOURCE_DIRS = ["src", "app", "tests", "e2e", "agent", "evals"] as const;
+// Every root the layer policy classifies must be collected, including generated
+// helper scripts and harness examples; otherwise their imports never get rules.
+const ROOT_SOURCE_DIRS = ["src", "app", "tests", "convex", "agent", "scripts", "examples"] as const;
+// App-level `server/` holds TanStack WebSocket auth/handlers and `scripts/`
+// holds generated supervisors. Both are classified source, not build output.
+const APP_SOURCE_DIRS = [
+  "src",
+  "app",
+  "tests",
+  "e2e",
+  "agent",
+  "evals",
+  "server",
+  "scripts",
+  "examples",
+] as const;
 const PACKAGE_SOURCE_DIRS = ["src", "tests"] as const;
 const DEFAULT_PACKAGE_CONTAINERS = ["apps", "packages", "tooling"] as const;
 

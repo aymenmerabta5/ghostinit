@@ -53,6 +53,40 @@ export const CLI_OPTIONS = {
   { readonly type: "string" | "boolean"; readonly [key: string]: unknown }
 >;
 
+/**
+ * Best-effort `--json` detection from raw argv for failures that happen before
+ * `parseArgs` returns values. Mirrors the parser: values of string options are
+ * skipped and `--` ends option parsing, so `--cwd --json` or `-- --json` do not
+ * count as a JSON request.
+ */
+export function isJsonRequested(argv: string[]): boolean {
+  const args = argv.slice(2);
+  const stringOptions = new Set(
+    Object.entries(CLI_OPTIONS)
+      .filter(([, option]) => option.type === "string")
+      .map(([name]) => `--${name}`),
+  );
+  let requested = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === undefined) break;
+    if (arg === "--") break;
+    if (arg === "--json") {
+      requested = true;
+      continue;
+    }
+    if (arg.startsWith("--json=")) {
+      requested = arg.slice("--json=".length) !== "false";
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      const name = arg.includes("=") ? arg.slice(0, arg.indexOf("=")) : arg;
+      if (!arg.includes("=") && stringOptions.has(name)) i += 1;
+    }
+  }
+  return requested;
+}
+
 export interface ParsedCli {
   values: Record<string, unknown>;
   positionals: string[];

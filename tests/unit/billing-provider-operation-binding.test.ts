@@ -1,10 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { resolveCreateConfig } from "../../src/commands/create/resolution.js";
+import { canonicalHash } from "../../src/domain/project/canonical.js";
 import {
   SUPPORT_CATALOG,
+  billingProviderSupportsClientOperation,
   billingProvidersForClientOperation,
   getEffectiveCapabilityClientBinding,
 } from "../../src/domain/capabilities/index.js";
+import { providerPanelContent } from "../../src/templates/billing/ui/components/providers.js";
+import {
+  panelCapabilities,
+  panelRendersInvoices,
+} from "../../src/templates/billing/ui/components/provider-capabilities.js";
 import { assertClientSurfaceCoverage } from "../../src/domain/generation/surface-validation.js";
 import { GenerationPlanError } from "../../src/domain/generation/plan-validation.js";
 import { BILLING_PROVIDERS, ONLINE_BILLING_PROVIDERS } from "../../src/domain/project/choices.js";
@@ -165,7 +172,7 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
             expect(operations).not.toContain(unavailable);
           }
           expect(() => assertClientSurfaceCoverage(resolution.resolvedConfig, plan)).not.toThrow();
-          const incomplete = {
+          const { planHash: _planHash, ...incompleteBody } = {
             ...plan,
             files: plan.files.map((file) => ({
               ...file,
@@ -177,6 +184,9 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
               },
             })),
           };
+          // The plan is deliberately incomplete but must stay hash-consistent so
+          // the surface check, not hash validation, is the failure under test.
+          const incomplete = { ...incompleteBody, planHash: canonicalHash(incompleteBody) };
           try {
             assertClientSurfaceCoverage(resolution.resolvedConfig, incomplete);
             throw new Error("Missing selected-provider operation was accepted");
@@ -201,5 +211,29 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
       expect(binding.requiredOperationIds).toContain("billing.portal.v1");
       expect(binding.requiredOperationIds).toContain("billing.payment-link.v1");
     });
+  });
+});
+
+describe("Next.js billing panels", () => {
+  test("render exactly the controls their provider client bindings advertise", () => {
+    for (const provider of ONLINE_BILLING_PROVIDERS) {
+      const panel = providerPanelContent(provider, "../../types");
+      expect(panel.includes(`handleCheckout("${provider}")`), `${provider} checkout`).toBe(
+        panelCapabilities(provider).checkout,
+      );
+      expect(panel.includes(`handlePortal("${provider}")`), `${provider} portal`).toBe(
+        billingProviderSupportsClientOperation(provider, "billing.portal.v1"),
+      );
+      expect(panel.includes("paymentLink"), `${provider} payment link`).toBe(
+        billingProviderSupportsClientOperation(provider, "billing.payment-link.v1"),
+      );
+      expect(panel.includes("Invoices invoices="), `${provider} invoices`).toBe(
+        panelRendersInvoices(provider),
+      );
+      // The panel projection is the domain table itself, with no producer-side override.
+      expect(panelRendersInvoices(provider), `${provider} invoice projection`).toBe(
+        billingProviderSupportsClientOperation(provider, "billing.invoices.v1"),
+      );
+    }
   });
 });

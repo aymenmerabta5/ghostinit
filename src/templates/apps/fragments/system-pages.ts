@@ -1,5 +1,5 @@
 import { file, type TemplateFile } from "../../shared.js";
-import { sharedNotFoundInner, type RouterType } from "./system/shared.js";
+import type { RouterType } from "./system/shared.js";
 import {
   notFoundViewContent,
   unauthorizedViewContent,
@@ -115,16 +115,7 @@ export function useReportError(error: unknown): void {
   ];
 }
 
-function routeFallbacksContent(single: boolean): string {
-  const main = single
-    ? "min-h-screen bg-background flex items-center justify-center p-6"
-    : sharedNotFoundInner.mainClass;
-  const errorCard = single
-    ? "rounded-xl border bg-card p-6 shadow-sm max-w-[480px] w-full"
-    : "w-full max-w-[440px] space-y-3";
-  const notFoundCard = single
-    ? "rounded-xl border bg-card p-6 shadow-sm max-w-[420px] w-full"
-    : "w-full max-w-[440px] space-y-3";
+function routeFallbacksContent(_single: boolean): string {
   return `import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { useStandaloneSurfaceTranslations } from "@/lib/translations.standalone";
@@ -133,18 +124,18 @@ import { useReportError } from "./use-report-error";
 export function RouteErrorScreen({ error, retry }: { error: unknown; retry: () => void }): React.JSX.Element {
   const t = useStandaloneSurfaceTranslations("errors");
   useReportError(error);
-  return <main className="${main}"><div className="${errorCard}">
-    <h1 className="${single ? "text-lg" : "text-3xl"} font-semibold tracking-tight">{t("unexpected.title")}</h1>
-    <p className="text-sm text-muted-foreground max-w-[65ch] mt-2">{t("unexpected.description")}</p>
-    <Button type="button" onClick={retry} className="mt-6">{t("unexpected.retry")}</Button>
+  return <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-10 sm:px-8"><div className="ui-frame w-full max-w-[440px] px-1 py-2 sm:px-2">
+    <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("unexpected.title")}</h1>
+    <p className="mt-3 max-w-[44ch] text-base leading-7 text-muted-foreground">{t("unexpected.description")}</p>
+    <div className="mt-8"><Button type="button" onClick={retry}>{t("unexpected.retry")}</Button></div>
   </div></main>;
 }
 
 export function RouteNotFoundScreen(): React.JSX.Element {
   const t = useStandaloneSurfaceTranslations("errors");
-  return <main className="${main}"><div className="${notFoundCard}">
-    <h1 className="${single ? "text-2xl" : "text-3xl"} font-semibold tracking-tight">{t("notFound.title")}</h1>
-    <p className="text-sm text-muted-foreground max-w-[60ch] mt-2">{t("notFound.shortDescription")}</p>
+  return <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-10 sm:px-8"><div className="ui-frame w-full max-w-[440px] px-1 py-2 sm:px-2">
+    <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("notFound.title")}</h1>
+    <p className="mt-3 max-w-[44ch] text-base leading-7 text-muted-foreground">{t("notFound.shortDescription")}</p>
   </div></main>;
 }
 `;

@@ -98,7 +98,11 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
               );
               expect(config.cacheComponents).toBe(true);
               expect(typeof config.headers).toBe("function");
-              expect(typeof config.rewrites).toBe("function");
+              // Rewrites are emitted only where the generated config declares them
+              // (PostHog analytics in monorepo; the single Next config always does).
+              expect(typeof config.rewrites).toBe(
+                source.includes("rewrites()") ? "function" : "undefined",
+              );
               expect(config.serverExternalPackages).toEqual(
                 {
                   stripe: ["stripe", "@chargily/chargily-pay"],

@@ -46,11 +46,14 @@ describe("Next deployment runtime commands", () => {
                 scripts: Record<string, string>;
               })
             : rootPackage;
-        const vercel = JSON.parse(content(files, "vercel.json")) as {
+        const vercel = JSON.parse(
+          content(files, mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json"),
+        ) as {
           bunVersion?: string;
           buildCommand: string;
           installCommand: string;
         };
+        const prefix = mode === "monorepo" ? "cd ../.. && " : "";
 
         expect(rootPackage.packageManager).toBe(`bun@${toolchainRuntime.bun}`);
         expect(rootPackage.engines.bun).toBe(toolchainRuntime.bun);
@@ -67,10 +70,10 @@ describe("Next deployment runtime commands", () => {
             : { dev: "next dev", build: "next build", start: "next start" },
         );
         expect(vercel.installCommand).toBe(
-          `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run audit:lock && bunx bun@${toolchainRuntime.bun} install --frozen-lockfile`,
+          `${prefix}bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run audit:lock && bunx bun@${toolchainRuntime.bun} install --frozen-lockfile`,
         );
         expect(vercel.buildCommand).toBe(
-          `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} ${
+          `${prefix}bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} ${
             mode === "monorepo" ? "scripts/build-deployment.mjs" : "run build"
           }`,
         );

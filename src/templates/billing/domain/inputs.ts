@@ -60,6 +60,12 @@ export interface CreatePaymentLinkInput {
   name: string;
   items: Array<{ price: string; quantity: number }>;
   afterCompletionMessage?: string;
+  /**
+   * Ownership metadata attached to the provider resource. The application
+   * layer should bind the authenticated actor here (for example `userId`) so a
+   * later webhook can attribute the payment instead of discarding it.
+   */
+  metadata?: Record<string, string | number | boolean>;
 }
 
 export interface CreatePaymentLinkOutput {

@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { ValidationError } from "../errors.js";
 
 export const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
@@ -7,6 +8,17 @@ export const SHA512 = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/;
 
 export function invalid(message: string): never {
   throw new ValidationError(`Dependency security: ${message}`);
+}
+
+/**
+ * Canonical filesystem comparison. Windows paths are case-insensitive and
+ * realpath may normalize casing, so an otherwise valid root must not be
+ * rejected just because it was supplied with different letter case.
+ */
+export function sameFilesystemPath(left: string, right: string): boolean {
+  const a = resolve(left);
+  const b = resolve(right);
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

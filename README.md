@@ -39,7 +39,7 @@ Deployment artifacts keep Bun package management on exact catalog version `1.4.5
 
 `--deploy cloudflare` packages Next.js with OpenNext and TanStack Start with Cloudflare's native Vite plugin. It is supported in monorepo and single web projects with Convex or no database; PostgreSQL, Agent, and server-side PDF are rejected until request-scoped/Workers-native adapters exist. Local Worker values live in the gitignored `.dev.vars`, while production build variables and runtime Worker secrets are configured separately. Production builds require matching explicit `SITE_URL` and framework app origins over non-loopback HTTPS. The generated build wrapper rejects runtime `.env*` files, scans its output for server-only values, and performs a Wrangler dry run in generated CI. Next.js projects also declare the production R2 incremental cache, Durable Object revalidation queue, and sharded Durable Object tag cache; provision the named R2 bucket before the first deploy. See the [Cloudflare Workers contract](./docs/engineering/CLOUDFLARE_WORKERS.md).
 
-Host, generated-project, deployment, and compatibility-fixture installs enforce a seven-day (`604800` second) minimum package release age through `bunfig.toml`. The exclusion list is empty by default; update the typed supply-chain policy deliberately rather than bypassing it per package.
+Host, generated-project, deployment, and compatibility-fixture installs enforce a seven-day (`604800` second) minimum package release age through `bunfig.toml`. Exclusions are empty by default; a name appears only for an exact reviewed `package@version` exception with an expiry in the typed supply-chain policy. Update that policy deliberately rather than bypassing the age gate per package.
 
 Production API mutations require `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for atomic shared rate limiting, even when the optional cache package is not selected. Generated placeholders enable only the bounded process-local development/test fallback; production fails closed when either value is absent or invalid.
 
@@ -91,13 +91,13 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for:
 
 - Bun version sourced from `packages/versions` + retained Node runtime target, isolated linker host vs hoist=true generated
 - Next.js 16 + React 19 + TanStack Start 1.x (exact pins in `packages/versions`)
-- TypeScript 7.0.2 across generated apps and shared tooling, including Next 16.3's project-local tsc CLI
+- TypeScript 7.0.2 across generated apps and shared tooling, including Next 16's project-local tsc CLI
 - Drizzle ORM + PostgreSQL / Convex
 - Better Auth (email/password, 2FA, admin)
-- oRPC 1.15 contract-first + OpenAPI (pure, no Elysia dual RPC)
+- oRPC 1.16 contract-first + OpenAPI (pure, no Elysia dual RPC)
 - Billing: one of Stripe, Paddle, or Polar, plus optional Chargily and manual payments. Manual DZD balance top-ups use private receipts and administrator approval.
 - TanStack Query / Form, Tailwind v4 + Base UI + shadcn
-- oxlint + oxfmt, Turborepo 2.10, t3env validation
+- oxlint + oxfmt, Turborepo 2.11, t3env validation
 - Architecture enforcer via catalog-pinned oxc-parser
 - Cloudflare Workers: OpenNext for Next.js; native `@cloudflare/vite-plugin` for TanStack Start
 

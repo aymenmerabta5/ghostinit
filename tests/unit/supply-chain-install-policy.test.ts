@@ -67,7 +67,6 @@ describe("seven-day package release-age policy", () => {
       expectPolicy(
         readFileSync(resolve(root, "tests/fixtures/compatibility", fixture, "bunfig.toml"), "utf8"),
         fixture,
-        fixture === "expo-uniwind-rnr" ? ["cross-spawn"] : [],
       );
     }
     expectPolicy(minimumReleaseAgeBunfigContent(), "temporary project helper");
@@ -76,18 +75,15 @@ describe("seven-day package release-age policy", () => {
   test("emits only the exact reviewed exceptions selected by the generated apps", () => {
     const expo = selectedReleaseAgeExceptions({ expo: true, electron: false });
     const electron = selectedReleaseAgeExceptions({ expo: false, electron: true });
-    expect(expo.map((exception) => `${exception.package}@${exception.version}`)).toEqual([
-      "cross-spawn@7.1.2",
-    ]);
-    expect(electron.map((exception) => `${exception.package}@${exception.version}`).sort()).toEqual(
-      ["cross-spawn@7.1.2", "tar@8.0.2"],
-    );
     for (const exception of supplyChain.releaseAgeExceptions) {
       expect(Date.parse(exception.expiresAt)).toBeGreaterThan(Date.now());
       expect(exception.advisories.length).toBeGreaterThan(0);
     }
-    expectPolicy(bunfig(expo).content, "expo bunfig", ["cross-spawn"]);
-    expectPolicy(bunfig(electron).content, "electron bunfig", ["cross-spawn", "tar"]);
+    // Exceptions are retired once their exact release matures past the seven-day window.
+    expect(expo).toEqual([]);
+    expect(electron).toEqual([]);
+    expectPolicy(bunfig(expo).content, "expo bunfig");
+    expectPolicy(bunfig(electron).content, "electron bunfig");
 
     const electronManifest = JSON.parse(
       integrateDependencyAuditManifest(
@@ -99,8 +95,8 @@ describe("seven-day package release-age policy", () => {
         true,
       ).content,
     ) as { overrides?: Record<string, string> };
-    expect(electronManifest.overrides?.tar).toBe("8.0.2");
-    expect(electronManifest.overrides?.["cross-spawn"]).toBe("7.1.2");
+    expect(electronManifest.overrides?.tar).toBeUndefined();
+    expect(electronManifest.overrides?.["cross-spawn"]).toBeUndefined();
   });
 
   for (const mode of ["monorepo", "single"] as const) {
@@ -144,7 +140,9 @@ describe("seven-day package release-age policy", () => {
           }
 
           if (deploy === "vercel") {
-            const vercel = JSON.parse(content(files, "vercel.json")) as {
+            const vercel = JSON.parse(
+              content(files, mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json"),
+            ) as {
               installCommand: string;
             };
             expect(vercel.installCommand).toContain("install --frozen-lockfile");

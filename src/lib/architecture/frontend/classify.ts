@@ -34,6 +34,9 @@ export function classifyFrontendFile(
     if (/^(?:queries|mutations)\.[cm]?[jt]s$/.test(feature)) return "adapter";
     if (/^use-[^/]+\.[cm]?[jt]s$/.test(feature)) return "workflow";
     if (!feature.includes("/") && /\.[jt]sx$/.test(feature)) return "composition";
+    // Public feature barrels re-export the feature surface; they are not
+    // behavioral models and must not be treated as pure transformations.
+    if (!feature.includes("/") && /^index\.[cm]?[jt]s$/.test(feature)) return "other";
     return "model";
   }
   if (/^(?:src\/)?app\/api\/|^src\/routes\/api(?:[/.]|$)/.test(app)) return "other";
@@ -45,11 +48,14 @@ export function classifyFrontendFile(
 
 export function isRemoteImport(specifier: string): boolean {
   const path = normalizeFrontendPath(specifier);
+  // `convex/values` is the pure validator module (schema and UI share it); it
+  // opens no remote connection and is not a remote-state client.
+  if (/^convex\/values(?:\/|$)/.test(path)) return false;
   return (
     /^(?:@tanstack\/react-query|@apollo\/client|@orpc\/|axios(?:\/|$)|better-auth(?:\/|$)|convex(?:\/|$)|graphql-request(?:\/|$)|got(?:\/|$)|ky(?:\/|$)|swr(?:\/|$)|undici(?:\/|$)|urql(?:\/|$))/.test(
       path,
     ) ||
-    /(?:^|\/)lib\/(?:orpc|api-client|auth-client|query-client|realtime)(?:\.[cm]?[jt]sx?)?$/.test(
+    /(?:^|\/)lib\/(?:orpc|api-client|auth-client|query-client|realtime|server-functions)(?:\.[cm]?[jt]sx?)?$/.test(
       path,
     ) ||
     path.includes("convex/_generated/api")
@@ -61,8 +67,23 @@ export function isFormImport(specifier: string): boolean {
 }
 
 export function importedFeatureRole(specifier: string, target?: string): FrontendRole {
-  if (target) return classifyFrontendFile(target);
+  if (target) {
+    const role = classifyFrontendFile(target);
+    // A feature barrel exposes the whole feature surface (including workflows
+    // and composition). It is an opaque feature entrypoint, not a neutral
+    // "other" file that lower roles may import freely.
+    if (
+      role === "other" &&
+      /(?:^|\/)features\/[^/]+\/index\.[cm]?[jt]s$/.test(normalizeFrontendPath(target))
+    )
+      return "composition";
+    return role;
+  }
+  const relative = specifier.replace(/\\/g, "/").startsWith(".");
   const path = normalizeFrontendPath(specifier);
+  // Without a resolved target, only feature-root paths (or feature-relative
+  // imports) carry feature roles. A generic `use-*` app hook is not a workflow.
+  if (!relative && !/(?:^|\/)features\/[^/]+\//.test(path)) return "other";
   if (/(?:^|\/)(?:queries|mutations)(?:\.[cm]?[jt]sx?)?$/.test(path)) return "adapter";
   if (/(?:^|\/)use-[^/]+(?:\.[cm]?[jt]s)?$/.test(path)) return "workflow";
   return "other";

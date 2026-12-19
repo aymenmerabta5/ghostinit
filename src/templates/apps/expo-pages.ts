@@ -24,62 +24,64 @@ import {
   type ExpoFeatureInput,
 } from "./expo-core.js";
 
+function replaceRequired(
+  source: string,
+  search: string,
+  replacement: string,
+  label: string,
+): string {
+  if (!source.includes(search)) {
+    throw new Error(`Expo dashboard extraction could not find ${label}`);
+  }
+  return source.replace(search, replacement);
+}
+
 function expoDashboardScreenContent(capabilities: ExpoCapabilities): string {
   const hasCapabilityNavigation =
     capabilities.hasMessaging ||
     capabilities.hasNotifications ||
-    capabilities.hasStorage ||
     capabilities.hasFeatureFlags ||
     capabilities.hasJobs ||
-    capabilities.hasPdf ||
     capabilities.hasHarness;
   let content = expoDashboardContent(capabilities.hasI18n, hasCapabilityNavigation);
   if (!capabilities.hasBilling) {
-    content = content
-      .replace(
-        "Welcome back. Manage your account, billing, and modules.",
-        "Welcome back. Manage your account and modules.",
-      )
-      .replace(
-        '                <Link href="/billing" asChild><Button variant="outline" size="sm"><Text>Billing</Text></Button></Link>\n',
-        "",
-      )
-      .replace(
-        '                <Link href="/billing" asChild><Button variant="outline"><Text>Manage billing</Text></Button></Link>\n',
-        "",
-      )
-      .replace(
-        '                <Link href="/billing" asChild><Button variant="outline" size="sm"><Text>{t("identity.billing")}</Text></Button></Link>\n',
-        "",
-      )
-      .replace(
-        '                <Link href="/billing" asChild><Button variant="outline"><Text>{t("actions.manageBilling")}</Text></Button></Link>\n',
-        "",
-      );
+    const billingLabel = capabilities.hasI18n
+      ? '{t("actions.manageBilling")}'
+      : '{"Manage billing"}';
+    content = content.replace(
+      `              <Link href="/billing" asChild><Button variant="outline"><Text>${billingLabel}</Text></Button></Link>\n`,
+      "",
+    );
+    if (content.includes('href="/billing"')) {
+      throw new Error("Expo dashboard billing action could not be removed for a billing-free app");
+    }
   }
   const navigationLabel = (key: string, fallback: string): string =>
     capabilities.hasI18n ? `{navigationT("${key}")}` : fallback;
   const capabilityLinks = [
     capabilities.hasMessaging
-      ? `                <Link href="/(app)/messages" asChild><Button variant="outline"><Text>${navigationLabel("messages", "Messages")}</Text></Button></Link>`
+      ? `              <Link href="/(app)/messages" asChild><Button variant="outline"><Text>${navigationLabel("messages", "Messages")}</Text></Button></Link>`
       : "",
     capabilities.hasNotifications
-      ? `                <Link href="/notifications" asChild><Button variant="outline"><Text>${navigationLabel("notifications", "Notifications")}</Text></Button></Link>`
+      ? `              <Link href="/notifications" asChild><Button variant="outline"><Text>${navigationLabel("notifications", "Notifications")}</Text></Button></Link>`
       : "",
     capabilities.hasFeatureFlags
-      ? `                <Link href="/feature-flags" asChild><Button variant="outline"><Text>${navigationLabel("featureFlags", "Feature flags")}</Text></Button></Link>`
+      ? `              <Link href="/feature-flags" asChild><Button variant="outline"><Text>${navigationLabel("featureFlags", "Feature flags")}</Text></Button></Link>`
       : "",
     capabilities.hasJobs
-      ? `                <Link href="/jobs" asChild><Button variant="outline"><Text>${navigationLabel("jobs", "Jobs")}</Text></Button></Link>`
+      ? `              <Link href="/jobs" asChild><Button variant="outline"><Text>${navigationLabel("jobs", "Jobs")}</Text></Button></Link>`
       : "",
     capabilities.hasHarness
-      ? `                <Link href="/agent" asChild><Button variant="outline"><Text>${navigationLabel("agent", "Agent")}</Text></Button></Link>`
+      ? `              <Link href="/agent" asChild><Button variant="outline"><Text>${navigationLabel("agent", "Agent")}</Text></Button></Link>`
       : "",
   ].filter(Boolean);
   if (capabilityLinks.length > 0) {
     const settingsAction = capabilities.hasI18n
-      ? '                <Link href="/settings" asChild><Button variant="outline"><Text>{t("actions.security")}</Text></Button></Link>'
-      : '                <Link href="/settings" asChild><Button variant="outline"><Text>Security & 2FA</Text></Button></Link>';
+      ? '              <Link href="/settings" asChild><Button variant="outline"><Text>{t("actions.security")}</Text></Button></Link>'
+      : '              <Link href="/settings" asChild><Button variant="outline"><Text>{"Security & 2FA"}</Text></Button></Link>';
+    if (!content.includes(settingsAction)) {
+      throw new Error("Expo dashboard quick-action anchor is missing");
+    }
     content = content.replace(settingsAction, `${capabilityLinks.join("\n")}\n${settingsAction}`);
   }
   return content;
@@ -96,20 +98,37 @@ export function expoDashboardFeatureFiles(
   let screen = expoDashboardScreenContent(capabilities);
   const modelStart = screen.indexOf("function authUserRole(");
   const modelEnd = screen.indexOf("export default function DashboardScreen", modelStart);
-  const model = screen
-    .slice(modelStart, modelEnd)
-    .replace("function authUserRole", "export function authUserRole");
+  if (modelStart < 0 || modelEnd < modelStart) {
+    throw new Error("Expo dashboard model boundary is missing");
+  }
+  const model = replaceRequired(
+    screen.slice(modelStart, modelEnd),
+    "function authUserRole",
+    "export function authUserRole",
+    "the dashboard role model export",
+  );
   screen = screen.slice(0, modelStart) + screen.slice(modelEnd);
-  screen = screen
-    .replace(
-      'import { authClient } from "@/lib/auth-client";',
-      'import { useDashboardIdentity } from "./queries";\nimport { authUserRole } from "./model";',
-    )
-    .replace("export default function DashboardScreen", "export function DashboardScreen")
-    .replace(
-      "  const { data: session, isPending } = authClient.useSession();\n  const user = session?.user;",
-      "  const { user, isPending } = useDashboardIdentity();",
-    );
+  screen = replaceRequired(
+    screen,
+    'import { authClient } from "@/lib/auth-client";',
+    'import { useDashboardIdentity } from "./queries";\nimport { authUserRole } from "./model";',
+    "the dashboard auth client import",
+  );
+  screen = replaceRequired(
+    screen,
+    "export default function DashboardScreen",
+    "export function DashboardScreen",
+    "the dashboard screen declaration",
+  );
+  screen = replaceRequired(
+    screen,
+    "  const { data: session, isPending } = authClient.useSession();\n  const user = session?.user;",
+    "  const { user, isPending } = useDashboardIdentity();",
+    "the dashboard identity read",
+  );
+  if (screen.includes("authClient.useSession()")) {
+    throw new Error("Expo dashboard identity could not be moved to its query adapter");
+  }
   return [
     file(`${root}/screen.tsx`, screen),
     file(`${root}/model.ts`, model),

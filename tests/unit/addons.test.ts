@@ -49,13 +49,25 @@ describe("addon registry - billing parsing", () => {
     expect(parseBillingInput("manual,chargily")).toEqual(["manual", "chargily"]);
   });
 
-  it("parses none -> empty", () => {
+  it("parses none -> empty and keeps none exclusive", () => {
     expect(parseBillingInput("none")).toEqual([]);
+    expect(parseBillingInput("none,none")).toEqual([]);
     expect(parseBillingInput("")).toEqual([]);
+    for (const input of ["none,stripe", "stripe,none", "none,both", "manual,none"]) {
+      expect(() => parseBillingInput(input)).toThrow("none cannot be combined");
+    }
   });
 
-  it("deduplicates and trims lowercases", () => {
-    expect(parseBillingInput("stripe, stripe , Stripe").sort()).toEqual(["stripe"]);
+  it("rejects duplicates instead of silently deduplicating", () => {
+    for (const input of [
+      "stripe,stripe",
+      "stripe, Stripe",
+      "manual,MANUAL",
+      "both,stripe",
+      "both,both",
+    ]) {
+      expect(() => parseBillingInput(input)).toThrow("Duplicate billing providers");
+    }
   });
 
   it("handles allowed selections with spaces, mixed case and a legacy alias", () => {
@@ -358,6 +370,14 @@ describe("parseAppsInput — no silent fallback (AGENTS.md: only billing/feature
     expect(parseAppsInput("web,desktop").sort()).toEqual(["desktop", "web"]);
   });
 
+  it("merges alias expansion with explicit app tokens", () => {
+    // Regression: `both` returned early, silently dropping `desktop`.
+    expect(parseAppsInput("both,desktop").sort()).toEqual(["desktop", "mobile", "web"]);
+    expect(parseAppsInput("desktop,both").sort()).toEqual(["desktop", "mobile", "web"]);
+    expect(parseAppsInput("all,mobile").sort()).toEqual(["desktop", "mobile", "web"]);
+    expect(parseAppsInput("mobile,both").sort()).toEqual(["mobile", "web"]);
+  });
+
   it("throws on a fully unknown value", () => {
     expect(() => parseAppsInput("bogus")).toThrow(/Invalid --apps value/);
   });
@@ -368,6 +388,18 @@ describe("parseAppsInput — no silent fallback (AGENTS.md: only billing/feature
     // a web-only project instead of failing.
     expect(() => parseAppsInput("web,totally-not-real")).toThrow(/totally-not-real/);
     expect(() => parseAppsInput("mobile web nope")).toThrow(/Invalid --apps value/);
+  });
+
+  it("rejects unknown tokens before expanding the all/both aliases", () => {
+    // Regression: "garbage,all" returned every app from the alias branch before
+    // the unknown-token check ran, so the garbage token was silently accepted.
+    expect(() => parseAppsInput("garbage,all")).toThrow(/garbage/);
+    expect(() => parseAppsInput("all,garbage")).toThrow(/garbage/);
+    expect(() => parseAppsInput("garbage,both")).toThrow(/garbage/);
+    expect(() => parseAppsInput("both,garbage")).toThrow(/garbage/);
+    // The aliases themselves still expand when every token is known.
+    expect(parseAppsInput("web,all").sort()).toEqual(["desktop", "mobile", "web"]);
+    expect(parseAppsInput("web,both").sort()).toEqual(["mobile", "web"]);
   });
 
   it("still honours none and empty input", () => {

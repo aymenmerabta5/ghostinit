@@ -62,7 +62,7 @@ function isStoredAdminRole(role: string | null): boolean {
 }
 
 function toAdminRole(role: string | null): admin.AdminUserRole {
-  return isStoredAdminRole(role) ? "admin" : "user";
+  return role === "superAdmin" ? "superAdmin" : isStoredAdminRole(role) ? "admin" : "user";
 }
 
 function isEffectivelyBanned(row: UserRow, observedAt: Date): boolean {
@@ -291,16 +291,26 @@ async function changeAdminRoleAtomically(
     const currentRole = toAdminRole(principals.target.role);
     const value = { id: principals.target.id, role };
     if (currentRole === role) return { value, audit: null };
-    if (principals.actor.id === principals.target.id && role !== "admin") {
+    if (principals.actor.id === principals.target.id && role !== currentRole) {
       throw new admin.AdminServiceError(
         "ADMIN_SELF_ACTION",
-        "You cannot remove your own administrator role",
+        "You cannot change your own administrator role",
+      );
+    }
+    // A regular administrator can neither grant nor demote the highest role.
+    if (
+      (role === "superAdmin" || currentRole === "superAdmin") &&
+      principals.actor.role !== "superAdmin"
+    ) {
+      throw new admin.AdminServiceError(
+        "ADMIN_FORBIDDEN",
+        "Only a super administrator can change a super administrator",
       );
     }
     const targetIsActiveAdmin = activeAdmins.some(
       (candidate) => candidate.id === principals.target.id,
     );
-    if (targetIsActiveAdmin && role !== "admin" && activeAdmins.length <= 1) {
+    if (targetIsActiveAdmin && role === "user" && activeAdmins.length <= 1) {
       throw new admin.AdminServiceError(
         "ADMIN_LAST_ADMIN",
         "The final administrator cannot be demoted",
@@ -346,6 +356,12 @@ async function setAdminBannedAtomically(
     if (currentBanned === banned) return { value, audit: null };
     if (principals.actor.id === principals.target.id && banned) {
       throw new admin.AdminServiceError("ADMIN_SELF_ACTION", "You cannot suspend your own account");
+    }
+    if (principals.target.role === "superAdmin" && principals.actor.role !== "superAdmin") {
+      throw new admin.AdminServiceError(
+        "ADMIN_FORBIDDEN",
+        "Only a super administrator can change a super administrator",
+      );
     }
     const targetIsActiveAdmin = activeAdmins.some(
       (candidate) => candidate.id === principals.target.id,

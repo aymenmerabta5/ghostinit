@@ -185,8 +185,11 @@ describe("PDF production dependency resolution", () => {
         mode === "monorepo" ? "packages/pdf/README.md" : "src/server/pdf/README.md";
       const readme = contentAt(files, readmePath);
 
-      expect(fly).toContain("max_machines_running = 1");
+      expect(fly).not.toContain("max_machines_running");
       expect(fly).toContain("PDF admission is process-local");
+      expect(fly).toContain("fly.toml cannot cap the machine count");
+      expect(fly).toContain("fly scale count app=1");
+      expect(contentAt(files, "docs/FLY_DEPLOYMENT.md")).toContain("fly scale count app=1");
       expect(docker).toContain("Run exactly one web replica");
       expect(readme).toContain("admission counter is deliberately process-local");
       expect(readme).toContain("capability resolver rejects Vercel");

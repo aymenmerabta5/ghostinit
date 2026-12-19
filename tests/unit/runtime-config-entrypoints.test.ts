@@ -127,7 +127,7 @@ describe("runtime-specific generated config entrypoints", () => {
     }
   });
 
-  test("single mode mirrors isolated entries without a monolithic compatibility value", () => {
+  test("single mode mirrors isolated entries for the selected apps", () => {
     for (const [framework, apps] of [
       ["nextjs", ["web"]],
       ["tanstack-start", ["web"]],
@@ -135,19 +135,22 @@ describe("runtime-specific generated config entrypoints", () => {
       ["nextjs", ["desktop"]],
     ] as const) {
       const files = generated({ mode: "single", framework, apps: [...apps] });
-      for (const name of [
-        "index",
-        "server-schema",
-        "server",
-        "next",
-        "vite",
-        "expo",
-        "desktop-main",
-      ]) {
+      const expected = ["index", "server-schema", "server"];
+      if (apps.includes("web")) expected.push(framework === "tanstack-start" ? "vite" : "next");
+      if (apps.includes("mobile")) expected.push("expo");
+      if (apps.includes("desktop")) expected.push("vite", "desktop-main");
+      for (const name of new Set(expected)) {
         expect(
           files.some(({ path }) => path === `src/lib/env/${name}.ts`),
           name,
         ).toBe(true);
+      }
+      for (const name of ["next", "vite", "expo", "desktop-main"]) {
+        if (expected.includes(name)) continue;
+        expect(
+          files.some(({ path }) => path === `src/lib/env/${name}.ts`),
+          `unselected ${name}`,
+        ).toBe(false);
       }
       expect(files.some(({ path }) => path === "src/lib/env.ts")).toBe(false);
       const root = read(files, "src/lib/env/index.ts");
@@ -257,27 +260,27 @@ describe("runtime-specific generated config entrypoints", () => {
         expect(
           resolveDesktopMainEnv(
             {},
-            { embeddedApiUrl: "https://embedded.example.com/base", isPackaged: true },
+            { embeddedApiUrl: "https://embedded.example.com", isPackaged: true },
           ),
         ).toEqual({ DESKTOP_API_URL: "https://embedded.example.com" });
-        expect(
+        expect(() =>
           resolveDesktopMainEnv(
             { DESKTOP_API_URL: "https://managed.example.com/runtime" },
             { embeddedApiUrl: "https://embedded.example.com", isPackaged: true },
           ),
-        ).toEqual({ DESKTOP_API_URL: "https://managed.example.com" });
+        ).toThrow("origin without a path");
         expect(() => resolveDesktopMainEnv({}, { isPackaged: true })).toThrow(
           "required for packaged",
         );
         expect(() =>
           resolveDesktopMainEnv({ DESKTOP_API_URL: "http://localhost:3000" }, { isPackaged: true }),
         ).toThrow("must use HTTPS");
-        expect(
+        expect(() =>
           resolveDesktopMainEnv(
             { DESKTOP_API_URL: "http://127.0.0.1:3000/path" },
             { isPackaged: false },
           ),
-        ).toEqual({ DESKTOP_API_URL: "http://127.0.0.1:3000" });
+        ).toThrow("origin without a path");
         for (const unsafe of [
           "ftp://api.example.com",
           "https://user:password@api.example.com",
@@ -340,15 +343,25 @@ describe("runtime-specific generated config entrypoints", () => {
 
   test("monorepo and single schemas keep the same key contracts", () => {
     const monorepo = generated({ mode: "monorepo", framework: "nextjs", apps: ["web"] });
-    const single = generated({ mode: "single", framework: "nextjs", apps: ["web"] });
-    expect(schemaKeys(read(single, "src/lib/env/server-schema.ts"))).toEqual(
+    const singleNext = generated({ mode: "single", framework: "nextjs", apps: ["web"] });
+    const singleVite = generated({
+      mode: "single",
+      framework: "tanstack-start",
+      apps: ["web"],
+    });
+    const singleExpo = generated({ mode: "single", framework: "nextjs", apps: ["mobile"] });
+    expect(schemaKeys(read(singleNext, "src/lib/env/server-schema.ts"))).toEqual(
       schemaKeys(read(monorepo, "packages/config/src/server-schema.ts")),
     );
-    for (const entry of ["next", "vite", "expo"] as const) {
-      expect(schemaKeys(read(single, `src/lib/env/${entry}.ts`))).toEqual(
-        schemaKeys(read(monorepo, `packages/config/src/${entry}.ts`)),
-      );
-    }
+    expect(schemaKeys(read(singleNext, "src/lib/env/next.ts"))).toEqual(
+      schemaKeys(read(monorepo, "packages/config/src/next.ts")),
+    );
+    expect(schemaKeys(read(singleVite, "src/lib/env/vite.ts"))).toEqual(
+      schemaKeys(read(monorepo, "packages/config/src/vite.ts")),
+    );
+    expect(schemaKeys(read(singleExpo, "src/lib/env/expo.ts"))).toEqual(
+      schemaKeys(read(monorepo, "packages/config/src/expo.ts")),
+    );
   });
 
   test("every typed env consumer references a key declared by its imported entry", () => {
@@ -394,5 +407,35 @@ describe("runtime-specific generated config entrypoints", () => {
       expect(paths[`@repo/config/${entry}`]).toEqual([`./packages/config/src/${entry}.ts`]);
     }
     expect(paths["@repo/config/*"]).toBeUndefined();
+  });
+
+  test("single server schema follows the emitted auth and feature-flag selection", () => {
+    const frontendOnly = {
+      mode: "single",
+      framework: "nextjs",
+      apps: ["web"],
+      auth: false,
+      api: false,
+      email: false,
+      analytics: false,
+      notifications: false,
+      messaging: false,
+      storage: false,
+      cache: "none",
+      billing: [],
+      featureFlags: "none",
+    } satisfies Partial<ProjectConfig>;
+    const noAuth = generated(frontendOnly);
+    expect(read(noAuth, "src/lib/env/server-schema.ts")).not.toContain("BETTER_AUTH_SECRET");
+    expect(read(noAuth, "src/lib/env/server-schema.ts")).not.toContain("BETTER_AUTH_URL");
+    expect(read(noAuth, "src/lib/env/server.ts")).not.toContain("BETTER_AUTH_SECRET");
+    expect(read(noAuth, ".env.local")).not.toMatch(/^BETTER_AUTH_SECRET=/m);
+
+    // Remote feature flags keep the shared secret without the auth URL.
+    const flagsOnly = generated({ ...frontendOnly, api: true, featureFlags: "posthog" });
+    const flagsSchema = read(flagsOnly, "src/lib/env/server-schema.ts");
+    expect(flagsSchema).toContain("BETTER_AUTH_SECRET");
+    expect(flagsSchema).not.toContain("BETTER_AUTH_URL");
+    expect(read(flagsOnly, ".env.local")).toMatch(/^BETTER_AUTH_SECRET=/m);
   });
 });

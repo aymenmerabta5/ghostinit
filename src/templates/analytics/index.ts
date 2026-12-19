@@ -110,7 +110,6 @@ function monorepoList(
           "./server": "./src/server/index.ts",
           "./shared": "./src/shared/index.ts",
           "./testing": "./src/testing/mocks.ts",
-          "./proxy": "./src/proxy/README.md",
         },
         dependencies: {
           "@base-ui/react": `^${v.ui["@base-ui/react"]}`,

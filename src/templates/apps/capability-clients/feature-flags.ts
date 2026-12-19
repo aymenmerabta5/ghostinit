@@ -18,7 +18,18 @@ function queriesContent(_options: CapabilityClientOptions, _target: ClientTarget
   return featureFlagQueriesContent();
 }
 
-function featureFlagTanstackRouteContent(): string {
+function featureFlagTanstackRouteContent(requestApplication: boolean): string {
+  // Without auth (and its request application facade) the protected-route
+  // foundation is not emitted, so the route must stay a plain client page.
+  if (!requestApplication) {
+    return `import { createFileRoute } from "@tanstack/react-router";
+import { FeatureFlagsPage } from "@/features/feature-flags/page";
+
+export const Route = createFileRoute("/feature-flags")({
+  component: FeatureFlagsPage,
+});
+`;
+  }
   return `import { createFileRoute } from "@tanstack/react-router";
 import { FeatureFlagsPage } from "@/features/feature-flags/page";
 import { loadInitialUserFeatureFlag, resolveRouteAuth } from "@/lib/protected-route";
@@ -111,7 +122,7 @@ function featureFlagFilesForTarget(
     tanstackWeb
       ? file(
           `${appRoot(options.mode, target)}src/routes/feature-flags.tsx`,
-          featureFlagTanstackRouteContent(),
+          featureFlagTanstackRouteContent(options.requestApplication),
         )
       : target === "web" && options.framework === "nextjs"
         ? file(

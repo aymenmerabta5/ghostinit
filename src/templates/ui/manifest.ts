@@ -12,6 +12,7 @@ export function designSystemExports(adapters: readonly UiAdapterId[]): Record<st
     "./component-registry.json": "./src/component-registry.json",
     "./contract": "./src/contract.ts",
     "./lib/utils": "./src/lib/utils.ts",
+    "./styles": "./src/styles/index.css",
     "./styles/base.contract.css": "./src/styles/base.contract.css",
     "./styles/theme.css": "./src/styles/theme.css",
     "./styles/utilities.css": "./src/styles/utilities.css",

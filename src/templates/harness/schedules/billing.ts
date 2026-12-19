@@ -8,7 +8,7 @@ cron: "0 2 1 * *"
 ---
 # Billing Renewal — Monthly Recurring via Chargily Checkout (EDAHABIA/CIB)
 Chargily is checkout-only, no native subscriptions. This schedule emulates recurring via DB subscriptions + monthly new checkout.
-Env placeholders: REPLACE_WITH_CHARGILY_API_KEY REPLACE_WITH_CHARGILY_SECRET_KEY .env.example + real via secret() 48-byte base64url .env.local gitignored t3env server-only.
+Env placeholders: REPLACE_WITH_CHARGILY_API_KEY REPLACE_WITH_CHARGILY_SECRET_KEY stay in .env.example. The operator supplies the real Chargily credentials through the host secret manager or a gitignored .env.local (t3env, server-only); never generate or mint a vendor key yourself.
 Monthly flow: Load subscriptions provider=chargily active periodEnd<=now, create new checkout via ChargilyClient createCheckout with checkout_url redirect, insert checkouts pending, update subscription periodEnd now+30d, notify past_due via email Resend EMAIL_FROM checkout_url or paymentLink url.
 Steps:
 1. Load subscriptions where provider=chargily status=active currentPeriodEnd <= now() limit 100 batch.
@@ -25,7 +25,7 @@ export function scheduleBillingRenewalExample(): TemplateFile {
   return file(
     "apps/harness/examples/schedules/billing-renewal.ts",
     `import { defineSchedule } from "eve/schedules";
-export default defineSchedule({ cron: "0 2 1 * *", markdown: "Monthly billing renewal Chargily checkout-only recurring via DB subscriptions + new checkout edahabia|cib createProduct createPrice createCheckout checkout_url redirect createPaymentLink after_completion_message verifySignature Buffer.from(await req.arrayBuffer()) Buffer.from(await request.arrayBuffer()) REPLACE_WITH_CHARGILY_API_KEY" });
+export default defineSchedule({ cron: "0 2 1 * *", markdown: "Monthly billing renewal Chargily checkout-only recurring via DB subscriptions + new checkout edahabia|cib createProduct createPrice createCheckout checkout_url redirect createPaymentLink after_completion_message verifySignature Buffer.from(await req.arrayBuffer()) Buffer.from(await request.arrayBuffer()) REPLACE_WITH_CHARGILY_API_KEY is an operator-supplied placeholder, never a minted key" });
 `,
   );
 }

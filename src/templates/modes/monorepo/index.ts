@@ -1,6 +1,7 @@
-// @allow-long 21-imports: monorepo/index assembles via dedup+sort+__PROJECT_NAME__ replace — intentional delegation obscures graph, acknowledged
+// @allow-long 33-imports: monorepo/index assembles via dedup+sort+__PROJECT_NAME__ replace — intentional delegation obscures graph, acknowledged
 import type { ProjectConfig } from "../../../lib/config.js";
 import { dedupeFilesOrThrow, type TemplateFile } from "../../shared.js";
+import { audienceCapabilities } from "../../shared/env/core.js";
 import type { RootSecrets } from "../../root.js";
 import { buildAddonInstallerMap, hasAddon } from "../../../lib/addons.js";
 import type {
@@ -62,6 +63,38 @@ function withoutClientAnalyticsEnvironment(content: string): string {
 }
 
 type Runtime = "node" | "bun";
+
+/**
+ * A project reference must point at a workspace that was actually emitted with
+ * a tsconfig.json. The static root template lists every known package and app,
+ * so filter it against the final selection instead of assuming a fixed set:
+ * unselected packages (billing, auth, api, ...) and apps are pruned elsewhere,
+ * and `tsc -b --dry` fails on a dangling reference.
+ */
+export function filterRootTsConfigProjectReferences(files: TemplateFile[]): TemplateFile[] {
+  const emittedProjects = new Set(
+    files
+      .map((file) => file.path)
+      .filter((path) => path.endsWith("/tsconfig.json"))
+      .map((path) => path.slice(0, -"/tsconfig.json".length)),
+  );
+  const index = files.findIndex((file) => file.path === "tsconfig.json");
+  if (index === -1) return files;
+  try {
+    const parsed = JSON.parse(files[index].content) as {
+      references?: Array<{ path: string }>;
+    };
+    if (!Array.isArray(parsed.references)) return files;
+    parsed.references = parsed.references.filter((reference) =>
+      emittedProjects.has(reference.path.replace(/^\.\//, "").replace(/\/$/, "")),
+    );
+    return files.map((file, fileIndex) =>
+      fileIndex === index ? { ...file, content: `${JSON.stringify(parsed, null, 2)}\n` } : file,
+    );
+  } catch {
+    return files;
+  }
+}
 
 export function monorepoFiles(
   config: ProjectConfig,
@@ -206,6 +239,7 @@ export function monorepoFiles(
       hasCache,
       hasHarness,
       deploy,
+      audienceCapabilities(compositionAddons, { billing: effectiveBilling }),
     ),
     ...databaseComposerFiles(config.name, runtime, compositionAddons, effectiveDatabase),
     ...(hasAuth ? authComposerFiles(effectiveFramework, compositionAddons, hasEmail) : []),
@@ -500,28 +534,7 @@ export function monorepoFiles(
     web: hasWeb,
   });
 
-  const tsIdx = filteredFiles.findIndex((f) => f.path === "tsconfig.json");
-  if (tsIdx !== -1) {
-    try {
-      const parsed = JSON.parse(filteredFiles[tsIdx].content) as {
-        references?: Array<{ path: string }>;
-      };
-      if (Array.isArray(parsed.references)) {
-        parsed.references = parsed.references.filter((r: { path: string }) => {
-          const p = r.path;
-          if (p.startsWith("apps/")) {
-            const appName = p.split("/")[1];
-            return effectiveApps.includes(appName as AppName);
-          }
-          return true;
-        });
-        filteredFiles[tsIdx] = {
-          ...filteredFiles[tsIdx],
-          content: `${JSON.stringify(parsed, null, 2)}\n`,
-        };
-      }
-    } catch {}
-  }
+  filteredFiles = filterRootTsConfigProjectReferences(filteredFiles);
 
   if (hasWeb && effectiveFramework === "nextjs" && hasI18n) {
     filteredFiles = composeRequestLocalizedPages(filteredFiles, "apps/web/src", {

@@ -46,11 +46,12 @@ const step = (name: string): Step => {
   return match;
 };
 
-test("publishes only after CI and E2E are green on master for the same commit", () => {
+test("publishes only after CI and E2E are green on the default branch for the same commit", () => {
+  // The trigger has no branch filter: `on` cannot resolve the default branch,
+  // so the gate step is the single source of that decision.
   expect(workflow.on.workflow_run).toEqual({
     workflows: ["CI", "E2E"],
     types: ["completed"],
-    branches: ["master"],
   });
   expect(workflow.on.workflow_dispatch).toBeDefined();
   expect(workflow.on.pull_request).toBeUndefined();
@@ -70,6 +71,36 @@ test("publishes only after CI and E2E are green on master for the same commit", 
   expect(gate.run).toContain("CI E2E");
   expect(gate.run).toContain("headSha");
   expect(gate.run).toContain("Refusing to publish before every blocking workflow is green.");
+});
+
+test("rejects fork-originated runs, unprotected dispatches, and backwards versions", () => {
+  const gate = step("Resolve the exact commit and require green gates");
+  expect(gate.env?.WORKFLOW_EVENT).toBe("${{ github.event.workflow_run.event }}");
+  expect(gate.env?.WORKFLOW_BRANCH).toBe("${{ github.event.workflow_run.head_branch }}");
+  expect(gate.env?.WORKFLOW_HEAD_REPOSITORY).toBe(
+    "${{ github.event.workflow_run.head_repository.full_name }}",
+  );
+  expect(gate.run).toContain('"$WORKFLOW_EVENT" != "push"');
+  expect(gate.run).toContain('"$WORKFLOW_BRANCH" != "$DEFAULT_BRANCH"');
+  expect(gate.run).toContain('"$WORKFLOW_HEAD_REPOSITORY" != "$REPO"');
+  expect(gate.run).toContain("--event push");
+  expect(gate.run).toContain('--branch "$DEFAULT_BRANCH"');
+
+  const policy = step("Require the protected default branch for manual runs");
+  expect(policy.if).toBe("github.event_name == 'workflow_dispatch'");
+  expect(policy.run).toContain('"$DISPATCH_REF" != "refs/heads/$DEFAULT_BRANCH"');
+  expect(policy.run).toContain('"$REF_PROTECTED" != "true"');
+
+  const checkout = job.steps.find(({ uses }) => uses?.startsWith("actions/checkout@"));
+  expect(checkout?.uses).toMatch(/^actions\/checkout@[a-f0-9]{40}$/);
+  expect(checkout?.with?.["allow-unsafe-pr-checkout"]).toBe(false);
+
+  const ordering = step("Refuse to move the latest tag backwards");
+  expect(ordering.run).toContain("sort -V");
+  expect(ordering.run).toContain("a release must move forward");
+
+  const verify = step("Verify the published version");
+  expect(verify.run).toContain('npm view "ghostinit@$VERSION" version');
 });
 
 test("checks out the gated commit and pins the reviewed toolchain", () => {
@@ -98,6 +129,9 @@ test("publishes the exact verified tarball and skips already published versions"
   const build = step("Build and verify the release artifact");
   expect(build.run).toBe("bun run release:artifact");
 
+  const checksum = step("Verify the release artifact checksum");
+  expect(checksum.run).toContain('sha256sum --check "ghostinit-$VERSION.tgz.sha256"');
+
   const publish = step("Publish the verified tarball");
   expect(publish.env?.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
   expect(publish.env?.NPM_CONFIG_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
@@ -107,5 +141,6 @@ test("publishes the exact verified tarball and skips already published versions"
 
   const verify = step("Verify the published version");
   expect(verify.run).toContain("npm view ghostinit version");
+  expect(verify.run).toContain('[ "$latest" = "$VERSION" ]');
   expect(source).not.toContain("--provenance");
 });

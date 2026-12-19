@@ -1,7 +1,10 @@
 import { describe, it, expect } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { billingFiles } from "../../src/templates/billing-generator";
 import { generateProjectFiles } from "../../src/templates/default";
 import { harnessFiles } from "../../src/templates/harness";
+import { webhookContent } from "../../src/templates/billing/webhooks/providers";
 
 function aggProvider(files: any[], name: string) {
   return files
@@ -437,5 +440,63 @@ describe("billing provider — chargily (Algeria EDAHABIA/CIB checkout-only serv
     expect(schema).toContain("checkouts");
     expect(schema).toContain("webhook_events");
     expect(schema).toContain("subscriptions");
+  });
+
+  it("webhook secret precedence skips the always-emitted CHARGILY_SECRET_KEY placeholder", () => {
+    for (const database of ["postgres", "convex"] as const) {
+      const content = webhookContent("chargily", "next", "monorepo", database).content;
+      expect(content).toContain(
+        "process.env.CHARGILY_SECRET_KEY, process.env.CHARGILY_WEBHOOK_SECRET].find",
+      );
+      expect(content).toContain('!value.startsWith("REPLACE_WITH")');
+      expect(content).not.toContain(
+        "process.env.CHARGILY_SECRET_KEY ?? process.env.CHARGILY_WEBHOOK_SECRET",
+      );
+    }
+    // Read the host source directly: embedded template sources are regenerated
+    // by the build and can lag disk edits in a test-only run.
+    const client = readFileSync(
+      join(import.meta.dir, "../../src/templates/billing/providers/chargily/client.ts"),
+      "utf8",
+    );
+    expect(client).toContain("configuredString");
+    expect(client).toContain("CHARGILY_WEBHOOK_SECRET");
+  });
+
+  it("grants a paid Chargily checkout one bounded period instead of an open-ended subscription", () => {
+    for (const database of ["postgres", "convex"] as const) {
+      const content = webhookContent("chargily", "next", "monorepo", database).content;
+      expect(content).toContain(
+        "const CHARGILY_ENTITLEMENT_PERIOD_MS = 30 * 24 * 60 * 60 * 1_000;",
+      );
+      expect(content).toContain("currentPeriodEnd");
+    }
+    const postgres = webhookContent("chargily", "next", "monorepo", "postgres").content;
+    expect(postgres).toContain(
+      "currentPeriodEnd = completed ? new Date(providerEventAt.getTime() + CHARGILY_ENTITLEMENT_PERIOD_MS) : undefined",
+    );
+    const convex = webhookContent("chargily", "next", "monorepo", "convex").content;
+    expect(convex).toContain("currentPeriodEnd: providerEventAt + CHARGILY_ENTITLEMENT_PERIOD_MS");
+  });
+
+  it("acknowledges unattributable Chargily deliveries instead of retrying forever", () => {
+    for (const database of ["postgres", "convex"] as const) {
+      const content = webhookContent("chargily", "next", "monorepo", database).content;
+      expect(content).toContain("has no actor ownership; acknowledged without recording");
+      expect(content).not.toContain("event did not include actor ownership");
+    }
+  });
+
+  it("payment links carry ownership metadata for later webhook attribution", () => {
+    const link = readFileSync(
+      join(import.meta.dir, "../../src/templates/billing/providers/chargily/payment-link.ts"),
+      "utf8",
+    );
+    expect(link).toContain('metadata: { provider: "chargily", ...input.metadata }');
+    const domain = readFileSync(
+      join(import.meta.dir, "../../src/templates/billing/domain/inputs.ts"),
+      "utf8",
+    );
+    expect(domain).toContain("metadata?: Record<string, string | number | boolean>");
   });
 });

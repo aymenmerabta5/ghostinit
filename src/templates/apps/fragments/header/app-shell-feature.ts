@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
   const t = useSurfaceTranslations("header");
   const workspace = section !== undefined;
   const navigationProps = { pathname, identity };
-  return <div className="min-h-dvh">
+  return <div className="min-h-dvh bg-background">
     {workspace ? <WorkspaceSidebar {...navigationProps} /> : null}
     <div className={workspace ? "min-w-0 lg:ps-[232px]" : "min-w-0"}>
       <Header workspace={workspace} title={section ? t(section) : undefined} navigation={workspace ? <WorkspaceNavigationTrigger {...navigationProps} /> : undefined}>

@@ -9,7 +9,7 @@ export {
   getBoolean,
   validateRuntime,
   validateKind,
-  validateNoExtraPositionals,
+  normalizeCommandLabel,
   rejectInvalid,
 } from "./validation.js";
 export { CLI_OPTIONS, parseRawArgs, parseCreateSpecific, buildGlobalOptions } from "./args.js";

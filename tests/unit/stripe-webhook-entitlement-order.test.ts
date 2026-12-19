@@ -136,6 +136,8 @@ async function runPostgresStripeHandler(
     query: {
       webhook_events: { findFirst: async () => null },
       checkouts: { findFirst: async () => ({ userId: "user_1" }) },
+      // Customer ownership reconciliation reads the provider-owned row first.
+      customers: { findFirst: async () => null },
     },
     insert(table: unknown) {
       return {
@@ -151,6 +153,9 @@ async function runPostgresStripeHandler(
             onConflictDoNothing() {
               if (table === webhook_events) {
                 return { returning: async () => [{ leaseToken: "lease_1" }] };
+              }
+              if (table === customers) {
+                return { returning: async () => [{ id: "customer_1" }] };
               }
               return Promise.resolve();
             },
@@ -288,10 +293,12 @@ const activeSubscription: AuthoritativeSubscription = {
 };
 
 describe("Stripe webhook entitlement and ordering", () => {
-  test("unpaid or no-payment active checkouts never become entitled", () => {
+  test("unpaid active checkouts stay unentitled while no-payment active checkouts keep the authoritative status", () => {
     const map = loadCheckoutStatusMapper();
     expect(map("unpaid", "active")).toBe("unpaid");
-    expect(map("no_payment_required", "active")).toBe("incomplete");
+    // Stripe reports no_payment_required when nothing is owed (trial, zero total,
+    // or a full discount); the retrieved subscription is already active.
+    expect(map("no_payment_required", "active")).toBe("active");
     expect(map("paid", "active")).toBe("active");
     expect(map("no_payment_required", "trialing")).toBe("trialing");
     const futureStripe22Status: Stripe22OtherString = "future_provider_status";

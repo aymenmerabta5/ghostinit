@@ -19,7 +19,22 @@ import { useSurfaceTranslations } from "@/lib/translations";
 
 export function BillingReturnView({ outcome }: { outcome: "success" | "cancel" }): React.JSX.Element {
   const t = useSurfaceTranslations("billing");
-  return <main className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14"><Card className="w-full"><CardHeader><CardTitle as="h1" className="text-3xl tracking-tight">{t(outcome === "success" ? "checkoutReturnTitle" : "checkoutCancelledTitle")}</CardTitle><CardDescription>{t(outcome === "success" ? "checkoutReturnDescription" : "checkoutCancelledDescription")}</CardDescription></CardHeader><CardContent><Button render={<Link ${framework === "nextjs" ? "href" : "to"}="/billing" />} nativeButton={false}>{t("backToBilling")}</Button></CardContent></Card></main>;
+  const success = outcome === "success";
+  return (
+    <main className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14">
+      <Card className="w-full">
+        <CardHeader className="gap-2">
+          <div aria-hidden className="ui-spectral h-px w-12" />
+          <CardTitle as="h1" className="text-[1.75rem] leading-tight tracking-[-0.035em] sm:text-[2rem]">{t(success ? "checkoutReturnTitle" : "checkoutCancelledTitle")}</CardTitle>
+          <CardDescription className="max-w-[52ch] text-sm leading-6">{t(success ? "checkoutReturnDescription" : "checkoutCancelledDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div aria-hidden className="ui-rule" />
+          <Button render={<Link ${framework === "nextjs" ? "href" : "to"}="/billing" />} nativeButton={false} className="self-start">{t("backToBilling")}</Button>
+        </CardContent>
+      </Card>
+    </main>
+  );
 }
 `,
     ),

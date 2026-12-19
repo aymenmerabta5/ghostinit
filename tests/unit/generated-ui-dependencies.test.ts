@@ -35,9 +35,19 @@ describe("generated web UI dependency contract", () => {
         };
 
         expect(manifest.dependencies?.sonner).toBe(versions.ui.sonner);
-        expect(manifest.dependencies?.recharts).toBe(versions.ui.recharts);
-        expect(manifest.dependencies?.["react-is"]).toBe(versions.ui["react-is"]);
-        expect(manifest.devDependencies?.["@types/react-is"]).toBe(versions.ui["@types/react-is"]);
+        if (mode === "monorepo") {
+          expect(manifest.dependencies?.recharts).toBe(versions.ui.recharts);
+          expect(manifest.dependencies?.["react-is"]).toBe(versions.ui["react-is"]);
+          expect(manifest.devDependencies?.["@types/react-is"]).toBe(
+            versions.ui["@types/react-is"],
+          );
+        } else {
+          // Single web UI has no Recharts import; the chart surface is a static
+          // shell that only uses Recharts-named utility classes.
+          expect(manifest.dependencies?.recharts).toBeUndefined();
+          expect(manifest.dependencies?.["react-is"]).toBeUndefined();
+          expect(manifest.devDependencies?.["@types/react-is"]).toBeUndefined();
+        }
 
         const sourceRoot = mode === "monorepo" ? "apps/web/src" : "src";
         const toaster =

@@ -78,9 +78,11 @@ function nodePath(node: RuntimeGraphNode): string {
 
 function isClientPath(path: string): boolean {
   if (/(?:^|\/)(?:tests?|e2e)(?:\/|$)/.test(path)) return false;
+  // Only actual client app roots seed the graph. A nested directory merely
+  // named `mobile` or `expo` (a package, adapter, or fixture) is not a client.
   return (
-    /(?:^|\/)(?:apps\/mobile|expo|mobile)(?:\/|$)/.test(path) ||
-    /(?:^|\/)(?:apps\/)?desktop\/(?:src\/)?renderer(?:\/|$)/.test(path)
+    /^apps\/(?:mobile|expo)(?:\/|$)/.test(path) ||
+    /^(?:apps\/desktop\/src\/|src\/)renderer(?:\/|$)/.test(path)
   );
 }
 
@@ -92,7 +94,9 @@ function isServerPath(path: string): boolean {
     /(?:^|\/)packages\/api(?:\/|$)/.test(path) ||
     /(?:^|\/)(?:app|routes)\/api(?:\/|$)/.test(path) ||
     /(?:^|\/)apps\/desktop\/src\/(?:main|preload)(?:\/|$)/.test(path) ||
-    /\.server\.[cm]?[jt]sx?$/.test(path)
+    /\.server\.[cm]?[jt]sx?$/.test(path) ||
+    // `server.ts` is a conventional server entrypoint basename (packages/auth).
+    /(?:^|\/)server\.[cm]?[jt]sx?$/.test(path)
   );
 }
 
@@ -205,7 +209,11 @@ export function analyzeRuntimeGraph(
     const parents = walkRuntimeEdges(client, adjacency);
     const candidates: RuntimeTaintFinding[] = [];
     for (const server of serverSeeds) {
-      if (server !== client && !parents.has(server)) continue;
+      // A file can be both a client and a server seed (a "use client" module
+      // under a server segment, or a server-only path that is also rendered on
+      // the client). It is not tainted by itself; only a reachable other seed
+      // is a real client-to-server trace.
+      if (server === client || !parents.has(server)) continue;
       const path = reconstructTrace(client, server, parents);
       if (path) candidates.push({ client, server, ...path });
     }

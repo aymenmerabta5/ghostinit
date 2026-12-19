@@ -200,7 +200,11 @@ describe("production GenerationPlan structure", () => {
             physicalPath,
           ),
         );
-        expect(configs).toHaveLength(5);
+        const expectedEntryCount =
+          corner.input.mode === "single"
+            ? 3 // server-schema + server + the selected public runtime
+            : 5; // monorepo config package exposes every runtime entry
+        expect(configs).toHaveLength(expectedEntryCount);
         for (const config of configs) {
           const hasZodImport = /^import\s*\{[^}]*\bz\b[^}]*\}\s*from\s*["']zod["'];?/m.test(
             config.content,

@@ -12,7 +12,7 @@ typed validation issue instead of producing a partly deployable project.
 | TanStack Start | `@cloudflare/vite-plugin` | `monorepo`, `single` | `convex`, `none` | Framework/Worker response behavior; no OpenNext cache bindings |
 
 The Next.js Worker profile sets `cacheComponents: false` for the verified
-Next.js 16.3.3 / OpenNext Cloudflare 1.20.2 (AWS 4.1.0) request-bound rendering
+Next.js 16.4.6 / OpenNext Cloudflare 1.20.19 (AWS 4.2.1) request-bound rendering
 defect. This scoped compatibility setting preserves the application Redis cache
 and OpenNext R2/Durable Object bindings. Other deployment targets retain Cache
 Components. Follow the generated deployment guide before re-enabling it.

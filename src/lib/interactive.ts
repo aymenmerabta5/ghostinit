@@ -34,7 +34,7 @@ import { VALID_NAME_RE, validateArtifactName } from "./reserved.js";
 
 export const PROJECT_NAME_RE = VALID_NAME_RE;
 export const PROJECT_NAME_MESSAGE =
-  "Name must start with a lowercase letter and contain only lowercase letters, numbers, and hyphens";
+  "Use lowercase letters, numbers, and hyphens, starting with a letter (for example, my-app)";
 
 export interface InteractiveModeOptions {
   json?: boolean;
@@ -227,14 +227,19 @@ export function parseCreateArgs(
 
 /**
  * Normalize billing multiselect result from @clack/prompts.
- * Handles the special "none" option: if selected or empty, returns [].
- * Also dedupes and filters to known providers.
+ * Handles the special "none" option: a checkbox UI lets an operator leave
+ * "none" ticked next to providers, so it is dropped whenever a provider is
+ * selected (and by itself means []). The remaining tokens still go through the
+ * strict parser: duplicate or mutually exclusive providers are rejected, and
+ * the CLI's raw `--billing none,stripe` input stays invalid.
  */
 export function normalizeBillingSelection(selection: string[]): BillingProviderName[] {
   if (!selection || selection.length === 0) return [];
-  const lower = selection.map((s) => s.trim().toLowerCase());
-  const parsed = parseBillingInput(lower.join(","));
-  return lower.includes("none") ? [] : parsed;
+  const lower = selection
+    .map((s) => s.trim().toLowerCase())
+    .filter((token) => token.length > 0 && token !== "none");
+  if (lower.length === 0) return [];
+  return parseBillingInput(lower.join(","));
 }
 
 export function normalizeFeaturesSelection(selection: string[]): FeatureName[] {
@@ -259,7 +264,8 @@ export function validateProjectName(
   }
   const result = validateArtifactName(name, "project name");
   if (!result.valid) {
-    return { valid: false, reason: `Invalid project name "${name}": ${result.reason}` };
+    // validateArtifactName already names the subject; keep the prompt sentence short.
+    return { valid: false, reason: result.reason.replace(/^project name:\s*/, "") };
   }
   return { valid: true };
 }

@@ -1,8 +1,14 @@
+import { MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES as CONVEX_PAYLOAD_LIMIT } from "./shared.js";
+
 /** Render SDK-value normalization before a verified webhook crosses the Convex transport. */
 export function convexWebhookPayloadHelpers(): string[] {
   return [
     "type ConvexWebhookJson = null | boolean | number | string | ConvexWebhookJson[] | { [key: string]: ConvexWebhookJson };",
-    "const MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES = 900_000;",
+    `const MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES = ${CONVEX_PAYLOAD_LIMIT};`,
+    "",
+    "class ConvexWebhookPayloadError extends Error {",
+    '  constructor(readonly kind: "too_large" | "unsupported", message: string) { super(message); this.name = "ConvexWebhookPayloadError"; }',
+    "}",
     "",
     "function assertConvexWebhookKey(key: string, path: string): void {",
     '  if (key.length > 1_024 || key.startsWith("$")) throw new Error(`Webhook payload has an unsupported field at ${path}`);',
@@ -56,8 +62,25 @@ export function convexWebhookPayloadHelpers(): string[] {
     '  const normalized = normalizeConvexWebhookValue(value, new WeakSet<object>(), "$webhook");',
     '  if (!normalized || Array.isArray(normalized) || typeof normalized !== "object") throw new Error("Webhook payload must be an object");',
     "  const serialized = JSON.stringify(normalized);",
-    '  if (new TextEncoder().encode(serialized).byteLength > MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES) throw new Error("Webhook payload exceeds the Convex persistence limit");',
+    '  if (new TextEncoder().encode(serialized).byteLength > MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES) throw new ConvexWebhookPayloadError("too_large", "Webhook payload exceeds the Convex persistence limit");',
     "  return normalized;",
+    "}",
+  ];
+}
+
+/**
+ * Normalize a verified provider payload and fail the request with a
+ * non-retryable status when it can never be stored. A retryable 500 here would
+ * loop forever because the payload does not change between deliveries.
+ */
+export function convexWebhookPayloadLines(provider: string, valueExpression: string): string[] {
+  return [
+    "let convexPayload: Record<string, ConvexWebhookJson>;",
+    `try { convexPayload = normalizeConvexWebhookPayload(${valueExpression}); }`,
+    "catch (error) {",
+    "  const message = error instanceof Error ? error.message : String(error);",
+    `  logger.error(\`[${provider} webhook] payload rejected: \${message}\`);`,
+    '  return new Response("Webhook payload rejected", { status: error instanceof ConvexWebhookPayloadError && error.kind === "too_large" ? 413 : 400 });',
     "}",
   ];
 }

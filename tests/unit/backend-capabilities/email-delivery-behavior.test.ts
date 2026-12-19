@@ -124,7 +124,12 @@ describe("generated transactional email operation", () => {
             if (!convexSource) throw new Error("Missing native Convex auth email action");
             const requests: Array<{ url: string; init: RequestInit }> = [];
             let responseStatus = 200;
-            const validators = { string: () => null, literal: () => null, union: () => null };
+            const validators = {
+              string: () => null,
+              literal: () => null,
+              union: () => null,
+              optional: () => null,
+            };
             const nativeSend = new Function(
               "v",
               "internalAction",

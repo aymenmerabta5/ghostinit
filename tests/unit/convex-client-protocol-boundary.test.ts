@@ -24,7 +24,9 @@ async function fixture(api: string) {
   const entries = {
     "package.json": JSON.stringify({
       name: "protocol",
-      dependencies: { convex: "1", "server-only": "1" },
+      // The generated lint helper under scripts/lib consumes the same declared
+      // parser dependency as a real generated root manifest.
+      dependencies: { convex: "1", "server-only": "1", "oxc-parser": "1" },
     }),
     "src/features/messages/queries.ts": CLIENT,
     "convex/_generated/api.js": api,

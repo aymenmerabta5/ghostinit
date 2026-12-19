@@ -29,6 +29,58 @@ describe("auth package template", () => {
     expect(server).toContain('sameSite: "lax"');
   });
 
+  it("runs deferred auth work through after() on Next instead of dropping it", () => {
+    const nextServer =
+      authPackage().find((f) => f.path === "packages/auth/src/server.ts")?.content ?? "";
+    expect(nextServer).toContain('import { after } from "next/server"');
+    expect(nextServer).toContain("after(promise)");
+    expect(nextServer).not.toContain("globalThis.waitUntil");
+    const nextManifest =
+      authPackage().find((f) => f.path === "packages/auth/package.json")?.content ?? "";
+    expect(
+      (JSON.parse(nextManifest) as { dependencies?: Record<string, string> }).dependencies?.next,
+    ).toBeDefined();
+
+    const tanstackServer =
+      authPackage("tanstack-start").find((f) => f.path === "packages/auth/src/server.ts")
+        ?.content ?? "";
+    // TanStack Start has no request-scoped waitUntil: Better Auth's default is
+    // to await the promise, which is safer than a handler that never settles it.
+    expect(tanstackServer).not.toContain("backgroundTasks");
+    expect(tanstackServer).not.toContain("next/server");
+    expect(tanstackServer).not.toContain("globalThis.waitUntil");
+    const tanstackManifest =
+      authPackage("tanstack-start").find((f) => f.path === "packages/auth/package.json")?.content ??
+      "";
+    expect(
+      (JSON.parse(tanstackManifest) as { dependencies?: Record<string, string> }).dependencies
+        ?.next,
+    ).toBeUndefined();
+  });
+
+  it("uses the supported autoSignIn option", () => {
+    const files = authPackage();
+    const server = files.find((f) => f.path === "packages/auth/src/server.ts")?.content ?? "";
+    expect(server).toContain("autoSignIn: false");
+    expect(server).not.toContain("autoSignInAfterRegistration");
+  });
+
+  it("binds the organization access controller on server and client", () => {
+    const files = authPackage();
+    const server = files.find((f) => f.path === "packages/auth/src/server.ts")?.content ?? "";
+    const client = files.find((f) => f.path === "packages/auth/src/client.ts")?.content ?? "";
+
+    const importLine =
+      'import { defaultAc as organizationAc, defaultRoles as organizationAccessRoles } from "better-auth/plugins/organization/access";';
+    expect(server).toContain(importLine);
+    expect(client).toContain(importLine);
+    expect(server).toMatch(/ac: organizationAc,\s*roles: organizationAccessRoles,/);
+    expect(client).toContain(
+      "organizationClient({ ac: organizationAc, roles: organizationAccessRoles })",
+    );
+    expect(() => new Bun.Transpiler({ loader: "ts" }).transformSync(client)).not.toThrow();
+  });
+
   it("uses BETTER_AUTH_URL as twoFactor issuer", () => {
     const files = authPackage();
     const server = files.find((f) => f.path === "packages/auth/src/server.ts")?.content ?? "";
@@ -105,6 +157,17 @@ export {
   });
 });
 
+describe("auth addon input normalization", () => {
+  it("honors boolean addon values for expo() and the app-scheme trusted origin", () => {
+    const files = authPackage("nextjs", { mobile: true }, { hasEmail: false });
+    const server = files.find((f) => f.path === "packages/auth/src/server.ts")?.content ?? "";
+
+    expect(server).toContain("@better-auth/expo");
+    expect(/\bexpo\(\)/.test(server)).toBe(true);
+    expect(server).toContain("__APP_SCHEME__://");
+  });
+});
+
 describe("explicit Drizzle auth minimal entrypoint", () => {
   for (const mode of ["monorepo", "single"] as const) {
     for (const framework of ["nextjs", "tanstack-start"] as const) {
@@ -155,7 +218,7 @@ describe("explicit Drizzle auth minimal entrypoint", () => {
                 "session",
                 "verification",
                 "rateLimit",
-                "twoFactor",
+                ...(mode === "monorepo" || hasEmail ? ["twoFactor"] : []),
                 "passkey",
                 "organization",
                 "member",
@@ -166,11 +229,13 @@ describe("explicit Drizzle auth minimal entrypoint", () => {
               ]) {
                 expect(adapter).toMatch(new RegExp("\\b" + model + ":"));
               }
+              // Two-factor is email-gated in single mode; monorepo keeps the plugin.
+              const expectsTwoFactor = mode === "monorepo" || hasEmail;
               for (const plugin of [
                 "transactionalAccountDeletion",
                 "profileUpdateValidation",
                 "admin",
-                "twoFactor",
+                ...(expectsTwoFactor ? ["twoFactor"] : []),
                 "passkey",
                 "organization",
               ]) {
@@ -179,16 +244,28 @@ describe("explicit Drizzle auth minimal entrypoint", () => {
               for (const path of [
                 "better-auth/plugins/admin",
                 "better-auth/plugins/organization",
-                "better-auth/plugins/two-factor",
+                ...(expectsTwoFactor ? ["better-auth/plugins/two-factor"] : []),
                 "@better-auth/passkey",
               ]) {
                 expect(server).toContain(path);
               }
-              const cookiePlugin = framework === "nextjs" ? "nextCookies" : "tanstackStartCookies";
-              expect(server).toContain(cookiePlugin + "()");
+              // A single-mode Expo-only server is not a Next server: expo() owns
+              // cookie handling there, so nextCookies must not be imported.
+              // Monorepo keeps the Next bridge because apps/web is a real Next
+              // app, and TanStack always keeps tanstackStartCookies().
+              const expoReplacesNextCookies =
+                mode === "single" && framework === "nextjs" && hasExpo;
+              if (expoReplacesNextCookies) {
+                expect(server).not.toContain("nextCookies");
+                expect(server).not.toContain("better-auth/next-js");
+              } else {
+                const cookiePlugin =
+                  framework === "nextjs" ? "nextCookies" : "tanstackStartCookies";
+                expect(server).toContain(cookiePlugin + "()");
+              }
               expect(server).toContain("freshAge: 60 * 5");
               expect(server).toMatch(/cookieCache:\s*\{\s*enabled: false/);
-              expect(server).toContain("autoSignInAfterRegistration: false");
+              expect(server).toMatch(/autoSignIn(?:AfterRegistration)?: false/);
               expect(server).toContain("revokeSessionsOnPasswordReset: true");
               expect(server).toContain("encryptOAuthTokens: true");
               expect(server).toContain("requireLocalEmailVerified: true");

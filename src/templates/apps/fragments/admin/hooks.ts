@@ -33,14 +33,9 @@ export function useAdminUsers(initialData?: AdminUsersInitialData) {
     setFilters((current) => ({ ...current, search: input.search.trim(), page: 1 }));
   }, []);
 
-  const goToPage = React.useCallback(
-    (page: number): void => {
-      const nextPage = Math.max(1, page);
-      query.requestPage?.(nextPage);
-      setFilters((current) => ({ ...current, page: nextPage }));
-    },
-    [query],
-  );
+  const goToPage = React.useCallback((page: number): void => {
+    setFilters((current) => ({ ...current, page: Math.max(1, page) }));
+  }, []);
 
   return {
     users: query.data?.users ?? [],

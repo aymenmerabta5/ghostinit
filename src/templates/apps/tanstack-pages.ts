@@ -62,7 +62,7 @@ export function tanstackPageFiles(
           ...recoveryFiles("tanstack", hasEmail),
           dashboardRoute(isConvex),
           ...tanstackDashboardFeatureFiles(hasBilling, hasAdminUi),
-          ...profileFeatureFiles("monorepo", "tanstack"),
+          ...profileFeatureFiles("monorepo", "tanstack", hasAdminUi),
           file("apps/web/src/routes/profile.tsx", tanstackProfilePageContent(isConvex)),
           ...settingsFiles(
             "tanstack",
@@ -81,7 +81,7 @@ export function tanstackPageFiles(
     ...(hasAdminUi ? tanstackAdminFiles(isConvex, hasI18n) : []),
     ...(hasAuth ? [unauthorizedRoute(), forbiddenRoute()] : []),
     notFoundRoute(),
-    sitemap(hasBilling),
+    sitemap(hasBilling, hasAuth),
     robots(),
     manifest(),
     instrumentation(),
@@ -145,8 +145,8 @@ function forbiddenRoute(): TemplateFile {
 function notFoundRoute(): TemplateFile {
   return file("apps/web/src/routes/$notFound.tsx", notFoundFileContent("tanstack"));
 }
-function sitemap(hasBilling = true): TemplateFile {
-  return file("apps/web/public/sitemap.xml", sitemapFileContent("tanstack", hasBilling));
+function sitemap(hasBilling = true, hasAuth = true): TemplateFile {
+  return file("apps/web/public/sitemap.xml", sitemapFileContent("tanstack", hasBilling, hasAuth));
 }
 function robots(): TemplateFile {
   return file("apps/web/public/robots.txt", robotsFileContent("tanstack"));

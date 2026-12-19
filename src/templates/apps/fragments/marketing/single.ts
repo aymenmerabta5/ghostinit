@@ -25,7 +25,7 @@ import { SingleMarketingHero } from "@/components/marketing/hero";
 ${route}
   return (
     <main className="min-h-[100dvh] bg-background text-foreground">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-5 pt-6 pb-4 sm:px-8 md:gap-20 lg:px-10">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-5 py-8 sm:gap-14 sm:px-8 lg:px-10 lg:py-10">
         <SingleMarketingHero />
         <SingleMarketingFeatures />
         <SingleMarketingClosing />
@@ -50,7 +50,7 @@ export function singleMarketingHeroComponentContent(
     router,
     "SingleMarketingHero",
     `${options.hasAuth ? linkImport(router) : ""}
-import { ArrowRight, FolderTree } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";`,
     marketingHeroFragment(router, options, "single"),
     true,

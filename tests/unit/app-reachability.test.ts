@@ -29,11 +29,11 @@ function config(
     api: true,
     email: false,
     analytics: false,
-    agent: enabled && framework === "nextjs",
+    agent: enabled,
     i18n: true,
     pdf: enabled,
     billing: [],
-    features: enabled && framework === "nextjs" ? ["agent"] : [],
+    features: enabled ? ["agent"] : [],
     messaging: enabled,
     storage: enabled,
     notifications: enabled,
@@ -117,8 +117,8 @@ describe("generated application reachability", () => {
         }
 
         const agentPath = routePath(root, framework, "agent");
-        expect(enabled.some(({ path }) => path === agentPath)).toBe(framework === "nextjs");
-        expect(enabledNavigation.includes("/agent")).toBe(framework === "nextjs");
+        expect(enabled.some(({ path }) => path === agentPath)).toBe(true);
+        expect(enabledNavigation.includes("/agent")).toBe(true);
         expect(disabled.some(({ path }) => path === agentPath)).toBe(false);
         expect(disabledNavigation).not.toContain("/agent");
       });

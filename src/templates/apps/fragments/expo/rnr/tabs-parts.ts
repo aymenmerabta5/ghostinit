@@ -52,8 +52,8 @@ export function TabsTrigger({ value, className, textClassName, children, disable
         onPress?.(event);
       }}
       className={cn(
-        "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 py-2",
-        isActive && "ui-selected border border-border bg-background",
+        "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 py-2 ui-press",
+        isActive && "ui-selected border border-border/70 bg-background shadow-sm",
         isDisabled && "ui-disabled opacity-50",
         className,
       )}

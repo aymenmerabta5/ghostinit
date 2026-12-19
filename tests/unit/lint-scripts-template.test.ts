@@ -910,6 +910,19 @@ describe("emitted lint scripts", () => {
     expect(navigation.output).not.toContain("next/link");
   });
 
+  test("recognizes the Expo platform i18n runtime as lib/i18n.tsx", () => {
+    const { directory } = fixture();
+    mkdirSync(resolve(directory, "src/lib"), { recursive: true });
+    writeFileSync(
+      resolve(directory, "src/lib/i18n.tsx"),
+      'import * as React from "react";\nexport function PlatformI18nProvider({ children }: { children: React.ReactNode }) { return <>{children}</>; }\n',
+    );
+
+    const result = runScript(directory, "check-navigation-imports.cjs");
+    expect(result.exitCode, result.output).toBe(0);
+    expect(result.output).toContain("I18n runtime check passed");
+  });
+
   test("disabled i18n rejects runtime import leakage", () => {
     const { directory } = fixture();
     mkdirSync(resolve(directory, "src/lib"), { recursive: true });

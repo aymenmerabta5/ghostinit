@@ -1,0 +1,67 @@
+/**
+ * Messaging tables owned by the Convex schema renderer.
+ *
+ * They live here instead of post-composition patches so the auth user-deletion
+ * trigger and the messaging functions share one canonical schema. The
+ * by_senderId / by_userId indexes exist specifically for the user-deletion
+ * lifecycle scan, which must not collect whole tables.
+ */
+export function convexMessagingSchemaContent(): string {
+  return [
+    "  conversations: defineTable({",
+    '    createdBy: v.id("users"),',
+    "    directKey: v.string(),",
+    "    createdAt: v.number(),",
+    "    updatedAt: v.number(),",
+    '  }).index("by_createdBy", ["createdBy"]).index("by_directKey", ["directKey"]),',
+    "",
+    "  conversationParticipants: defineTable({",
+    '    conversationId: v.id("conversations"),',
+    '    userId: v.id("users"),',
+    "    joinedAt: v.number(),",
+    "    lastReadAt: v.optional(v.number()),",
+    '  }).index("by_conversationId", ["conversationId"]).index("by_userId", ["userId"]).index("by_conversation_user", ["conversationId", "userId"]),',
+    "",
+    "  messages: defineTable({",
+    '    conversationId: v.id("conversations"),',
+    '    senderId: v.id("users"),',
+    "    body: v.optional(v.string()),",
+    '    attachmentIds: v.optional(v.array(v.id("messageAttachments"))),',
+    '    replyToId: v.optional(v.id("messages")),',
+    "    createdAt: v.number(),",
+    '  }).index("by_conversation_created", ["conversationId", "createdAt"]).index("by_senderId", ["senderId"]),',
+    "",
+    "  messageAttachments: defineTable({",
+    '    conversationId: v.id("conversations"),',
+    '    ownerId: v.id("users"),',
+    '    messageId: v.optional(v.id("messages")),',
+    "    mimeType: v.string(),",
+    "    byteSize: v.number(),",
+    "    originalName: v.string(),",
+    "    createdAt: v.number(),",
+    "    expiresAt: v.number(),",
+    '  }).index("by_messageId", ["messageId"]).index("by_owner", ["ownerId"]).index("by_pending_owner", ["ownerId", "conversationId", "expiresAt"]),',
+    "",
+    "  attachmentUploadIntents: defineTable({",
+    '    conversationId: v.id("conversations"),',
+    '    ownerId: v.id("users"),',
+    "    expectedByteSize: v.number(),",
+    '    status: v.union(v.literal("pending"), v.literal("committed")),',
+    "    expiresAt: v.number(),",
+    '    storageId: v.optional(v.id("_storage")),',
+    '  }).index("by_owner", ["ownerId"]).index("by_owner_status", ["ownerId", "status"]).index("by_owner_expiry", ["ownerId", "expiresAt"]).index("by_expiry", ["expiresAt"]).index("by_storageId", ["storageId"]),',
+    "",
+    "  attachmentStorage: defineTable({",
+    '    attachmentId: v.id("messageAttachments"),',
+    '    storageId: v.id("_storage"),',
+    '  }).index("by_attachmentId", ["attachmentId"]).index("by_storageId", ["storageId"]),',
+    "",
+    "  typingIndicators: defineTable({",
+    '    conversationId: v.id("conversations"),',
+    '    userId: v.id("users"),',
+    "    isTyping: v.boolean(),",
+    "    updatedAt: v.number(),",
+    '  }).index("by_conversation", ["conversationId"]).index("by_conversation_user", ["conversationId", "userId"]).index("by_userId", ["userId"]),',
+    "",
+  ].join("\n");
+}

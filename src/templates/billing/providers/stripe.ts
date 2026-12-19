@@ -51,24 +51,30 @@ export { listStripeSubscriptions } from "./stripe/subscriptions.js";
 
 export function createStripeProvider(config?: Record<string, unknown>): BillingProvider {
   const resolved = resolveStripeConfig(config);
-  const stripe = getStripeClient(resolved.secretKey ?? "");
+  // Construct the SDK client on first use, not while the registry loads. A
+  // Stripe+Chargily project with only Chargily credentials must still be able
+  // to build its registry; the unconfigured Stripe provider fails only when a
+  // Stripe operation actually runs.
+  let stripe: ReturnType<typeof getStripeClient> | undefined;
+  const client = (): ReturnType<typeof getStripeClient> =>
+    (stripe ??= getStripeClient(resolved.secretKey ?? ""));
 
   const provider: BillingProvider = {
     name: "stripe" as BillingProviderName,
     createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutOutput> {
-      return createStripeCheckout(stripe, input);
+      return createStripeCheckout(client(), input);
     },
     createCustomer(input: CreateCustomerInput): Promise<CreateCustomerOutput> {
-      return createStripeCustomer(stripe, input);
+      return createStripeCustomer(client(), input);
     },
     createPortalSession(input: CreatePortalSessionInput): Promise<CreatePortalSessionOutput> {
-      return createStripePortalSession(stripe, input);
+      return createStripePortalSession(client(), input);
     },
     verifyWebhook(input: VerifyWebhookInput): Promise<VerifyWebhookOutput> {
-      return verifyStripeWebhook(stripe, input, resolved.webhookSecret);
+      return verifyStripeWebhook(client(), input, resolved.webhookSecret);
     },
     listSubscriptions(input: ListSubscriptionsInput): Promise<Subscription[]> {
-      return listStripeSubscriptions(stripe, input);
+      return listStripeSubscriptions(client(), input);
     },
   };
   return provider;

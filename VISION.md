@@ -255,12 +255,13 @@ execution mechanics.
 
 ## Dependency and Supply-chain Policy
 
-- Bun `1.4.0` is the current package-management and deployment runtime source of
+- Bun `1.4.5` is the current package-management and deployment runtime source of
   truth and may be upgraded deliberately through the version registry.
 - New npm resolutions require a minimum release age of seven days for direct
   and transitive dependencies.
-- Release-age exceptions are empty by default and require explicit security
-  review if ever introduced.
+- Release-age exceptions are empty by default. When one is selected, it is an
+  exact `package@version` record with an expiry and explicit security review,
+  and the generated `bunfig.toml` excludes only that reviewed package name.
 - Committed lockfiles are independently audited before installation because Bun
   intentionally trusts existing locks and caches.
 - Lock audits fail on missing timestamps, untrusted registries, malformed

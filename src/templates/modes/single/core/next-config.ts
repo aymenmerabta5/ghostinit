@@ -17,10 +17,11 @@ export function singleNextConfigContent({
   hasCloudflare = false,
   hasConvex = false,
   billingProviders = [],
-}: NextConfigOptions = {}): string {
+  hasAnalytics = true,
+}: NextConfigOptions & { hasAnalytics?: boolean } = {}): string {
   const hasPaddle = billingProviders.includes("paddle");
-  const headers = nextConfigHeadersFunction(hasConvex, hasPaddle);
-  const rewrites = posthogRewritesBlock();
+  const headers = nextConfigHeadersFunction(hasConvex, hasPaddle, hasAnalytics);
+  const rewrites = hasAnalytics ? posthogRewritesBlock() : "";
   const imports = [
     "import type { NextConfig } from 'next';",
     ...(hasCloudflare

@@ -1,5 +1,5 @@
 import type { ProjectMode } from "../../../../lib/addons.js";
-import type { AddonInstallerMap } from "../../../../lib/addons.js";
+import type { AddonInstallerMap, BillingProviderName } from "../../../../lib/addons.js";
 import {
   BILLING_PROVIDERS as allBillingProviders,
   ONLINE_BILLING_PROVIDERS,
@@ -42,9 +42,9 @@ export function normalize(
   return { mode, addons };
 }
 
-export function selectedProviders(addons?: AddonInstallerMap): string[] {
+export function selectedProviders(addons?: AddonInstallerMap): BillingProviderName[] {
   if (!addons || Object.keys(addons).length === 0) return [...ONLINE_BILLING_PROVIDERS];
-  const sel: string[] = [];
+  const sel: BillingProviderName[] = [];
   let anyProviderKeyPresent = false;
   for (const p of allBillingProviders) {
     if (p in (addons as Record<string, unknown>)) anyProviderKeyPresent = true;

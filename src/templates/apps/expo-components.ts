@@ -36,10 +36,12 @@ function headerContent(
   const content = expoHeaderContent(hasI18n, hasHarness, hasPdf);
   if (hasBilling) return content;
   const billingLabel = hasI18n ? '{t("billing")}' : "Billing";
-  return content.replace(
-    `          <Link href="/billing" asChild><Button variant="ghost" size="sm"><Text>${billingLabel}</Text></Button></Link>\n`,
-    "",
-  );
+  const billingTab = `          <Link href="/billing" asChild><Button variant="ghost" size="sm"><Text>${billingLabel}</Text></Button></Link>\n`;
+  const stripped = content.replace(billingTab, "");
+  if (stripped.includes('href="/billing"')) {
+    throw new Error("Expo header billing tab could not be removed for a billing-free app");
+  }
+  return stripped;
 }
 
 export function expoComponentFiles(input: ExpoFeatureInput = false): TemplateFile[] {
@@ -92,9 +94,6 @@ export function expoComponentFiles(input: ExpoFeatureInput = false): TemplateFil
   if (capabilities.hasAuth && capabilities.hasApi) {
     files.push(file("apps/mobile/src/lib/query-auth-scope.ts", canonicalQueryAuthHookContent()));
   }
-  if (capabilities.hasBilling) {
-    files.push(file("apps/mobile/src/hooks/use-billing.ts", expoUseBillingHook()));
-  }
   if (capabilities.hasAnalytics) {
     files.push(...expoAnalyticsFiles("monorepo"));
   }
@@ -141,67 +140,6 @@ export function useAuth() {
 `;
 }
 
-function expoUseBillingHook(): string {
-  return `import * as React from "react";
-import type { BillingSubscription, UseBillingReturn } from "@repo/kernel";
-import { orpcClient } from "../lib/orpc";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function optionalString(value: unknown): string | null | undefined {
-  return value === null || typeof value === "string" ? value : undefined;
-}
-
-function toBillingSubscription(value: unknown): BillingSubscription | undefined {
-  if (!isRecord(value)) return undefined;
-  const id = typeof value.id === "string" ? value.id : typeof value._id === "string" ? value._id : null;
-  if (!id || typeof value.provider !== "string" || typeof value.status !== "string") return undefined;
-  return {
-    id,
-    provider: value.provider,
-    status: value.status,
-    currentPeriodEnd: optionalString(value.currentPeriodEnd),
-    priceId: optionalString(value.priceId),
-  };
-}
-
-export function useBilling(): UseBillingReturn {
-  const [subscriptions, setSubscriptions] = React.useState<BillingSubscription[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const refresh = React.useCallback(async (): Promise<void> => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await orpcClient.billing.subscriptions();
-      setSubscriptions(data.subscriptions.flatMap((value) => {
-        const subscription = toBillingSubscription(value);
-        return subscription ? [subscription] : [];
-      }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load billing");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const hasActiveSubscription = React.useMemo(
-    () => subscriptions.some((s) => s.status === "active" || s.status === "trialing"),
-    [subscriptions],
-  );
-
-  return { subscriptions, loading, error, refresh, hasActiveSubscription, isLoading: loading };
-}
-`;
-}
-
 function expoUseCopyHook(): string {
   return `import * as React from "react";
 import * as Clipboard from "expo-clipboard";
@@ -210,13 +148,21 @@ import type { UseCopyReturn } from "@repo/kernel";
 export function useCopy(): UseCopyReturn {
   const [copied, setCopied] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   const copy = React.useCallback(async (text: string): Promise<boolean> => {
     setError(null);
     try {
       await Clipboard.setStringAsync(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = setTimeout(() => setCopied(false), 2000);
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Copy failed");

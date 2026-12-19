@@ -220,7 +220,7 @@ type NotificationService = notificationCapability.NotificationService;`
 function adminActor(principal: RequestPrincipal): AdminActor {
   return {
     id: principal.identityUserId,
-    role: principal.role === "admin" || principal.role === "superAdmin" ? "admin" : "user",
+    role: principal.role === "admin" || principal.role === "superAdmin" ? principal.role : "user",
     banned: principal.banned,
   };
 }
@@ -304,7 +304,7 @@ function toNotificationDeviceDto(value: NotificationDeviceRegistration) { return
         await dependencies.rateLimit("admin:create:" + principal.userId, 20, 60_000);
         return await dependencies.admin.createUser(adminActor(principal), input);
       },
-      changeRole: async (input: { userId: string; role: "user" | "admin" }) => {
+      changeRole: async (input: { userId: string; role: "user" | "admin" | "superAdmin" }) => {
         const principal = requireAdminPrincipal(requireActivePrincipal(dependencies.principal));
         await dependencies.rateLimit("admin:role:" + principal.userId, 20, 60_000);
         return await dependencies.admin.changeRole(adminActor(principal), input.userId, input.role);

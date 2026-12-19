@@ -463,6 +463,7 @@ const EXTERNAL_SECRET_POLICIES = Object.freeze({
   BILLING_STRIPE_PRO_PRICE_ID: { reference: "stripe.pro-price-id", provider: "stripe" },
   CHARGILY_API_KEY: { reference: "chargily.api-key", provider: "chargily" },
   CHARGILY_SECRET_KEY: { reference: "chargily.secret-key", provider: "chargily" },
+  CHARGILY_WEBHOOK_SECRET: { reference: "chargily.webhook-secret", provider: "chargily" },
   GITHUB_CLIENT_ID: { reference: "github.client-id", provider: "github" },
   GITHUB_CLIENT_SECRET: { reference: "github.client-secret", provider: "github" },
   GOOGLE_CLIENT_ID: { reference: "google.client-id", provider: "google" },

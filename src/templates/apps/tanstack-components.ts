@@ -24,7 +24,6 @@ import {
   orpcClientContent,
   authClientShim,
   tanstackUseCopyHookContent,
-  tanstackUseBillingHookContent,
   tanstackUseAuthHookContent,
 } from "./fragments/core.js";
 import type { AddonInstallerMap } from "../../lib/addons.js";
@@ -54,6 +53,7 @@ export function tanstackComponentFiles(addonMap?: AddonMapInput): TemplateFile[]
   const messaging = addonMap ? hasAddon(addonMap as AddonInstallerMap, "messaging") : false;
   const navigation: HeaderNavigationCapabilities = addonMap
     ? {
+        agent: hasAddon(addonMap as AddonInstallerMap, "agent"),
         notifications: hasAddon(addonMap as AddonInstallerMap, "notifications"),
         storage: hasAddon(addonMap as AddonInstallerMap, "storage"),
         featureFlags:
@@ -109,7 +109,6 @@ export function tanstackComponentFiles(addonMap?: AddonMapInput): TemplateFile[]
     base.push(convexClientProviderComponent(auth));
   }
   if (api) base.push(orpcClient());
-  if (api && billing) base.push(useBillingHook());
   return base;
 }
 
@@ -176,10 +175,6 @@ function headerSupportComponents(
 
 function useCopyHook(): TemplateFile {
   return file("apps/web/src/hooks/use-copy.ts", tanstackUseCopyHookContent());
-}
-
-function useBillingHook(): TemplateFile {
-  return file("apps/web/src/hooks/use-billing.ts", tanstackUseBillingHookContent());
 }
 
 function useAuthHook(): TemplateFile {

@@ -37,7 +37,7 @@ async function runFailingHandler(
   framework: Framework,
   mode: Mode,
   database: Database,
-  failure: "handler" | "missing-owner" = "handler",
+  failure: "handler" | "missing-owner" | "foreign" = "handler",
 ): Promise<{ response: Response; operations: Array<{ kind: string; value?: unknown }> }> {
   const content = webhookContent("chargily", framework, mode, database).content;
   const javascript = new Bun.Transpiler({ loader: "ts" }).transformSync(executableSource(content));
@@ -53,7 +53,11 @@ async function runFailingHandler(
       data: {
         id: "checkout_1",
         status: "paid",
-        ...(failure === "missing-owner" ? {} : { metadata: { userId: "user_1" } }),
+        ...(failure === "handler"
+          ? { metadata: { userId: "user_1" } }
+          : failure === "missing-owner"
+            ? { metadata: { requestKey: "request_1" } }
+            : {}),
       },
     }),
   });
@@ -92,7 +96,7 @@ async function runFailingHandler(
         query: {
           webhook_events: { findFirst: async () => null },
           checkouts: {
-            findFirst: async () => (failure === "missing-owner" ? null : { userId: "user_1" }),
+            findFirst: async () => (failure === "handler" ? { userId: "user_1" } : null),
           },
         },
         insert(table: unknown) {
@@ -122,7 +126,7 @@ async function runFailingHandler(
           return {
             set(value: unknown) {
               return {
-                async where() {
+                where() {
                   operations.push({
                     kind:
                       table === checkouts
@@ -135,7 +139,10 @@ async function runFailingHandler(
                   if (table === checkouts && failure === "handler") {
                     throw new Error("injected handler failure");
                   }
-                  return [];
+                  const rows = table === webhook_events ? [{ id: "stored_1" }] : [];
+                  return Object.assign(Promise.resolve(rows), {
+                    returning: async () => rows,
+                  });
                 },
               };
             },
@@ -336,6 +343,31 @@ describe("Chargily webhook generated type contracts", () => {
               leaseToken: null,
             });
             expect(webhookUpdates[0]?.value).not.toMatchObject({ processed: true });
+          }
+        });
+
+        it(`${mode} ${framework} ${database} acknowledges a foreign unattributable event`, async () => {
+          const { response, operations } = await runFailingHandler(
+            framework,
+            mode,
+            database,
+            "foreign",
+          );
+          expect(response.status).toBe(200);
+          expect(response.headers.get("retry-after")).toBeNull();
+          if (database === "convex") {
+            expect(operations.some((operation) => operation.kind === "failWebhookEvent")).toBe(
+              false,
+            );
+            expect(operations.some((operation) => operation.kind === "completeWebhookEvent")).toBe(
+              true,
+            );
+          } else {
+            const webhookUpdates = operations.filter(
+              (operation) => operation.kind === "webhook-update",
+            );
+            expect(webhookUpdates).toHaveLength(1);
+            expect(webhookUpdates[0]?.value).toMatchObject({ processed: true });
           }
         });
       }

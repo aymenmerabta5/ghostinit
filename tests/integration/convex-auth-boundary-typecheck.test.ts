@@ -131,6 +131,24 @@ type DeleteSessionMutation = FunctionReference<
   },
   unknown
 >;
+type DeleteSessionsMutation = FunctionReference<
+  "mutation",
+  "internal",
+  {
+    input: {
+      model: "session";
+      where?: Array<{
+        connector?: "AND" | "OR";
+        field: "userId";
+        mode?: "sensitive" | "insensitive";
+        operator?: "eq";
+        value: string;
+      }>;
+    };
+    onDeleteHandle?: string;
+  },
+  unknown
+>;
 type AuthAdapter = {
   create: InternalMutation;
   findOne: InternalQuery;
@@ -138,7 +156,7 @@ type AuthAdapter = {
   updateOne: InternalMutation;
   updateMany: InternalMutation;
   deleteOne: DeleteSessionMutation;
-  deleteMany: InternalMutation;
+  deleteMany: DeleteSessionsMutation;
   consumeOne: InternalMutation;
   incrementOne: InternalMutation;
 };
@@ -172,7 +190,7 @@ export type ListedAdminUserIsAppUser = Assert<
 export type SetRoleUsesClosedLocalAuthority = Assert<
   Equal<
     FunctionArgs<typeof api.users.setRoleByAuthId>,
-    { authId: string; role: "user" | "admin" }
+    { authId: string; role: "user" | "admin" | "superAdmin" }
   >
 >;
 export type SetBannedUsesLocalAuthority = Assert<
@@ -219,7 +237,7 @@ declare module "@tanstack/react-router" {
 declare module "@/lib/protected-route" {
   export function requireProtectedRoute(queryClient: unknown): Promise<{
     protectedSession: {
-      user: { role: string | null } | null;
+      user: { role: string | null; banned?: boolean | null } | null;
     };
   }>;
 }
@@ -278,6 +296,8 @@ describe("generated Convex request-user boundary", () => {
           files.find(({ path }) => path === "convex/identity/sessions.ts")?.content ?? "";
         const identityShared =
           files.find(({ path }) => path === "convex/identity/shared.ts")?.content ?? "";
+        const identityLifecycle =
+          files.find(({ path }) => path === "convex/identity/lifecycle.ts")?.content ?? "";
         const configServerPath =
           variant.mode === "monorepo" ? "packages/config/src/server.ts" : "src/lib/env/server.ts";
         const configSchemaPath =
@@ -329,6 +349,10 @@ describe("generated Convex request-user boundary", () => {
           identitySessions,
         );
         await transaction.write(`${variant.fixtureRoot}/convex/identity/shared.ts`, identityShared);
+        await transaction.write(
+          `${variant.fixtureRoot}/convex/identity/lifecycle.ts`,
+          identityLifecycle,
+        );
         await transaction.write(`${variant.fixtureRoot}/${configServerPath}`, configServer);
         await transaction.write(`${variant.fixtureRoot}/${configSchemaPath}`, configSchema);
         await transaction.write(

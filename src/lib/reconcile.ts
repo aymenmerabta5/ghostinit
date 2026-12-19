@@ -1,8 +1,9 @@
-// @allow-long 1300: planning, secret-safe env merging, apply-time validation, and recovery share one reconcile protocol
+// @allow-long 1394: planning, secret-safe env merging, apply-time validation, and recovery share one reconcile protocol
 import { randomBytes, randomUUID } from "node:crypto";
 import { lstat, readdir } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import { join } from "node:path";
+import { compareText } from "../domain/generation/plan-validation.js";
 import { canonicalHash } from "../domain/project/canonical.js";
 import type {
   PlannedSecretOperation,
@@ -15,10 +16,12 @@ import {
   projectDesiredConfigSchema,
   type GenerationPlanState,
   type ManagedFileState,
+  type PendingOperation,
   type State,
 } from "./config.js";
 import { ConflictError } from "./errors.js";
 import { FsTransaction } from "./fs.js";
+import type { Logger } from "./logger.js";
 import {
   acquireEnvironmentLifecycleLease,
   environmentLifecycleGuidance,
@@ -36,6 +39,7 @@ import {
   isRuntimeDotenvFileName,
   MAX_DOTENV_FILE_BYTES,
   parseDotenvAssignments,
+  replaceEffectiveDotenvAssignment,
 } from "./dotenv.js";
 import {
   createGenerationPlanState,
@@ -309,7 +313,7 @@ async function cloudflareRuntimeEnvironmentEntries(
       });
     }
   }
-  return found.sort((left, right) => left.path.localeCompare(right.path));
+  return found.sort((left, right) => compareText(left.path, right.path));
 }
 
 async function unsafeLocalEnvironmentPaths(
@@ -667,7 +671,7 @@ export async function buildReconcilePlan(
     });
   }
 
-  for (const [path, prior] of Object.entries(state.files).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [path, prior] of Object.entries(state.files).sort(([a], [b]) => compareText(a, b))) {
     if (targets[path]) continue;
     // Runtime dotenv files are operator-owned migration inputs. A conflict was
     // recorded above; do not read, hash, retire, or plan deletion of them.
@@ -823,7 +827,7 @@ export async function buildReconcilePlan(
   }
 
   for (const list of [creates, moves, rewrites, deletions])
-    list.sort((a, b) => a.path.localeCompare(b.path));
+    list.sort((a, b) => compareText(a.path, b.path));
   const { environmentMerges, secretOperations } =
     runtimeEnvironmentEntries.length > 0 ||
     unsafeLocalPaths.size > 0 ||
@@ -833,7 +837,7 @@ export async function buildReconcilePlan(
   retired.sort();
   preserved.sort();
   unchanged.sort();
-  conflicts.sort((a, b) => a.path.localeCompare(b.path));
+  conflicts.sort((a, b) => compareText(a.path, b.path));
   const body = {
     configHash: state.resolvedConfig.configHash,
     generationPlan,
@@ -1064,8 +1068,11 @@ function writeSecretField(
   value: string,
 ): string {
   if (destination.format === "dotenv") {
-    const pattern = new RegExp(`^\\s*(?:export\\s+)?${destination.field}\\s*=.*$`, "m");
-    if (pattern.test(content)) return content.replace(pattern, `${destination.field}=${value}`);
+    // Replace the last assignment, matching how parseDotenvAssignments reads a
+    // duplicated key. Replacing the first occurrence could overwrite an
+    // operator's real value while a later placeholder stayed effective.
+    const replaced = replaceEffectiveDotenvAssignment(content, destination.field, value);
+    if (replaced.replaced) return replaced.content;
     return appendDotenvFields(content, [{ field: destination.field, value }]);
   }
   let parsed: unknown;
@@ -1209,13 +1216,18 @@ async function finalFileRecords(
 
 export interface ReconcileApplyDependencies {
   entropy?: SecretEntropy;
+  /**
+   * Receives non-fatal cleanup failures (such as an environment-lease release)
+   * instead of letting them mask an already committed reconciliation result.
+   */
+  logger?: Pick<Logger, "warn">;
 }
 
 export async function applyReconcilePlan(
   root: string,
   state: State,
   plan: ReconcilePlan,
-  kind: "sync" | "upgrade",
+  kind: PendingOperation["kind"],
   dependencies: ReconcileApplyDependencies = {},
 ): Promise<void> {
   const unsafeUpgradeChanges =
@@ -1378,6 +1390,15 @@ export async function applyReconcilePlan(
       throw error;
     }
   } finally {
-    environmentLease.release();
+    try {
+      environmentLease.release();
+    } catch (error) {
+      // The reconciliation result (or the original error) is authoritative.
+      // A lease-release failure leaves a recoverable lock behind, so warn
+      // instead of replacing the outcome with a cleanup error.
+      dependencies.logger?.warn(
+        `Environment lifecycle lease release failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

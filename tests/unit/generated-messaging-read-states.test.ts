@@ -167,7 +167,15 @@ describe("generated messaging read states", () => {
         const conversations = readState();
         const messages = readState();
         const adapter = renderer(read(root + "/queries.ts"), "useMessagingReads", {
-          useQuery: ({ queryKey }: { queryKey: string[] }) =>
+          useQueryClient: () => ({}),
+          currentQueryAuthScope: () => ({
+            userId: "member",
+            sessionId: "session",
+            tenantId: null,
+            teamId: null,
+          }),
+          authScopedQueryKey: (_scope: unknown, key: readonly unknown[]) => key,
+          useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
             queryKey[1] === "conversations" ? conversations : messages,
           useState: () => [{ id: null, transport: "polling", typing: new Set() }, () => undefined],
           useEffect: () => undefined,

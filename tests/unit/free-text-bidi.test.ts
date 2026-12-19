@@ -3,7 +3,10 @@ import {
   manualBillingUiFiles,
   manualDesktopUiFiles,
 } from "../../src/templates/billing/ui/manual/index.js";
-import { notificationWorkspaceContent } from "../../src/templates/apps/capability-clients/notification-workspace.js";
+import {
+  notificationInboxContent,
+  notificationWorkspaceContent,
+} from "../../src/templates/apps/capability-clients/notification-workspace.js";
 import type { CapabilityClientOptions } from "../../src/templates/apps/capability-clients/shared.js";
 import { notificationsLibFiles } from "../../src/templates/apps/fragments/lib/notifications.js";
 import { agentComponentFiles } from "../../src/templates/apps/fragments/agent/components.js";
@@ -216,10 +219,29 @@ describe("user-authored free-text direction boundaries", () => {
       for (const i18n of [false, true]) {
         for (const target of ["web", "desktop"] as const)
           test("notification " + mode + framework + target + i18n, () => {
-            const source = notificationWorkspaceContent(options(mode, framework, i18n), target);
+            const selected = options(mode, framework, i18n);
+            const workspaceSource = notificationWorkspaceContent(selected, target);
+            const inboxSource = notificationInboxContent(selected, target);
+            const compose = (props: unknown, stripAutomatic = false) => {
+              const workspace = render(workspaceSource, "NotificationsWorkspace", props, {
+                NotificationInbox: "NotificationInbox",
+              });
+              const boundary = elements(workspace).find(
+                (node) => node.type === "NotificationInbox",
+              );
+              if (!boundary) throw new Error("Missing notification inbox boundary");
+              return [
+                workspace,
+                render(
+                  stripAutomatic ? stripAuto(inboxSource) : inboxSource,
+                  "NotificationInbox",
+                  boundary.props,
+                ),
+              ];
+            };
             for (const body of samples) {
               const { item, props, events } = notificationProps(body);
-              const tree = render(source, "NotificationsWorkspace", props);
+              const tree = compose(props);
               assertAutomatic(tree, "CardTitle", item.title);
               assertAutomatic(tree, "CardDescription", item.body);
               expect(exact(tree, "CardDescription", body).props.className).toBe(
@@ -233,18 +255,11 @@ describe("user-authored free-text direction boundaries", () => {
               for (const action of actions) (action.props.onClick as () => void)();
               expect(events).toEqual([item, item.id]);
               expect(() =>
-                assertAutomatic(
-                  render(stripAuto(source), "NotificationsWorkspace", props),
-                  "CardDescription",
-                  body,
-                ),
+                assertAutomatic(compose(props, true), "CardDescription", body),
               ).toThrow();
             }
             const pending = notificationProps("Pending body.");
-            const tree = render(source, "NotificationsWorkspace", {
-              ...pending.props,
-              pending: true,
-            });
+            const tree = compose({ ...pending.props, pending: true });
             expect(
               elements(tree)
                 .filter((node) => node.type === "Button")

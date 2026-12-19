@@ -6,6 +6,7 @@ import { runtime } from "../../packages/versions/src/index.js";
 import { projectConfigSchema, projectDesiredConfigSchema } from "../../src/lib/config.js";
 import { desiredToProjectConfig, projectConfigToDesired } from "../../src/lib/project-config.js";
 import { resolveProjectConfig } from "../../src/domain/project/resolve.js";
+import { billingSelectionError } from "../../src/domain/project/billing-selection.js";
 import { BILLING_PROVIDERS, type BillingProvider } from "../../src/domain/project/choices.js";
 import {
   PROJECT_CONFIG_SCHEMA_URI,
@@ -76,6 +77,13 @@ describe("billing selection public contract", () => {
     }
   });
 
+  test("rejects duplicate providers consistently in policy, packaged schema, and resolver", () => {
+    const duplicate = desired(["stripe", "stripe"]);
+    expect(billingSelectionError(["stripe", "stripe"])).toBeDefined();
+    expect(projectDesiredConfigSchema.safeParse(duplicate).success).toBe(false);
+    expect(resolveProjectConfig(duplicate).ok).toBe(false);
+  });
+
   test("manual billing closes storage and applies its deployment and explicit-disable limits", () => {
     const config = desired(["manual"]);
     const result = resolveProjectConfig(config);
@@ -136,13 +144,19 @@ describe("billing selection public contract", () => {
         database: "postgres",
         billingProviders: ["manual"],
       });
-      expect(binding.requiredOperationIds).toEqual([
-        "billing.balance.v1",
-        "billing.manual.list.v1",
-        "billing.manual.receipt.v1",
-        "billing.manual.review.v1",
-        "billing.manual.submit.v1",
-      ]);
+      // Expo shows the balance and manual history only; receipt submission and
+      // review are handed off to the web app, so it does not promise them.
+      expect(binding.requiredOperationIds).toEqual(
+        target === "expo"
+          ? ["billing.balance.v1", "billing.manual.list.v1"]
+          : [
+              "billing.balance.v1",
+              "billing.manual.list.v1",
+              "billing.manual.receipt.v1",
+              "billing.manual.review.v1",
+              "billing.manual.submit.v1",
+            ],
+      );
     }
   });
 });

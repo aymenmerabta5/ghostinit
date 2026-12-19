@@ -136,6 +136,38 @@ describe("dependency security embedded bundle boundary", () => {
     }
   });
 
+  test("matches compiler boundaries case-insensitively and scoped parser packages", () => {
+    for (const path of [
+      "SRC/Templates/renderer.ts",
+      "src/Generation/resolved-template-compiler.ts",
+      "Src/Commands/create.ts",
+      "node_modules/@oxc-parser/binding-win32-x64-msvc/oxc_parser.win32-x64-msvc.node",
+      "node_modules/.bun/@Oxc-Parser/binding-darwin-arm64/index.js",
+    ]) {
+      expect(() =>
+        verifyDependencySecurityBundle(
+          "module.exports = {};",
+          metadata({ [path]: { bytes: 1, imports: [] } }),
+        ),
+      ).toThrow("compiler or renderer code");
+    }
+  });
+
+  test("rejects computed module references that static scanning cannot see", () => {
+    for (const source of [
+      "const name = 'zod'; module.exports = require(name);",
+      "module.exports = (name) => import(name);",
+      "module.exports = require(`pkg-${suffix}`);",
+    ]) {
+      expect(() => verifyDependencySecurityBundle(source, metadata())).toThrow(
+        "computed module reference",
+      );
+    }
+    expect(() =>
+      verifyDependencySecurityBundle('module.exports = require("node:crypto");', metadata()),
+    ).not.toThrow();
+  });
+
   test("a real renderer import fails before an embedded artifact is published", async () => {
     const root = await fixture({
       "src/lib/dependency-security/runtime.ts":

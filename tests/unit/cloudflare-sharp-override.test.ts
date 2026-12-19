@@ -41,7 +41,6 @@ describe("reviewed Sharp Worker override scope", () => {
       test(`${mode}/${framework} Workers select the exact reviewed catalog release`, () => {
         expect(overrides(mode, framework, "cloudflare")).toEqual({
           sharp: cloudflare.sharp,
-          "cross-spawn": "7.1.2",
           ws: dependencyOverrides.ws,
         });
       });

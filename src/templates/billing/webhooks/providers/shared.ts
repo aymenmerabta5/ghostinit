@@ -1,12 +1,15 @@
 /**
  * Shared webhook helpers — SSOT: BillingProviderName derived from
- * BILLING_PROVIDER_NAMES in providers/interface/types.ts (template) which
- * mirrors BILLING_PROVIDERS in src/lib/constants.ts (CLI).
- * Adding 5th provider: update BILLING_PROVIDER_NAMES + add provider folder.
+ * BILLING_PROVIDER_NAMES in domain/model.ts (template), which mirrors
+ * BILLING_PROVIDERS in src/lib/constants.ts (CLI). providers/interface/types.ts
+ * is only a re-export.
+ * Adding 5th provider: update BILLING_PROVIDER_NAMES in domain/model.ts and add
+ * a provider folder.
  * getPath and getDbImports are framework-agnostic helpers.
  */
 
-// SSOT re-export — single source of truth lives in interface/types.ts
+// SSOT re-export — the single source of truth is domain/model.ts, exposed here
+// through providers/interface/types.ts.
 export { BILLING_PROVIDER_NAMES } from "../../providers/interface/types.js";
 import { BILLING_PROVIDER_NAMES } from "../../providers/interface/types.js";
 
@@ -114,6 +117,14 @@ export const IDEMPOTENCY_COMMENT =
 export const MAX_WEBHOOK_BODY_BYTES = 1024 * 1024;
 
 /**
+ * Convex stores one webhook_events document (payload plus identity, type and
+ * lease fields) below its 1 MiB document limit. The shared transport bound
+ * stays at one MiB; a normalized payload above this persistence budget is
+ * rejected with a non-retryable 413 before the claim instead of retrying 500.
+ */
+export const MAX_CONVEX_WEBHOOK_PAYLOAD_BYTES = 900_000;
+
+/**
  * Render the shared raw-body gate used by every generated webhook route.
  *
  * The declared length is rejected before the body is consumed. The byte length
@@ -204,15 +215,89 @@ export function webhookEventOrderHelpers(): string[] {
   ];
 }
 
+/**
+ * Equal-timestamp tie-break for provider subscription upserts.
+ *
+ * Deliveries are ordered by provider occurrence time, but two events can share
+ * the same instant. Compare a status rank instead of accepting the later
+ * delivery unconditionally: terminal state wins, then entitled state, then
+ * degraded state, so an equal-timestamp event cannot downgrade a paid row.
+ */
+export function subscriptionStatusRankSql(incoming: string, existing: string): string {
+  const rank = (expression: string) =>
+    `(CASE ${expression} WHEN 'canceled' THEN 3 WHEN 'expired' THEN 3 WHEN 'active' THEN 2 WHEN 'trialing' THEN 2 WHEN 'on_trial' THEN 2 ELSE 1 END)`;
+  return `${rank(incoming)} >= ${rank(existing)}`;
+}
+
+/**
+ * Equal-timestamp tie-break for provider checkout upserts.
+ *
+ * A paid/completed checkout outranks a terminal failure, which outranks an
+ * in-flight session. Without it an equal-timestamp delivery could overwrite
+ * "completed" with "pending" and lose the recorded payment.
+ */
+export function checkoutStatusRankSql(incoming: string, existing: string): string {
+  const rank = (expression: string) =>
+    `(CASE ${expression} WHEN 'completed' THEN 3 WHEN 'paid' THEN 3 WHEN 'failed' THEN 2 WHEN 'expired' THEN 2 WHEN 'canceled' THEN 2 ELSE 1 END)`;
+  return `${rank(incoming)} >= ${rank(existing)}`;
+}
+
+/**
+ * Actor-owned provider customer upsert for PostgreSQL webhook routes.
+ *
+ * billing_customers is unique by BOTH (userId, provider) and (provider,
+ * providerCustomerId). A blind upsert on one index raises a raw unique
+ * violation when the other collides, and the provider retries that delivery
+ * forever. Resolve the provider-owned row first, then the actor row, then
+ * insert; a different owner is an explicit CUSTOMER_OWNER_CONFLICT, matching
+ * the Convex adapter instead of leaking a database constraint error.
+ */
+export function postgresCustomerUpsertHelper(provider: BillingProviderName): string[] {
+  return [
+    "async function upsertProviderCustomer(userId: string, providerCustomerId: string, email?: string | null, metadata?: Record<string, unknown> | null): Promise<void> {",
+    `  const providerOwned = await db.query.customers.findFirst({ where: and(eq(customers.provider, "${provider}"), eq(customers.providerCustomerId, providerCustomerId)) });`,
+    "  if (providerOwned) {",
+    '    if (providerOwned.userId !== userId) throw new Error("CUSTOMER_OWNER_CONFLICT: provider customer is already bound to another actor");',
+    "    await db.update(customers).set({ email: email ?? providerOwned.email, metadata: metadata ?? providerOwned.metadata, updatedAt: new Date() }).where(eq(customers.id, providerOwned.id));",
+    "    return;",
+    "  }",
+    `  const actorOwned = await db.query.customers.findFirst({ where: and(eq(customers.userId, userId), eq(customers.provider, "${provider}")) });`,
+    "  if (actorOwned) {",
+    "    await db.update(customers).set({ email: email ?? actorOwned.email, metadata: metadata ?? actorOwned.metadata, updatedAt: new Date() }).where(eq(customers.id, actorOwned.id));",
+    "    return;",
+    "  }",
+    `  const [inserted] = await db.insert(customers).values({ userId, provider: "${provider}", providerCustomerId, email: email ?? null, metadata }).onConflictDoNothing().returning({ id: customers.id });`,
+    "  if (inserted) return;",
+    `  const raced = await db.query.customers.findFirst({ where: and(eq(customers.provider, "${provider}"), eq(customers.providerCustomerId, providerCustomerId)) });`,
+    '  if (!raced || raced.userId !== userId) throw new Error("CUSTOMER_OWNER_CONFLICT: provider customer is already bound to another actor");',
+    "}",
+  ];
+}
+
 /** Render a leased atomic claim for PostgreSQL webhook routes. */
 export function postgresWebhookClaimHelpers(provider: BillingProviderName): string[] {
   return [
     "type WebhookPayload = NonNullable<typeof webhook_events.$inferInsert.payload>;",
     'type ClaimResult = { status: "claimed"; leaseToken: string } | { status: "completed" } | { status: "in_flight" };',
     "const WEBHOOK_LEASE_MS = 5 * 60 * 1_000;",
+    "const WEBHOOK_EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;",
+    "const WEBHOOK_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1_000;",
+    "let webhookPruneAt = 0;",
+    "",
+    "async function pruneExpiredWebhookDeliveries(now: Date): Promise<void> {",
+    "  if (now.getTime() - webhookPruneAt < WEBHOOK_PRUNE_INTERVAL_MS) return;",
+    "  webhookPruneAt = now.getTime();",
+    "  // webhook_events keeps full provider payloads (PII). Bound retention, but",
+    "  // never delete a delivery whose lease is still live.",
+    "  const cutoff = new Date(now.getTime() - WEBHOOK_EVENT_RETENTION_MS);",
+    "  const staleLease = new Date(now.getTime() - WEBHOOK_LEASE_MS);",
+    "  await db.delete(webhook_events).where(sql`${webhook_events.createdAt} < ${cutoff} AND (${webhook_events.processed} = true OR ${webhook_events.processingStartedAt} IS NULL OR ${webhook_events.processingStartedAt} < ${staleLease})`);",
+    "}",
     "",
     "async function claimWebhookDelivery(providerEventId: string, type: string, payload: WebhookPayload): Promise<ClaimResult> {",
     "  const now = new Date();",
+    "  try { await pruneExpiredWebhookDeliveries(now); }",
+    "  catch (error) { logger.warn(`[webhook retention] prune failed: ${error instanceof Error ? error.message : String(error)}`); }",
     "  const leaseToken = randomUUID();",
     `  const [inserted] = await db.insert(webhook_events).values({ provider: "${provider}", providerEventId, type, payload, processed: false, attemptCount: 1, processingStartedAt: now, leaseToken })`,
     "    .onConflictDoNothing({ target: [webhook_events.provider, webhook_events.providerEventId] })",

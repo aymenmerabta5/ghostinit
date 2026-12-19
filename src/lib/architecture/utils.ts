@@ -18,23 +18,22 @@ export function normalizePath(p: string): string {
   return p.split(sep).join("/");
 }
 
+/**
+ * Classification-only path normalization. Import resolution follows the host
+ * filesystem, which is case-insensitive on Windows, so path-based rules must
+ * compare the same way or a differently-cased import bypasses them. This value
+ * is never emitted in a finding; reported paths keep their original casing.
+ */
+export function classificationPath(p: string): string {
+  return p.replace(/\\/g, "/").toLowerCase();
+}
+
 export function getBasePackage(specifier: string): string {
   if (specifier.startsWith("@")) {
     const parts = specifier.split("/");
     return `${parts[0]}/${parts[1]}`;
   }
   return specifier.split("/")[0];
-}
-
-export function isFrameworkEntryPoint(file: string): boolean {
-  const normalized = file.replace(/\\/g, "/").replace(/^\.\//, "");
-  return (
-    /^(?:apps\/(?:web|desktop)\/)?src\/(?:renderer\/)?routes\/__root\.[cm]?[jt]sx$/.test(
-      normalized,
-    ) ||
-    /^(?:apps\/(?:web|desktop)\/)?src\/(?:renderer\/)?router\.[cm]?[jt]sx$/.test(normalized) ||
-    /^(?:apps\/mobile\/)?app\/_layout\.[cm]?[jt]sx$/.test(normalized)
-  );
 }
 
 /**

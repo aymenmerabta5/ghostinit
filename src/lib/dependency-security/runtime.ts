@@ -10,6 +10,7 @@ import type {
 } from "../../domain/dependency-security/types.js";
 import { snapshotDependencySecurityMaintenance } from "../dependency-security-maintenance.js";
 import { FsTransaction } from "../fs.js";
+import { LockError } from "../errors.js";
 import { acquireLock, type LockOwner } from "../lock.js";
 import { Logger } from "../logger.js";
 import {
@@ -46,7 +47,7 @@ import type {
   DependencySecurityRuntimeDependencies,
   SecurityLockEvidence,
 } from "./runtime-types.js";
-import { ADVISORY_ID, invalid, packageName } from "./validation.js";
+import { ADVISORY_ID, invalid, packageName, sameFilesystemPath } from "./validation.js";
 import {
   assertSecurityInputsUnchanged,
   copySecuritySnapshot,
@@ -111,7 +112,7 @@ export async function createCanonicalSecurityTemporaryRoot(parent = tmpdir()): P
   const canonicalParent = await realpath(parent);
   const temporary = await mkdtemp(join(canonicalParent, "ghostinit-security-"));
   const canonical = await realpath(temporary);
-  if (resolve(canonical) !== resolve(temporary))
+  if (!sameFilesystemPath(canonical, temporary))
     invalid("dependency security temporary root must be canonical");
   return canonical;
 }
@@ -624,9 +625,18 @@ export async function runDependencySecurityWithDependencies(
             owner,
             options.onTransactionCommitted,
           );
-      } catch {
-        // Preserve conflicting journal bytes and the fatal cleanup error. The
-        // owned lease is retained even when the recovery marker cannot be written.
+      } catch (barrierError) {
+        // Never swallow this. Without a durable CLEANUP_UNVERIFIED marker a
+        // later --force or TTL takeover could start a new install while an
+        // unknown descendant still writes. The lease below stays retained.
+        throw new LockError(
+          "Dependency security could not record unverified installation cleanup; independently verify cleanup and reconcile the retained project lease before any further mutation",
+          {
+            operationError: error instanceof Error ? error.message : String(error),
+            barrierError:
+              barrierError instanceof Error ? barrierError.message : String(barrierError),
+          },
+        );
       }
     }
     throw error;
@@ -635,7 +645,7 @@ export async function runDependencySecurityWithDependencies(
       if (temporary && runner?.canRemoveTemporaryFiles !== false) {
         // Only delete the exact canonical directory created above, never a project path.
         const canonical = await realpath(temporary);
-        if (resolve(canonical) === resolve(temporary))
+        if (sameFilesystemPath(canonical, temporary))
           await rm(temporary, { recursive: true, force: true });
       }
     } finally {

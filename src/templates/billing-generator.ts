@@ -535,12 +535,18 @@ export function billingFiles(
     if (mode === "monorepo") {
       return [
         file(monorepoAdapterPath, adapterContent),
-        file("packages/billing/src/adapters/index.ts", `export * from "./convex.js";`),
+        file(
+          "packages/billing/src/adapters/index.ts",
+          `export { billingConvex, type BillingConvex } from "./convex.js";\n`,
+        ),
       ];
     } else {
       return [
         file(singleAdapterPath, singleAdapterContent),
-        file("src/server/billing/adapters/index.ts", `export * from "./convex.js";`),
+        file(
+          "src/server/billing/adapters/index.ts",
+          `export { billingConvex, type BillingConvex } from "./convex.js";\n`,
+        ),
       ];
     }
   }
@@ -613,6 +619,7 @@ describe("@repo/billing barrel", () => {
 See interface.ts port contract. Each provider now split into services:
 - stripe/: client, mappers, checkout, customer, portal, webhook, subscriptions + barrel stripe.ts
 - chargily/: client, product, payment-link, customer, checkout, operations, webhook, subscriptions
+  (checkout-only: a paid checkout grants one bounded 30-day period; renewal is a new checkout)
 - paddle/: client, mappers, checkout, customer, portal, webhook, subscriptions
 - polar/: types, sdk-loader, mappers, client, checkout, customer, portal, webhook, subscriptions, license, usage, constants
 All webhooks Buffer.from(await req.arrayBuffer()) NOT req.json()
@@ -631,6 +638,7 @@ All webhooks Buffer.from(await req.arrayBuffer()) NOT req.json()
         `# Billing webhooks — raw body pattern
 All 4 need Buffer.from(await req.arrayBuffer()) NOT req.json() else 403.
 Idempotent via webhook_events unique(provider+providerEventId).
+Payloads are PII: ${isConvex ? "the Convex mutation stores full provider envelopes; add a scheduled 30-day deletion (preserving live leases) before production." : "the routes prune deliveries after a bounded 30-day retention while preserving live leases."}
 Framework-aware: Next.js emits app/api/webhooks/*/route.ts, TanStack Start emits routes/api/webhooks/*.ts with createFileRoute server.handlers.
 Convex: public routes call api.billingServer.mutate; that trusted action delegates to internal.billing.* with leased composite idempotency [provider, providerEventId].
 `,

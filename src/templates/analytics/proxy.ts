@@ -1,4 +1,4 @@
-// @allow-long 305: PostHog reverse-proxy route handlers (root + catch-all, both modes) with shared header-forwarding rules
+// @allow-long 418: PostHog reverse-proxy route handlers (root + catch-all, both modes) with shared header-forwarding rules
 import type { ProjectMode } from "../../lib/addons.js";
 
 function envAccessSnippet(mode: ProjectMode): string {

@@ -9,7 +9,18 @@ export function convexHttpContent(hasAuth = true, hasManualBilling = false): str
     "",
     "const http = httpRouter();",
     "",
-    ...(hasAuth ? ["authComponent.registerRoutes(http, createAuth);"] : []),
+    // The component's CORS router derives the origin allowlist from the auth
+    // trustedOrigins and answers preflight for GET/POST. Passing our own headers
+    // keeps cookie and Expo clients working without a hand-written OPTIONS route.
+    ...(hasAuth
+      ? [
+          "authComponent.registerRoutes(http, createAuth, {",
+          "  cors: {",
+          '    allowedHeaders: ["Cookie", "Expo-Origin"],',
+          "  },",
+          "});",
+        ]
+      : []),
     ...(hasManualBilling
       ? [
           'http.route({ path: "/api/manual-payments", method: "POST", handler: uploadReceipt });',
@@ -44,29 +55,6 @@ export function convexHttpContent(hasAuth = true, hasManualBilling = false): str
     "  }),",
     "});",
     "",
-    ...(hasAuth
-      ? [
-          "// CORS preflight for auth — required for crossDomain cookie flow",
-          "// crossDomain plugin needs credentials true",
-          "http.route({",
-          '  pathPrefix: "/api/auth/",',
-          '  method: "OPTIONS",',
-          "  handler: httpAction(async (_, request) => {",
-          '    const origin = request.headers.get("Origin") ?? "*";',
-          "    return new Response(null, {",
-          "      status: 204,",
-          "      headers: {",
-          '        "Access-Control-Allow-Origin": origin,',
-          '        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",',
-          '        "Access-Control-Allow-Headers": "Content-Type, Authorization, Cookie",',
-          '        "Access-Control-Allow-Credentials": "true",',
-          "      },",
-          "    });",
-          "  }),",
-          "});",
-          "",
-        ]
-      : []),
     "// Provider webhooks are intentionally not mounted here. The framework route",
     "// owns raw-body signature verification before it calls Convex mutations.",
     "// A JSON-parsing Convex endpoint would create an unsigned bypass.",

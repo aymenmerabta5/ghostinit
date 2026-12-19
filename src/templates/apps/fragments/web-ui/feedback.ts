@@ -73,7 +73,7 @@ export function Toaster({ ...props }: ToasterProps) {
       toastOptions={{
         classNames: {
           toast:
-            "group toast group-[.toaster]:rounded-lg group-[.toaster]:bg-popover group-[.toaster]:text-popover-foreground group-[.toaster]:border-border group-[.toaster]:shadow-popover",
+            "group toast group-[.toaster]:rounded-xl group-[.toaster]:border-border/80 group-[.toaster]:bg-popover group-[.toaster]:text-popover-foreground group-[.toaster]:shadow-popover",
           description: "group-[.toast]:text-muted-foreground group-[.toast]:leading-6",
           actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
           cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
@@ -207,7 +207,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils.js";
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div data-slot="skeleton" className={cn("rounded-md bg-muted motion-safe:animate-pulse", className)} {...props} />;
+  return <div data-slot="skeleton" className={cn("ui-shimmer rounded-md bg-muted/80", className)} {...props} />;
 }
 `,
     ),

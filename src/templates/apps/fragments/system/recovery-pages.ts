@@ -31,11 +31,12 @@ export default function Error({
   return (
     <main className="${sharedNotFoundInner.mainClass}">
       <Card className="${sharedErrorInner.cardClass}">
-        <CardHeader>
-          <CardTitle as="h1" className="text-3xl tracking-tight">{t("unexpected.title")}</CardTitle>
-          <CardDescription className="max-w-[60ch]">{t("unexpected.description")}</CardDescription>
+        <CardHeader className="space-y-3 p-0">
+          <div aria-hidden className="ui-rule mb-2" />
+          <CardTitle as="h1" className="${sharedNotFoundInner.titleClass}">{t("unexpected.title")}</CardTitle>
+          <CardDescription className="${sharedNotFoundInner.descriptionClass}">{t("unexpected.description")}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-4">
+        <CardContent className="mt-8 flex flex-wrap gap-3 p-0">
           <Button onClick={() => reset()}>{t("unexpected.retry")}</Button>
         </CardContent>
       </Card>
@@ -71,12 +72,13 @@ export default function GlobalError({
     <html lang={locale} dir={standaloneSurfaceDirection(locale)} suppressHydrationWarning>
       <body className="antialiased bg-background text-foreground">
         <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-10 sm:px-8">
-          <div className="w-full max-w-[440px] space-y-3">
-            <h1 className="text-3xl font-semibold tracking-tight">{t("global.title")}</h1>
-            <p className="text-sm text-muted-foreground max-w-[65ch] mt-2">{t("global.description")}</p>
-            <Button onClick={() => reset()} className="mt-6">
-              {t("global.retry")}
-            </Button>
+          <div className="w-full max-w-[440px]">
+            <div aria-hidden className="ui-rule mb-8" />
+            <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("global.title")}</h1>
+            <p className="mt-3 max-w-[44ch] text-base leading-7 text-muted-foreground">{t("global.description")}</p>
+            <div className="mt-8">
+              <Button onClick={() => reset()}>{t("global.retry")}</Button>
+            </div>
           </div>
         </main>
       </body>

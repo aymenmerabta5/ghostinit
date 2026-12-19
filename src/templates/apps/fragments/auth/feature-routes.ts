@@ -30,11 +30,19 @@ import { ${name}Form } from "./components/${kind}-form";
 export function ${name}Screen(): React.JSX.Element {
   const t = useSurfaceTranslations("auth");
   const state = use${name}Form();
-  return <main className="flex min-h-[calc(100svh-4rem)] items-start justify-center bg-background px-5 py-10 sm:items-center sm:px-8 sm:py-16"><div className="flex w-full max-w-[27rem] flex-col gap-6">
-    <Link ${router === "next" ? "href" : "to"}="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />{t("${key}.backHome")}</Link>
-    <${name}Form state={state} />
-    <p className="mx-auto max-w-[44ch] text-center text-xs leading-5 text-muted-foreground">${kind === "sign-up" ? '{t("signUp.termsPrefix")} ' : ""}{t("${key}.securityNote")}</p>
-  </div></main>;
+  return (
+    <main className="relative isolate flex min-h-[calc(100svh-4rem)] items-center justify-center overflow-hidden bg-background px-5 py-10 sm:px-8 sm:py-16">
+      <div aria-hidden="true" className="ui-grid-field ui-grid-field-fade pointer-events-none absolute inset-0 -z-10" />
+      <div className="ui-stagger flex w-full max-w-[27.5rem] flex-col gap-6">
+        <Link ${router === "next" ? "href" : "to"}="/" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">
+          <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+          {t("${key}.backHome")}
+        </Link>
+        <${name}Form state={state} />
+        <p className="mx-auto max-w-[44ch] text-center text-xs leading-5 text-muted-foreground">${kind === "sign-up" ? '{t("signUp.termsPrefix")} ' : ""}{t("${key}.securityNote")}</p>
+      </div>
+    </main>
+  );
 }
 `;
 }
@@ -50,7 +58,12 @@ import { ResetPasswordForm } from "./components/reset-password-form";
 import { ResetPasswordLoadingView } from "./components/reset-password-loading";
 export function ResetPasswordScreen({ token, queryError }: { token: string; queryError: string | null }): React.JSX.Element {
   const state = useResetPasswordForm(token, queryError);
-  return <main className="flex min-h-[calc(100svh-4rem)] items-start justify-center bg-background px-5 py-10 sm:items-center sm:px-8 sm:py-16"><ResetPasswordForm state={state} /></main>;
+  return (
+    <main className="relative isolate flex min-h-[calc(100svh-4rem)] items-center justify-center overflow-hidden bg-background px-5 py-10 sm:px-8 sm:py-16">
+      <div aria-hidden="true" className="ui-grid-field ui-grid-field-fade pointer-events-none absolute inset-0 -z-10" />
+      <ResetPasswordForm state={state} />
+    </main>
+  );
 }
 export function ResetPasswordLoading(): React.JSX.Element { return <ResetPasswordLoadingView />; }
 `;

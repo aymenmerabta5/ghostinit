@@ -25,9 +25,11 @@ export interface DependencySecurityRuntimeArtifact {
 
 function rejectCompilerInput(path: string): void {
   const normalized = path.replaceAll("\\", "/");
+  // Windows paths are case-insensitive and scoped parser packages place the
+  // package name after an `@`, so match both forms without case sensitivity.
   if (
-    /(?:^|\/)src\/(?:templates|generation|commands)\//.test(normalized) ||
-    /(?:^|\/)oxc-parser(?:@|\/|$)/.test(normalized)
+    /(?:^|\/)src\/(?:templates|generation|commands)\//i.test(normalized) ||
+    /(?:^|\/)@?oxc-parser(?:@|\/|$)/i.test(normalized)
   ) {
     throw new Error(
       "Dependency security runtime cannot include compiler or renderer code: " + path,
@@ -49,6 +51,15 @@ export function verifyDependencySecurityBundle(
     ...parser.scanImports(source),
     ...Object.values(metadata.outputs).flatMap((output) => output.imports),
   ];
+  // Static scanning cannot see computed specifiers. Reject them so a bundled
+  // dependency cannot hide a package reference from this boundary check; the
+  // final containment proof remains the generated runtime's own execution.
+  if (
+    /\b(?:require|import)\s*\(\s*(?!["'`])/.test(source) ||
+    /\b(?:require|import)\s*\(\s*`[^`]*\$\{/.test(source)
+  ) {
+    throw new Error("Dependency security runtime contains a computed module reference");
+  }
   const externalImports = [...new Set(references.map(({ path }) => path))].sort();
   for (const path of externalImports) {
     if (!isBuiltin(path)) {

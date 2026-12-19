@@ -9,6 +9,7 @@ import {
   type DatabaseProvider,
 } from "../../../lib/addons.js";
 import { filteredEnvExample, filteredEnvLocal } from "./utils.js";
+import { filteredEnvLocalPublic, stripClientAnalyticsEnv } from "../../shared/env/index.js";
 import type { FrameworkName, AppName } from "../../../lib/addons.js";
 
 type Runtime = "node" | "bun";
@@ -47,6 +48,48 @@ export function rootComposerFiles(
     pdf: addonMap ? hasAddon(addonMap, "pdf") : false,
     agent: addonMap ? hasAddon(addonMap, "agent") : false,
   };
+  // Only emit the public env prefix and capability guidance the project
+  // actually selects. Each app's .env.local gets its own audience so a
+  // web+mobile project never hands the web file EXPO_PUBLIC_ keys or the
+  // mobile file NEXT_PUBLIC_ keys.
+  const capabilities = {
+    transport: profile.api,
+    auth: profile.auth,
+    billing: { providers: selectedBilling },
+    messaging: profile.messaging,
+    email: profile.email,
+    storage: profile.storage,
+    cache: profile.cache,
+    analytics: addonMap ? hasAddon(addonMap, "analytics") : true,
+    featureFlags: addonMap ? hasAddon(addonMap, "featureFlags") : true,
+    agent: profile.agent,
+    notifications: profile.notifications,
+    jobs: profile.jobs,
+  };
+  const baseAudience = {
+    framework: effectiveFramework,
+    hasHarness: profile.agent,
+    capabilities,
+    database: effectiveDb,
+  };
+  const audience = {
+    ...baseAudience,
+    hasWeb: effectiveApps.includes("web" as AppName),
+    hasMobile: effectiveApps.includes("mobile" as AppName),
+    hasDesktop: effectiveApps.includes("desktop" as AppName),
+  };
+  const webAudience = {
+    ...baseAudience,
+    hasWeb: true,
+    hasMobile: false,
+    hasDesktop: false,
+  };
+  const mobileAudience = {
+    ...baseAudience,
+    hasWeb: false,
+    hasMobile: true,
+    hasDesktop: false,
+  };
   const raw = genRootFiles(
     projectName,
     secrets,
@@ -54,16 +97,8 @@ export function rootComposerFiles(
     runtime,
     addonMap as AddonInstallerMap,
     deploy as unknown as import("../../../lib/addons.js").DeployTarget,
-    profile,
+    { ...profile, environmentCapabilities: capabilities },
   );
-  // Only emit the public env prefix the project actually validates.
-  const audience = {
-    framework: effectiveFramework,
-    hasWeb: effectiveApps.includes("web" as AppName),
-    hasMobile: effectiveApps.includes("mobile" as AppName),
-    hasDesktop: effectiveApps.includes("desktop" as AppName),
-    hasHarness: profile.agent,
-  };
   const filteredExample = filteredEnvExample(
     projectName,
     secrets,
@@ -82,11 +117,46 @@ export function rootComposerFiles(
     audience,
     hasEmail,
   );
+  // App-local env files carry only that app's public values. Server secrets
+  // stay in the root .env.local (loaded by the root scripts and inherited by
+  // child processes). Cloudflare is the exception: its Worker wrapper requires
+  // the root and apps/web .dev.vars maps to be identical, so the web mirror is
+  // an exact copy of the root environment.
+  const cloudflare = deploy === "cloudflare";
+  const webEnvLocal = cloudflare
+    ? filteredLocal
+    : filteredEnvLocalPublic(
+        projectName,
+        secrets,
+        selectedBilling,
+        runtime,
+        "monorepo",
+        effectiveDb,
+        webAudience,
+      );
+  const mobileEnvLocal = filteredEnvLocalPublic(
+    projectName,
+    secrets,
+    selectedBilling,
+    runtime,
+    "monorepo",
+    effectiveDb,
+    mobileAudience,
+  );
+  // The legacy renderer strips client analytics from root/web after composition
+  // but never touched apps/mobile. Strip every audience here so all env files
+  // agree; the later pass is then a no-op.
+  const analyticsSelected = capabilities.analytics === true;
+  const finalizeEnv = (entry: TemplateFile): TemplateFile =>
+    analyticsSelected ? entry : { ...entry, content: stripClientAnalyticsEnv(entry.content) };
   return raw.map((f: TemplateFile) => {
-    if (f.path === ".env.example") return filteredExample;
-    if (f.path === ".env.local") return filteredLocal;
+    if (f.path === ".env.example") return finalizeEnv(filteredExample);
+    if (f.path === ".env.local") return finalizeEnv(filteredLocal);
     if (f.path === "apps/web/.env.local") {
-      return { ...filteredLocal, path: "apps/web/.env.local" };
+      return finalizeEnv({ ...webEnvLocal, path: "apps/web/.env.local" });
+    }
+    if (f.path === "apps/mobile/.env.local") {
+      return finalizeEnv({ ...mobileEnvLocal, path: "apps/mobile/.env.local" });
     }
     return f;
   });

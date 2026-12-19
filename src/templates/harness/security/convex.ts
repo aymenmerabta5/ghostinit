@@ -1,12 +1,25 @@
-// @allow-long 530: Convex actor, durable ownership, and atomic admission mutations share one authenticated boundary
+// @allow-long 919: Convex actor, durable ownership, and atomic admission mutations share one authenticated boundary
 import { file, type TemplateFile } from "../../shared.js";
 import type { ProjectMode } from "../../../lib/addons.js";
 
-export function convexHarnessFunctionsFile(hasBilling = false): TemplateFile {
+export function convexHarnessFunctionsFile(
+  hasBilling = false,
+  hasManualBilling = false,
+): TemplateFile {
   const plan = hasBilling ? "pro" : "sponsored";
   const applicationPolicyLine = hasBilling
     ? ""
     : "// With no billing capability, the application sponsors verified users within the same durable admission limits.\nconst APPLICATION_SPONSORED_HARNESS_ACCESS = true;\n";
+  // Approved manual top-ups maintain the wallet balance, so a positive balance
+  // is the same paid entitlement as an active subscription.
+  const manualWalletCheck = hasManualBilling
+    ? `    const manualWallet = await ctx.db
+      .query("manual_wallets")
+      .withIndex("by_owner", (indexQuery) => indexQuery.eq("ownerId", actor.user._id))
+      .unique();
+    const manualEntitled = (manualWallet?.balanceMinor ?? 0) > 0;
+`
+    : "";
   const entitlementCheck = hasBilling
     ? `    const subscriptions = await ctx.db
       .query("subscriptions")
@@ -22,7 +35,7 @@ export function convexHarnessFunctionsFile(hasBilling = false): TemplateFile {
       }
       return false;
     });
-    if (!entitled) {
+${manualWalletCheck}    if (!entitled${hasManualBilling ? " && !manualEntitled" : ""}) {
       return {
         ok: false as const,
         code: "HARNESS_ENTITLEMENT_REQUIRED" as const,
@@ -58,6 +71,9 @@ const HARNESS_OPERATION_RATE_WINDOW_MS = 60_000;
 const HARNESS_MAX_OPERATIONS_PER_WINDOW = 10;
 const HARNESS_MAX_CONCURRENT_OPERATIONS = 1;
 const HARNESS_ADMISSION_LEASE_MS = 5 * 60_000;
+// Released and long-expired leases are history, not capacity. Keep a durable
+// audit window, then prune inside it so admission storage stays bounded.
+const HARNESS_ADMISSION_RETENTION_MS = 30 * 24 * 60 * 60_000;
 ${applicationPolicyLine}
 
 function fail(code: string, message: string): never {
@@ -289,6 +305,15 @@ ${entitlementCheck}
     for (const admission of stale) {
       if (admission.harnessSessionId === undefined) await ctx.db.delete(admission._id);
     }
+    const retained = await ctx.db
+      .query("harnessAgentAdmissions")
+      .withIndex("by_user_expiry", (indexQuery) =>
+        indexQuery
+          .eq("userId", actor.user._id)
+          .lt("expiresAt", now - HARNESS_ADMISSION_RETENTION_MS),
+      )
+      .take(100);
+    for (const admission of retained) await ctx.db.delete(admission._id);
 
     const recent = await ctx.db
       .query("harnessAgentAdmissions")
@@ -424,12 +449,13 @@ export const expiredBoundAdmissions = query({
         indexQuery.eq("userId", actor.user._id).eq("releasedAt", undefined),
       )
       .take(100);
+    // Leases belong to the user, not to the organization that was active when
+    // they were admitted. admit(), touch, and release are user-scoped, so an
+    // organization switch must not hide an old-org lease from reconciliation.
     return {
       admissions: admissions.flatMap((admission) =>
         admission.harnessSessionId !== undefined &&
-        admission.expiresAt <= args.inspectedAt &&
-        admission.organizationId === organizationId &&
-        admission.teamId === teamId
+        admission.expiresAt <= args.inspectedAt
           ? [{ harnessSessionId: admission.harnessSessionId, leaseId: admission.leaseId ?? String(admission._id) }]
           : [],
       ),
@@ -526,6 +552,19 @@ export const recordRuntimeEvent = mutation({
       .withIndex("by_event_id", (indexQuery) => indexQuery.eq("eventId", eventId))
       .unique();
     if (replay) return { recorded: false as const, replayed: true as const };
+    // The event log is the durable replay fence within the retention window;
+    // older rows are pruned per session so it cannot grow without bound. Signed
+    // callbacks are freshness-bound, so a pruned id is not replayable without
+    // the HMAC secret.
+    const retainedEvents = await ctx.db
+      .query("harnessAgentRuntimeEvents")
+      .withIndex("by_harness_session", (indexQuery) =>
+        indexQuery
+          .eq("harnessSessionId", harnessSessionId)
+          .lt("receivedAt", args.receivedAt - HARNESS_ADMISSION_RETENTION_MS),
+      )
+      .take(100);
+    for (const retainedEvent of retainedEvents) await ctx.db.delete(retainedEvent._id);
     await ctx.db.insert("harnessAgentRuntimeEvents", {
       eventAt: args.eventAt,
       eventId,

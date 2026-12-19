@@ -39,6 +39,16 @@ describe("frontend ownership resource and native boundaries", () => {
     ).toContain("frontend-remote-owner");
   });
 
+  test("inline object URL allocations are resource handles, not derived state", () => {
+    const source =
+      'import { useState, useEffect } from "react"; import { useReceipt } from "./queries"; export function usePreview() { const query = useReceipt(); const [url, setUrl] = useState<string | null>(null); useEffect(() => { if (!query.data) return; setUrl(URL.createObjectURL(query.data.blob)); }, [query.data]); return { url, name: query.data?.name }; }';
+    expect(analyze(source)).toEqual([]);
+    // Positive control: copying a query field into state is still rejected.
+    const copied =
+      'import { useState, useEffect } from "react"; import { useReceipt } from "./queries"; export function usePreview() { const query = useReceipt(); const [name, setName] = useState(""); useEffect(() => { setName(query.data.name); }, [query.data]); return { name }; }';
+    expect(analyze(copied).map(({ id }) => id)).toContain("frontend-derived-effect-state");
+  });
+
   test("browser object URL handles may own state while their query metadata derives during render", () => {
     const source =
       'import { useState, useEffect } from "react"; import { useReceipt } from "./queries"; export function usePreview() { const query = useReceipt(); const [url, setUrl] = useState<string | null>(null); useEffect(() => { if (!query.data) return; const allocated = URL.createObjectURL(query.data.blob); setUrl(allocated); return () => URL.revokeObjectURL(allocated); }, [query.data]); return { url, name: query.data?.name }; }';

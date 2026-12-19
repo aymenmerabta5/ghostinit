@@ -28,6 +28,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
           bun-version: 1.4.5
@@ -96,6 +99,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.19.0
       - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
         with:
           bun-version: 1.4.5
@@ -116,15 +122,7 @@ jobs:
       - name: Check capability evidence closure
         run: bun run check:capability-evidence
       - name: Check dependency versions (fail closed)
-        shell: bash
-        run: |
-          set -o pipefail
-          log="$RUNNER_TEMP/check-versions.log"
-          bun run check:versions 2>&1 | tee "$log"
-          if grep -Fq "Could not validate registry versions for:" "$log"; then
-            echo "Dependency version verification was incomplete." >&2
-            exit 1
-          fi
+        run: bun run check:versions
       - name: Run host, security, and generated-browser tests
         # Two workers keep file isolation while bounding child-process contention.
         run: bun run test -- --parallel=2

@@ -3,7 +3,8 @@ import {
   CLIENT_SURFACE_ARTIFACT_KINDS,
   type ClientSurfaceArtifactKind,
 } from "../capabilities/types.js";
-import { APP_TARGETS, PROJECT_NAME_PATTERN } from "../project/choices.js";
+import { getCapabilityDefinition } from "../capabilities/support-catalog.js";
+import { APP_TARGETS, isPortableName } from "../project/choices.js";
 import { canonicalHash, deepFreeze, sha256 } from "../project/canonical.js";
 import {
   collisionKey,
@@ -18,6 +19,7 @@ import {
   FILE_LIFECYCLES,
   FILE_OWNERS,
   GENERATION_PLAN_SCHEMA_URI,
+  SECRET_DESTINATION_FORMATS,
   type GenerationPlan,
   type GenerationPlanInput,
   type PlannedFile,
@@ -60,7 +62,7 @@ function normalizeProvenance(provenance: PlannedFileProvenanceInput): PlannedFil
       "Client provenance appId and target must be declared together",
     );
   }
-  if (appId !== null && !PROJECT_NAME_PATTERN.test(appId)) {
+  if (appId !== null && !isPortableName(appId)) {
     throw new GenerationPlanError("invalid-provenance", "Invalid provenance app id", { appId });
   }
   if (target !== null && !APP_TARGETS.some((candidate) => candidate === target)) {
@@ -81,6 +83,22 @@ function normalizeProvenance(provenance: PlannedFileProvenanceInput): PlannedFil
       "Route, adapter, and acceptance artifacts require a capability",
     );
   }
+  const acceptance = normalizeIdentifiers(provenance.acceptance, "acceptance");
+  if (provenance.capability !== null) {
+    const advertised = getCapabilityDefinition(provenance.capability).acceptanceOperationIds;
+    for (const operation of acceptance) {
+      // Project-level acceptance ids (project.*) are cross-cutting render
+      // evidence; capability-scoped ids must belong to the declaring capability.
+      if (operation.startsWith("project.")) continue;
+      if (!(advertised as readonly string[]).includes(operation)) {
+        throw new GenerationPlanError(
+          "invalid-provenance",
+          `Acceptance operation ${operation} is not advertised by ${provenance.capability}`,
+          { capability: provenance.capability, operation },
+        );
+      }
+    }
+  }
 
   return {
     renderer: requireIdentifier(provenance.renderer, "renderer"),
@@ -89,7 +107,7 @@ function normalizeProvenance(provenance: PlannedFileProvenanceInput): PlannedFil
     appId,
     target,
     artifacts,
-    acceptance: normalizeIdentifiers(provenance.acceptance, "acceptance"),
+    acceptance,
     contribution: normalizeIdentifiers(provenance.contribution, "contribution"),
   };
 }
@@ -131,6 +149,13 @@ function fileSort(left: PlannedFile, right: PlannedFile): number {
 }
 
 function normalizeDestination(destination: SecretDestination): SecretDestination {
+  if (!SECRET_DESTINATION_FORMATS.some((format) => format === destination.format)) {
+    throw new GenerationPlanError(
+      "invalid-secret-operation",
+      "Secret destination format must be dotenv or json-field",
+      { format: String(destination.format) },
+    );
+  }
   if (!/^[A-Z][A-Z0-9_]*$/.test(destination.field)) {
     throw new GenerationPlanError(
       "invalid-secret-operation",

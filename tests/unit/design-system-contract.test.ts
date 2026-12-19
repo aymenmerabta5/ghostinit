@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
+import { buildGenerationPlan } from "../../src/domain/generation/plan-builder.js";
+import { canonicalizeGenerationPlan } from "../../src/generation/plan-formatter.js";
 import {
   componentRegistry,
   designSystemFiles,
@@ -111,6 +113,7 @@ describe("machine-defined design-system foundation", () => {
       const registry = JSON.parse(files.get(registryPath) ?? "null");
       expect(validateContract(contract), JSON.stringify(validateContract.errors)).toBe(true);
       expect(validateRegistry(registry), JSON.stringify(validateRegistry.errors)).toBe(true);
+      expect(files.has(`${resolveUiLayout(mode).stylesRoot}/index.css`), mode).toBe(true);
     }
   });
 
@@ -194,24 +197,68 @@ describe("machine-defined design-system foundation", () => {
     }
   });
 
-  test("selects only applicable adapters and records exact source hashes", () => {
-    const files = designSystemFiles("monorepo", [
-      { id: "web", target: "next" },
-      { id: "mobile", target: "expo" },
-    ]);
-    const map = byPath(files);
-    const contract = JSON.parse(map.get(".ghostinit/design-system-contract.json") ?? "null") as {
-      adapters: Array<{ id: string; source: string }>;
-      fixtures: Array<{ status: string; source?: string; sourceHash?: string }>;
-    };
-    expect(contract.adapters.map(({ id }) => id)).toEqual(["next", "expo"]);
-    expect([...map.keys()].some((path) => path.includes("adapters/tanstack"))).toBe(false);
-    expect([...map.keys()].some((path) => path.includes("adapters/electron"))).toBe(false);
-    for (const fixture of contract.fixtures) {
-      if (fixture.status !== "applicable" || !fixture.source || !fixture.sourceHash) continue;
-      expect(hash(map.get(fixture.source) ?? "missing")).toBe(fixture.sourceHash);
-    }
-  });
+  const emittedHashCases = [
+    {
+      mode: "monorepo",
+      apps: [
+        { id: "web", target: "next" },
+        { id: "mobile", target: "expo" },
+      ],
+      adapters: ["next", "expo"],
+      modulePath: "packages/ui/src/contract.ts",
+    },
+    {
+      mode: "single",
+      apps: [{ id: "web", target: "tanstack" }],
+      adapters: ["tanstack"],
+      modulePath: "src/platform/ui/contract.ts",
+    },
+  ] as const;
+  for (const { mode, apps, adapters, modulePath } of emittedHashCases) {
+    test(`${mode} selects applicable adapters and records exact source hashes of emitted bytes`, async () => {
+      const plan = buildGenerationPlan({
+        projectConfigHash: "0".repeat(64),
+        files: designSystemFiles(mode, apps).map(({ path, content }) => ({
+          logicalPath: path,
+          physicalPath: path,
+          content,
+          owner: "ui",
+          lifecycle: "generator-owned",
+          provenance: {
+            renderer: "design-system-contract-test",
+            source: "design-system-contract-test",
+            capability: null,
+            acceptance: [],
+            contribution: [],
+          },
+        })),
+      });
+      // The contract must attest the formatted artifact the pipeline ships,
+      // never the raw template string it was rendered from.
+      const emitted = await canonicalizeGenerationPlan(plan);
+      const map = byPath(
+        emitted.files.map(({ physicalPath, content }) => ({ path: physicalPath, content })),
+      );
+      const contract = JSON.parse(map.get(".ghostinit/design-system-contract.json") ?? "null") as {
+        adapters: Array<{ id: string; source: string }>;
+        fixtures: Array<{ status: string; source?: string; sourceHash?: string }>;
+      };
+      expect(contract.adapters.map(({ id }) => id)).toEqual([...adapters]);
+      for (const adapter of ["next", "tanstack", "electron", "expo"]) {
+        if (adapters.some((selected) => selected === adapter)) continue;
+        expect([...map.keys()].some((path) => path.includes(`adapters/${adapter}`))).toBe(false);
+      }
+      const module = map.get(modulePath) ?? "";
+      let checked = 0;
+      for (const fixture of contract.fixtures) {
+        if (fixture.status !== "applicable" || !fixture.source || !fixture.sourceHash) continue;
+        checked += 1;
+        expect(hash(map.get(fixture.source) ?? "missing")).toBe(fixture.sourceHash);
+        expect(module).toContain(fixture.sourceHash);
+      }
+      expect(checked).toBeGreaterThan(0);
+    });
+  }
 
   test("rejects ambiguous single-mode and duplicate app selections", () => {
     expect(() =>
@@ -253,6 +300,7 @@ describe("machine-defined design-system foundation", () => {
       "./component-registry.json",
       "./contract",
       "./lib/utils",
+      "./styles",
       "./styles/adapters/electron/v1.css",
       "./styles/adapters/expo/v1.css",
       "./styles/adapters/next/v1.css",
@@ -268,6 +316,15 @@ describe("machine-defined design-system foundation", () => {
     ]);
     for (const target of Object.values(manifest.exports)) {
       expect(map.has(`packages/ui/${target.replace(/^\.\//, "")}`)).toBe(true);
+    }
+    const contract = JSON.parse(map.get(".ghostinit/design-system-contract.json") ?? "null") as {
+      layout: { stylesImport: string };
+      styles: Record<string, string>;
+    };
+    expect(contract.layout.stylesImport).toBe("@repo/ui/styles");
+    for (const importPath of Object.values(contract.styles)) {
+      const subpath = importPath.replace(/^@repo\/ui/, ".");
+      expect(manifest.exports[subpath], importPath).toBeDefined();
     }
     expect(manifest.dependencies.tailwindcss).toBeTruthy();
     expect(manifest.dependencies["tw-animate-css"]).toBeTruthy();

@@ -1,9 +1,10 @@
 /**
- * Snapshot / golden tests for generated projects.
+ * Generated-project content checks.
  *
- * Complements generation-matrix which checks structural invariants across 12 corners.
- * This file checks content stability for 2 stable corners (monorepo/next and single/next)
- * and ensures deploy / env / template-validation integration.
+ * Complements generation-matrix, which checks structural invariants across the
+ * full mode/framework/database corner catalog. This file pins content for
+ * representative corners (monorepo/next and single/next) and covers
+ * deploy / env / template-validation integration.
  */
 
 import { describe, it, expect } from "bun:test";
@@ -27,7 +28,7 @@ function cfg(partial: Partial<ProjectConfig>): ProjectConfig {
   } as ProjectConfig;
 }
 
-describe("generation snapshots", () => {
+describe("generated project content", () => {
   it("monorepo/next/postgres default emits expected core files and parses", () => {
     const files = generateProjectFiles(cfg({}));
     const paths = files.map((f) => f.path).sort();
@@ -115,17 +116,18 @@ describe("generation snapshots", () => {
   it("deploy=vercel emits vercel.json", () => {
     const files = generateProjectFiles(cfg({ deploy: "vercel" as never }));
     const paths = files.map((f) => f.path);
-    expect(paths).toContain("vercel.json");
+    expect(paths).toContain("apps/web/vercel.json");
+    expect(paths).not.toContain("vercel.json");
     expect(paths).toContain("scripts/require-bun-lock.mjs");
-    const v = files.find((f) => f.path === "vercel.json")!;
+    const v = files.find((f) => f.path === "apps/web/vercel.json")!;
     const parsed = JSON.parse(v.content);
     expect(parsed.framework).toBe("nextjs");
     expect(parsed.bunVersion).toBe(`${runtime.bun.split(".").slice(0, 2).join(".")}.x`);
     expect(parsed.installCommand).toBe(
-      `bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} run audit:lock && bunx bun@${runtime.bun} install --frozen-lockfile`,
+      `cd ../.. && bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} run audit:lock && bunx bun@${runtime.bun} install --frozen-lockfile`,
     );
     expect(parsed.buildCommand).toBe(
-      `bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
+      `cd ../.. && bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
     );
   });
 
@@ -227,9 +229,77 @@ describe("generation snapshots", () => {
       hasWeb: true,
       hasMobile: false,
       hasDesktop: false,
+      database: "postgres",
+      // The default (preset-less) selection enables auth, API, email and
+      // analytics; billing providers are empty, and the opt-in capabilities
+      // stay off. Root composition passes this same selection to the manifest.
+      capabilities: {
+        transport: true,
+        auth: true,
+        billing: { providers: [] },
+        messaging: false,
+        email: true,
+        storage: false,
+        cache: false,
+        analytics: true,
+        featureFlags: false,
+        agent: false,
+        notifications: false,
+        jobs: false,
+      },
     });
     // Generated turbo.json keeps server keys exhaustive while dropping public
-    // prefix families that no selected application can consume.
+    // prefix families and capabilities that no selected application consumes.
     expect(parsed.globalEnv).toEqual(expected);
+  });
+
+  it("app-local .env.local carries only that app's public values", () => {
+    const files = generateProjectFiles(cfg({}));
+    const root = files.find((f) => f.path === ".env.local")?.content ?? "";
+    const web = files.find((f) => f.path === "apps/web/.env.local")?.content ?? "";
+    expect(root).toContain("BETTER_AUTH_SECRET=");
+    expect(root).toContain("POSTGRES_PASSWORD=");
+    expect(root).toContain("NEXT_PUBLIC_APP_URL=");
+    expect(web).toContain("NEXT_PUBLIC_APP_URL=");
+    expect(web).not.toContain("BETTER_AUTH_SECRET=");
+    expect(web).not.toContain("POSTGRES_PASSWORD=");
+    expect(web).not.toContain("RESEND_API_KEY=");
+    expect(web).not.toContain("GOOGLE_CLIENT_SECRET=");
+  });
+
+  it("feature-flags-only projects emit BETTER_AUTH_SECRET but not BETTER_AUTH_URL", () => {
+    const files = generateProjectFiles(
+      cfg({
+        preset: "custom",
+        auth: false,
+        api: true,
+        email: false,
+        analytics: false,
+        featureFlags: "posthog",
+      } as Partial<ProjectConfig>),
+    );
+    const local = files.find((f) => f.path === ".env.local")?.content ?? "";
+    const example = files.find((f) => f.path === ".env.example")?.content ?? "";
+    expect(local).toContain("BETTER_AUTH_SECRET=");
+    expect(local).not.toContain("BETTER_AUTH_URL=");
+    expect(example).toContain("BETTER_AUTH_SECRET=");
+    expect(example).not.toContain("BETTER_AUTH_URL=");
+  });
+
+  it("Cloudflare monorepo keeps root and apps/web .dev.vars identical", () => {
+    // The generated Worker wrapper compares the two parsed maps and refuses to
+    // build when they diverge, so the union root audience must be mirrored even
+    // when a native app adds VITE_/EXPO_PUBLIC_ keys the web app never reads.
+    const files = generateProjectFiles(
+      cfg({
+        deploy: "cloudflare",
+        database: "none",
+        apps: ["web", "desktop"],
+      } as Partial<ProjectConfig>),
+    );
+    const root = files.find((f) => f.path === ".dev.vars")?.content;
+    const web = files.find((f) => f.path === "apps/web/.dev.vars")?.content;
+    expect(root).toBeDefined();
+    expect(web).toBe(root);
   });
 });

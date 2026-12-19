@@ -3,7 +3,6 @@ export function polarSubscriptionsContent(hookImportPath: string): string {
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { formatBillingSubscriptionStatus } from "../../status-labels";
@@ -19,12 +18,49 @@ function periodEnd(value: Sub["currentPeriodEnd"]): string {
   return (value instanceof Date ? value : new Date(value)).toLocaleDateString();
 }
 
+function statusVariant(status: string): "success" | "warning" | "destructive" | "outline" {
+  if (status === "active" || status === "trialing") return "success";
+  if (status === "past_due" || status === "unpaid") return "destructive";
+  if (status === "paused" || status === "incomplete") return "warning";
+  return "outline";
+}
+
 export function PolarSubscriptions({ subscriptions, loading }: PolarSubscriptionsProps): React.JSX.Element {
   const t = useSurfaceTranslations("billing");
-  return <div className="flex flex-col gap-3">
-    <h3 className="text-sm font-medium">{t("subscriptions")}</h3>
-    {loading ? <Skeleton className="h-10 w-full" aria-label={t("loadingSubscriptions")} /> : subscriptions.length === 0 ? <Empty><EmptyHeader><EmptyTitle>{t("noSubscriptionsTitle")}</EmptyTitle><EmptyDescription>{t("noSubscriptionsDescription")}</EmptyDescription></EmptyHeader></Empty> : <Table><TableHeader><TableRow><TableHead>{t("provider")}</TableHead><TableHead>{t("status")}</TableHead><TableHead>{t("seats")}</TableHead><TableHead>{t("periodEnd")}</TableHead></TableRow></TableHeader><TableBody>{subscriptions.map((subscription) => <TableRow key={subscription.id}><TableCell><Badge variant="secondary">{subscription.provider}</Badge></TableCell><TableCell><Badge variant="outline" className="capitalize">{formatBillingSubscriptionStatus(subscription.status, t)}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{(subscription.metadata?.seats as string | number | undefined) ?? "—"}</TableCell><TableCell className="text-muted-foreground">{periodEnd(subscription.currentPeriodEnd)}</TableCell></TableRow>)}</TableBody></Table>}
-  </div>;
+  const current = subscriptions.find((subscription) => subscription.status === "active" || subscription.status === "trialing");
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="text-base font-semibold tracking-[-0.015em]">{t("subscriptions")}</h3>
+      {loading ? (
+        <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("loadingSubscriptions")}><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+      ) : subscriptions.length === 0 ? (
+        <Empty className="border-dashed bg-transparent"><EmptyHeader><EmptyTitle className="text-base">{t("noSubscriptionsTitle")}</EmptyTitle><EmptyDescription>{t("noSubscriptionsDescription")}</EmptyDescription></EmptyHeader></Empty>
+      ) : (
+        <>
+          {current ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-2.5">
+              <span className="flex items-center gap-2 text-sm font-medium"><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-success" />{formatBillingSubscriptionStatus(current.status, t)}</span>
+              {current.currentPeriodEnd ? <span className="text-[0.8125rem] leading-5 text-muted-foreground tabular-nums">{t("renews", { date: periodEnd(current.currentPeriodEnd) })}</span> : null}
+            </div>
+          ) : null}
+          <ul className="divide-y">
+          {subscriptions.map((subscription) => (
+            <li key={subscription.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={statusVariant(subscription.status)}>{formatBillingSubscriptionStatus(subscription.status, t)}</Badge>
+                  <span className="font-mono text-[0.6875rem] leading-4 tracking-[0.02em] text-muted-foreground">{subscription.provider}</span>
+                </div>
+                <span className="text-[0.8125rem] leading-5 text-muted-foreground tabular-nums">{periodEnd(subscription.currentPeriodEnd)}</span>
+              </div>
+              <span className="text-[0.8125rem] leading-5 text-muted-foreground tabular-nums">{t("seats")}: {String(subscription.metadata?.seats ?? "—")}</span>
+            </li>
+          ))}
+        </ul>
+        </>
+      )}
+    </section>
+  );
 }
 `;
 }

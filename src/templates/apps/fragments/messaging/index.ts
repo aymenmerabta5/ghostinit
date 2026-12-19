@@ -14,15 +14,24 @@ function messagingMessageListContent(hooksImport: string, router: "next" | "tans
   const imageImport = router === "next" ? 'import Image from "next/image";\n' : "";
   const attachmentImage =
     router === "next"
-      ? '<Image src={attachment.url} alt={t("attachmentAlt")} width={200} height={200} className="h-auto max-w-[200px] rounded" />'
-      : '<img src={attachment.url} alt={t("attachmentAlt")} className="max-w-[200px] rounded" loading="lazy" />';
+      ? '<Image src={attachment.url} alt={t("attachmentAlt")} width={320} height={200} className="max-h-40 w-auto max-w-full rounded-md object-cover" />'
+      : '<img src={attachment.url} alt={t("attachmentAlt")} className="max-h-40 w-auto max-w-full rounded-md object-cover" loading="lazy" />';
   return `"use client";
 ${imageImport}import type { JSX } from "react";
-import { Attachment, AttachmentContent, AttachmentGroup, AttachmentMedia, AttachmentTitle, Bubble, BubbleContent, Marker, MarkerContent, Message, MessageContent, MessageHeader, MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/chat";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Attachment, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, Bubble, BubbleContent, Marker, MarkerContent, Message, MessageContent, MessageHeader, MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from "@/components/ui/chat";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import type { MessageSummary } from "${hooksImport}";
+
+function attachmentName(url: string, fallback: string): string {
+  const name = (url.split("?")[0] ?? "").split("/").filter(Boolean).pop();
+  if (!name) return fallback;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
 
 export function MessageList({
   messages,
@@ -35,15 +44,91 @@ export function MessageList({
 }): JSX.Element {
   const locale = useSurfaceLocale();
   const t = useSurfaceTranslations("messaging");
+  const list = messages ?? [];
   if (isLoading) {
-    return <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("loadingMessages")}>{Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-16 w-full" />)}</div>;
+    return (
+      <div className="flex flex-col gap-4 p-3 sm:p-4" aria-busy="true" aria-label={t("loadingMessages")}>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex items-start gap-3">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex w-full max-w-md flex-col gap-2">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className={index === 1 ? "h-10 w-3/5" : "h-16 w-full"} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   }
-  return <MessageScrollerProvider autoScroll><MessageScroller className="max-h-[400px]"><MessageScrollerViewport><MessageScrollerContent role="log" aria-live="polite" aria-label={t("messagesLabel")}>
-    {(messages ?? []).length === 0 ? <Empty><EmptyHeader><EmptyTitle>{t("noMessages")}</EmptyTitle></EmptyHeader></Empty> : (messages ?? []).map((message) => (
-      <MessageScrollerItem key={message.id} messageId={message.id}><Message align="start"><MessageContent className="text-start"><MessageHeader>{message.senderId.slice(0, 6)} • {new Date(message.createdAt).toLocaleTimeString(locale)}</MessageHeader>{message.body ? <Bubble variant="muted"><BubbleContent>{message.body}</BubbleContent></Bubble> : null}{message.attachments?.length ? <AttachmentGroup>{message.attachments.map((attachment) => <Attachment key={attachment.url} state="done">{attachment.mimeType.startsWith("image/") ? <AttachmentMedia>${attachmentImage}</AttachmentMedia> : null}<AttachmentContent><AttachmentTitle><a href={attachment.url} className="underline">{attachment.url}</a></AttachmentTitle></AttachmentContent></Attachment>)}</AttachmentGroup> : null}</MessageContent></Message></MessageScrollerItem>
-    ))}
-    {isTyping ? <MessageScrollerItem messageId="typing"><Marker><MarkerContent className="shimmer">{t("typing")}</MarkerContent></Marker></MessageScrollerItem> : null}
-  </MessageScrollerContent></MessageScrollerViewport><MessageScrollerButton /></MessageScroller></MessageScrollerProvider>;
+  return (
+    <MessageScrollerProvider autoScroll>
+      <MessageScroller className="max-h-[min(55vh,32rem)]">
+        <MessageScrollerViewport>
+          <MessageScrollerContent role="log" aria-live="polite" aria-label={t("messagesLabel")} className="gap-4">            {list.length === 0 ? (
+              <div className="flex flex-col items-center gap-1 py-10 text-center">
+                <p className="text-sm font-medium text-foreground">{t("noMessages")}</p>
+              </div>
+            ) : (
+              list.map((message, index) => {
+                const grouped = list[index - 1]?.senderId === message.senderId;
+                const time = new Date(message.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+                return (
+                  <MessageScrollerItem key={message.id} messageId={message.id}>
+                    <Message align="start">
+                      <MessageContent className="text-start">
+                        {grouped ? null : (
+                          <MessageHeader>
+                            <span dir="ltr" className="font-mono text-[0.6875rem] tracking-[0.02em]">{message.senderId.slice(0, 8)}</span>
+                            <span aria-hidden className="h-3 w-px bg-border" />
+                            <time dateTime={message.createdAt} className="tabular-nums">{time}</time>
+                          </MessageHeader>
+                        )}
+                        {message.body ? (
+                          <Bubble variant="muted">
+                            <BubbleContent dir="auto">{message.body}</BubbleContent>
+                          </Bubble>
+                        ) : null}
+                        {message.attachments?.length ? (
+                          <AttachmentGroup>
+                            {message.attachments.map((attachment) => (
+                              <Attachment key={attachment.url} state="done">
+                                {attachment.mimeType.startsWith("image/") ? <AttachmentMedia>${attachmentImage}</AttachmentMedia> : null}
+                                <AttachmentContent>
+                                  <AttachmentTitle>
+                                    <a href={attachment.url} download dir="auto" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{attachmentName(attachment.url, t("downloadAttachment"))}</a>
+                                  </AttachmentTitle>
+                                  <AttachmentDescription>{attachment.mimeType}</AttachmentDescription>
+                                </AttachmentContent>
+                              </Attachment>
+                            ))}
+                          </AttachmentGroup>
+                        ) : null}
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                );
+              })
+            )}
+            {isTyping ? (
+              <MessageScrollerItem messageId="typing">
+                <Marker>
+                  <MarkerContent className="flex items-center gap-2">
+                    <span aria-hidden className="flex items-center gap-0.5">
+                      {[0, 1, 2].map((dot) => (
+                        <span key={dot} className="size-1 rounded-full bg-current motion-safe:animate-pulse" style={{ animationDelay: \`\${dot * 150}ms\` }} />
+                      ))}
+                    </span>
+                    {t("typing")}
+                  </MarkerContent>
+                </Marker>
+              </MessageScrollerItem>
+            ) : null}
+          </MessageScrollerContent>
+        </MessageScrollerViewport>
+        {list.length > 0 || isTyping ? <MessageScrollerButton /> : null}
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
 }
 `;
 }
@@ -60,7 +145,7 @@ import MessagesPage from "./client";
 import { RequestOwnedSnapshot } from "@/components/request-owned-snapshot";
 
 function conversationSummary(value: ConversationDto) {
-  return [{ id: value.id }];
+  return [{ id: value.id, updatedAt: value.updatedAt.toISOString() }];
 }
 
 async function MessagesData(): Promise<React.JSX.Element> {

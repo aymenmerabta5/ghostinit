@@ -26,14 +26,18 @@ export function appsFiles(
   runtime: "node" | "bun" = "bun",
   addonsOrHasHarness: HarnessAndBillingInput = false,
 ): TemplateFile[] {
-  const hasApi =
+  const addons =
     typeof addonsOrHasHarness === "object" && !Array.isArray(addonsOrHasHarness)
-      ? hasAddon(addonsOrHasHarness as AddonInstallerMap, "api")
-      : true;
+      ? (addonsOrHasHarness as AddonInstallerMap)
+      : undefined;
+  const hasApi = addons ? hasAddon(addons, "api") : true;
+  const hasAuth = addons ? hasAddon(addons, "auth") : true;
   return [
     ...coreFiles(runtime, addonsOrHasHarness),
     ...pageFiles(addonsOrHasHarness),
-    ...(hasApi ? apiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
+    // Auth without transport still needs its better-auth handler; transport
+    // routes remain gated by the API capability inside apiFiles.
+    ...(hasApi || hasAuth ? apiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
     ...componentFiles(addonsOrHasHarness as AddonInstallerMap),
     ...testFiles(runtime, "nextjs"),
   ];
@@ -94,7 +98,7 @@ export function tanstackStartFiles(
       selectedBilling,
       resolveHasHarness(addonsOrHasHarness),
     ),
-    ...(hasApi ? tanstackApiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
+    ...(hasApi || hasAuth ? tanstackApiFiles(addonsOrHasHarness as AddonInstallerMap) : []),
     ...tanstackComponentFiles(addonsOrHasHarness as AddonInstallerMap),
     ...testFiles(runtime, "tanstack-start"),
   ];

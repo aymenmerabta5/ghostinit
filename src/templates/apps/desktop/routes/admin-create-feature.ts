@@ -3,6 +3,24 @@ import type { DesktopMode } from "../model.js";
 import { desktopAdminCreateSource } from "./admin-users.js";
 import { nativeI18nImportPath, nativeI18nTemplate } from "../../fragments/native-i18n.js";
 
+function boundary(source: string, marker: string, label: string, from = 0): number {
+  const index = source.indexOf(marker, from);
+  if (index < 0) throw new Error(`Desktop admin create extraction could not find ${label}`);
+  return index;
+}
+
+function replaceRequired(
+  source: string,
+  search: string | RegExp,
+  replacement: string,
+  label: string,
+): string {
+  const next = source.replace(search, replacement);
+  if (next === source)
+    throw new Error(`Desktop admin create extraction could not replace ${label}`);
+  return next;
+}
+
 export function desktopAdminCreateFeatureFiles(
   root: string,
   mode: DesktopMode,
@@ -10,23 +28,36 @@ export function desktopAdminCreateFeatureFiles(
 ): TemplateFile[] {
   const i18n = nativeI18nTemplate(hasI18n, "adminUsers", nativeI18nImportPath("desktop", mode));
   let source = desktopAdminCreateSource(false, mode, hasI18n);
-  const setupStart = source.indexOf("  const session = useQuery(");
-  const setupEnd = source.indexOf("  if (authPending)", setupStart);
-  let setup = source
-    .slice(setupStart, setupEnd)
-    .replace(
-      "  const session = useQuery(desktopQueryOptions.me());\n  const authPending = session.isPending;\n  const userRole = session.data?.user?.banned ? null : session.data?.user?.role;",
-      "  const identity = useAdminIdentity();\n  const authPending = identity.isPending;\n  const userRole = identity.role;",
-    )
-    .replace(
-      "const createUser = useMutation(orpc.adminUsers.create.mutationOptions());",
-      "const createUser = useCreateAdminUserMutation();",
-    )
-    .replace("const form = useForm({", "const form = useAppForm({");
-  const schemaStart = setup.indexOf("  const createUserSchema =");
-  const schemaEnd = setup.indexOf("\n", schemaStart);
+  const setupStart = boundary(source, "  const session = useQuery(", "the create setup start");
+  const setupEnd = boundary(source, "  if (authPending)", "the create setup end", setupStart);
+  let setup = source.slice(setupStart, setupEnd);
+  setup = replaceRequired(
+    setup,
+    "  const session = useQuery(desktopQueryOptions.me());\n  const authPending = session.isPending;\n  const userRole = session.data?.user?.banned ? null : session.data?.user?.role;",
+    "  const identity = useAdminIdentity();\n  const authPending = identity.isPending;\n  const userRole = identity.role;",
+    "the create identity setup",
+  );
+  setup = replaceRequired(
+    setup,
+    "const createUser = useMutation(orpc.adminUsers.create.mutationOptions());",
+    "const createUser = useCreateAdminUserMutation();",
+    "the create user mutation",
+  );
+  setup = replaceRequired(
+    setup,
+    "const form = useForm({",
+    "const form = useAppForm({",
+    "the create form",
+  );
+  const schemaStart = boundary(setup, "  const createUserSchema =", "the create schema start");
+  const schemaEnd = boundary(setup, "\n", "the create schema end", schemaStart);
   const schema = setup.slice(schemaStart, schemaEnd);
-  let schemaExpression = schema.slice(schema.indexOf("= ") + 2).replace(/;$/, "");
+  const schemaAssignment = schema.indexOf("= ");
+  if (schemaAssignment < 0)
+    throw new Error("Desktop admin create extraction found no schema assignment");
+  if (!schema.trimEnd().endsWith(";"))
+    throw new Error("Desktop admin create extraction found an unterminated schema assignment");
+  let schemaExpression = schema.slice(schemaAssignment + 2).replace(/;$/, "");
   const messages = {
     nameRequired: i18n.value("validation.nameRequired", "Name required"),
     emailInvalid: i18n.value("validation.emailInvalid", "Enter a valid email"),
@@ -39,8 +70,13 @@ export function desktopAdminCreateFeatureFiles(
       "Password must be 128 characters or fewer",
     ),
   };
-  for (const [key, value] of Object.entries(messages))
+  for (const [key, value] of Object.entries(messages)) {
+    if (!schemaExpression.includes(value))
+      throw new Error(
+        `Desktop admin create extraction could not find the ${key} validation message`,
+      );
     schemaExpression = schemaExpression.replaceAll(value, `messages.${key}`);
+  }
   setup =
     setup.slice(0, schemaStart) +
     `  const messages = { ${Object.entries(messages)
@@ -53,40 +89,65 @@ export function desktopAdminCreateFeatureFiles(
     source.slice(0, setupStart) +
     "  const { authPending, userRole, form, roleItems, error, fieldValidators } = state;\n" +
     source.slice(setupEnd);
-  source = source
-    .replace(
-      /^import.*(?:@tanstack\/react-query|@tanstack\/react-form|desktopQueryOptions|from "zod").*;\n/gm,
-      "",
-    )
-    .replace("import { createFileRoute, Link, useRouter }", "import { Link }")
-    .replace(/export const Route = createFileRoute\([^]*?\}\);\n\n/, "")
-    .replace(
-      "function AdminCreateUserPage()",
-      "export function AdminCreateUserView({ state }: { state: AdminCreateState }): React.JSX.Element",
-    )
-    .replace(
-      'import * as React from "react";',
-      'import * as React from "react";\nimport { Form } from "@/components/ui/form";\nimport type { AdminCreateState } from "../use-create-admin-user";',
-    );
+  source = replaceRequired(
+    source,
+    /^import.*(?:@tanstack\/react-query|@tanstack\/react-form|desktopQueryOptions|from "zod").*;\n/gm,
+    "",
+    "the create data imports",
+  );
+  source = replaceRequired(
+    source,
+    "import { createFileRoute, Link, useRouter }",
+    "import { Link }",
+    "the create router import",
+  );
+  source = replaceRequired(
+    source,
+    /export const Route = createFileRoute\([^]*?\}\);\n\n/,
+    "",
+    "the create route export",
+  );
+  source = replaceRequired(
+    source,
+    "function AdminCreateUserPage()",
+    "export function AdminCreateUserView({ state }: { state: AdminCreateState }): React.JSX.Element",
+    "the create page name",
+  );
+  source = replaceRequired(
+    source,
+    'import * as React from "react";',
+    'import * as React from "react";\nimport { Form } from "@/components/ui/form";\nimport type { AdminCreateState } from "../use-create-admin-user";',
+    "the create view imports",
+  );
   for (const name of ["name", "email", "password"]) {
-    source = source.replace(
+    source = replaceRequired(
+      source,
       new RegExp(`<form\\.Field name="${name}"[^]*?>\\{\\(field\\) =>`),
       `<form.Field name="${name}" validators={fieldValidators.${name}}>{(field) =>`,
+      `the ${name} field`,
     );
   }
-  source = source
-    .replace(
-      /<form onSubmit=[^]*?className="flex flex-col gap-4">/,
-      '<form.AppForm><Form form={form} className="flex flex-col gap-4">',
-    )
-    .replace("</form>", "</Form></form.AppForm>")
-    .replace(
-      /<Button type="submit">([^]*?)<\/Button>/,
-      "<form.SubmitButton>$1</form.SubmitButton>",
-    );
-  const identityStart = source.indexOf('<form.Field name="name"');
-  const accessStart = source.indexOf('<form.Field name="password"', identityStart);
-  const fieldsEnd = source.indexOf("<form.SubmitButton>", accessStart);
+  source = replaceRequired(
+    source,
+    /<form onSubmit=[^]*?className="flex flex-col gap-4">/,
+    '<form.AppForm><Form form={form} className="flex flex-col gap-4">',
+    "the create form element",
+  );
+  source = replaceRequired(source, "</form>", "</Form></form.AppForm>", "the create form close");
+  source = replaceRequired(
+    source,
+    /<Button type="submit">([^]*?)<\/Button>/,
+    "<form.SubmitButton>$1</form.SubmitButton>",
+    "the create submit button",
+  );
+  const identityStart = boundary(source, '<form.Field name="name"', "the identity fields start");
+  const accessStart = boundary(
+    source,
+    '<form.Field name="password"',
+    "the access fields start",
+    identityStart,
+  );
+  const fieldsEnd = boundary(source, "<form.SubmitButton>", "the fields end", accessStart);
   const identityFields = source.slice(identityStart, accessStart);
   const accessFields = source.slice(accessStart, fieldsEnd);
   const fieldView = (
@@ -105,23 +166,28 @@ ${i18n.hookLine}
   return <>${fields}</>;
 }
 `;
-  source = (
+  source =
     source.slice(0, identityStart) +
     "<AdminIdentityFields state={state} /><AdminAccessFields state={state} />" +
-    source.slice(fieldsEnd)
-  )
-    .replace(
-      /^import.*(?:components\/ui\/field|components\/ui\/input|components\/ui\/select).*;\n/gm,
-      "",
-    )
-    .replace(
-      'import { Form } from "@/components/ui/form";',
-      'import { Form } from "@/components/ui/form";\nimport { AdminIdentityFields } from "./create-identity-fields";\nimport { AdminAccessFields } from "./create-access-fields";',
-    )
-    .replace(
-      "authPending, userRole, form, roleItems, error, fieldValidators",
-      "authPending, userRole, form, error",
-    );
+    source.slice(fieldsEnd);
+  source = replaceRequired(
+    source,
+    /^import.*(?:components\/ui\/field|components\/ui\/input|components\/ui\/select).*;\n/gm,
+    "",
+    "the create field imports",
+  );
+  source = replaceRequired(
+    source,
+    'import { Form } from "@/components/ui/form";',
+    'import { Form } from "@/components/ui/form";\nimport { AdminIdentityFields } from "./create-identity-fields";\nimport { AdminAccessFields } from "./create-access-fields";',
+    "the create field components",
+  );
+  source = replaceRequired(
+    source,
+    "authPending, userRole, form, roleItems, error, fieldValidators",
+    "authPending, userRole, form, error",
+    "the create state destructure",
+  );
   return [
     file(
       `${root}/create-screen.tsx`,

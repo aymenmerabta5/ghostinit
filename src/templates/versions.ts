@@ -35,6 +35,7 @@ export {
   tanstackStart,
   cloudflare,
   styling,
+  motion,
   ui,
   tooling,
   testing,

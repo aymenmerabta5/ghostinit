@@ -160,6 +160,45 @@ describe("dependency security state transactions", () => {
     expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock);
   });
 
+  test("updates manifest state and invalidates the plan when project config is absent", async () => {
+    const { root, repair } = await fixture();
+    const statePath = join(root, ".ghostinit/state.json");
+    expect(JSON.parse(readFileSync(statePath, "utf8")).generationPlan).not.toBeNull();
+    const configPath = join(root, "ghostinit.config.json");
+    const configContent = readFileSync(configPath, "utf8");
+    const removal = new FsTransaction(root);
+    await removal.deleteIfUnchanged("ghostinit.config.json", configContent);
+    await removal.commit();
+
+    const manifest = repair.files[0]!;
+    // A semantics-preserving manifest rewrite still advances the managed bytes,
+    // so state.files and the generation attestation must be updated even though
+    // there is no ghostinit.config.json to carry resolutions.
+    const reformatted = `${JSON.stringify(JSON.parse(manifest.before!), null, 4)}\n`;
+    const tx = new FsTransaction(root);
+    const staged = await stageDependencySecurityMaintenance(
+      tx,
+      root,
+      await snapshotDependencySecurityMaintenance(root),
+      {
+        ...repair,
+        resolutions: { schemaVersion: 1, resolutions: [] },
+        files: [
+          { path: manifest.path, before: manifest.before, after: reformatted },
+          repair.files[1]!,
+        ],
+      },
+    );
+    expect(staged.desiredConfig).toBeNull();
+    expect(staged.managedManifestPaths).toEqual(["package.json"]);
+    await tx.commit();
+
+    const state = JSON.parse(readFileSync(statePath, "utf8"));
+    expect(state.generationPlan).toBeNull();
+    expect(state.files["package.json"].contentHash).toBe(hashContent(reformatted));
+    expect(existsSync(configPath)).toBe(false);
+  });
+
   test("rejects lock evidence for a different repaired lock", async () => {
     const { root, repair } = await fixture();
     await expect(

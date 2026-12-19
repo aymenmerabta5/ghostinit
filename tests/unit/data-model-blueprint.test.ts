@@ -43,6 +43,9 @@ describe("identity data model blueprint", () => {
 
     expect(validate(identityDataModelBlueprint)).toBe(true);
     expect(validate.errors).toBeNull();
+    expect(identityDataModelBlueprint.$schema).toBe(
+      "https://ghostinit.dev/schemas/v1-data-model-blueprint.schema.json",
+    );
     expect(() => validateDataModelBlueprint(identityDataModelBlueprint)).not.toThrow();
   });
 

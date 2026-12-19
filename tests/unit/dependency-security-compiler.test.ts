@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
-import { runtime } from "../../packages/versions/src/index.js";
+import { runtime, supplyChain } from "../../packages/versions/src/index.js";
 import type { DependencySecurityResolution } from "../../src/domain/dependency-security/types.js";
 import { normalizeDependencySecurityResolutions } from "../../src/domain/dependency-security/resolutions.js";
 import {
@@ -126,7 +126,11 @@ describe("dependency security compiler input", () => {
     { integrity: `sha256-${"A".repeat(43)}=` },
     { integrity: `sha512-${"A".repeat(85)}B==` },
     { publishedAt: "2026-02-30T00:00:00.000Z" },
-    { auditedAt: "2026-01-07T23:59:59.999Z" },
+    { auditedAt: "2025-12-31T00:00:00.000Z" },
+    {
+      publishedAt: new Date(Date.now() - 86_400_000).toISOString(),
+      auditedAt: new Date().toISOString(),
+    },
     { advisories: [] },
     { advisories: ["https://example.invalid/advisory"] },
   ]) {
@@ -136,6 +140,47 @@ describe("dependency security compiler input", () => {
       expect(dependencySecurityResolutionsSchema.safeParse(input).success).toBe(false);
     });
   }
+
+  test("rejects audit evidence recorded after the injected present", () => {
+    const now = Date.parse("2026-01-08T00:00:00.000Z");
+    const evidence = document(
+      resolution({
+        publishedAt: "2026-01-01T00:00:00.000Z",
+        auditedAt: "2026-01-20T00:00:00.000Z",
+      }),
+    );
+    // The release-age span alone looks mature; the audit time is not real yet.
+    expect(() => normalizeDependencySecurityResolutions(evidence, now)).toThrow(
+      "audit time is in the future",
+    );
+  });
+
+  test("accepts exact reviewed release-age exceptions under the auditor policy", () => {
+    const exception = supplyChain.releaseAgeExceptions[0];
+    if (!exception) return;
+    const now = Date.parse(exception.expiresAt) - 1;
+    const publishedAt = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+    const auditedAt = new Date(now).toISOString();
+    const covered = {
+      schemaVersion: 1,
+      resolutions: [
+        resolution({
+          package: exception.package,
+          field: ["dependencies", exception.package],
+          originalSpec: exception.version,
+          version: exception.version,
+          publishedAt,
+          auditedAt,
+        }),
+      ],
+    };
+    expect(() => normalizeDependencySecurityResolutions(covered, now)).not.toThrow();
+    // Once the exception expires the same still-young release is rejected,
+    // matching the canonical auditor's present-time check.
+    expect(() =>
+      normalizeDependencySecurityResolutions(covered, Date.parse(exception.expiresAt) + 1),
+    ).toThrow();
+  });
 
   test("rejects unknown fields and duplicate declaration slots", () => {
     expect(() =>

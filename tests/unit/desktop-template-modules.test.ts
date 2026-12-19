@@ -60,6 +60,7 @@ const publicRuntimeExports = [
   "desktopUiSelectContent",
   "desktopUiSeparatorContent",
   "desktopUiSkeletonContent",
+  "desktopUiSpinnerContent",
   "desktopUiTextareaContent",
   "desktopUseAuthContent",
   "desktopUseAuthStubContent",

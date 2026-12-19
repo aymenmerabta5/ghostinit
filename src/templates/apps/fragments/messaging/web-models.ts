@@ -1,6 +1,7 @@
 export function messagingWebModelsContent(): string {
   return `export interface ConversationSummary {
   id: string;
+  updatedAt?: string;
 }
 
 export interface MessageSummary {
@@ -17,9 +18,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function toConversation(value: unknown): ConversationSummary | undefined {
   if (!isRecord(value) || typeof value.id !== "string") return undefined;
+  const updatedAt = toIsoDate(value.updatedAt);
   return {
     id: value.id,
+    ...(updatedAt ? { updatedAt } : {}),
   };
+}
+
+function toIsoDate(value: unknown): string | undefined {
+  const date = value instanceof Date
+    ? value
+    : typeof value === "string" || typeof value === "number" ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
 }
 
 function toAttachment(value: unknown): { url: string; mimeType: string } | undefined {

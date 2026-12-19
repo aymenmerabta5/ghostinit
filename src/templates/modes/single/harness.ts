@@ -6,13 +6,22 @@ const HARNESS_APPLICATION_PREFIX = "apps/harness/";
 const SINGLE_HARNESS_ROOT_PREFIXES = ["agent/", "evals/", "examples/", "lib/"] as const;
 const SINGLE_HARNESS_ROOT_FILES = new Set(["nitro.config.mjs"]);
 
-function singleHarnessInstructions(projectName: string, framework: FrameworkName): string {
+/** Single mode has no framework mount for native apps; Expo still owns the project root. */
+export type SingleHarnessFramework = FrameworkName | "expo";
+
+function singleHarnessInstructions(projectName: string, framework: SingleHarnessFramework): string {
   const frameworkDescription =
-    framework === "tanstack-start" ? "TanStack Start with Vite" : "Next.js App Router";
+    framework === "tanstack-start"
+      ? "TanStack Start with Vite"
+      : framework === "expo"
+        ? "Expo Router with React Native"
+        : "Next.js App Router";
   const integrationDescription =
     framework === "tanstack-start"
       ? "TanStack Start mounts the same-origin authenticated application facade at /api/agent. The raw Harness durable backend remains private at EVE_NEXT_PRODUCTION_ORIGIN."
-      : "Next.js mounts Harness's HTTP routes on the application origin through withEve(config). Harness still runs as a separate durable backend runtime.";
+      : framework === "expo"
+        ? "The Expo application does not mount Harness routes; the durable backend runs as a separate runtime and the mobile client talks only to an application-owned /api/agent facade."
+        : "Next.js mounts Harness's HTTP routes on the application origin through withEve(config). Harness still runs as a separate durable backend runtime.";
 
   return `# Identity
 You are ${projectName}'s durable backend agent, built with Harness's filesystem-first agent framework.
@@ -45,7 +54,7 @@ Help developers working on ${projectName} scaffold DDD modules, run architecture
 `;
 }
 
-function toSingleHarnessPath(path: string, framework: FrameworkName): string | undefined {
+function toSingleHarnessPath(path: string, framework: SingleHarnessFramework): string | undefined {
   if (!path.startsWith(HARNESS_APPLICATION_PREFIX)) return undefined;
   const relativePath = path.slice(HARNESS_APPLICATION_PREFIX.length);
   if (
@@ -67,7 +76,7 @@ function singleHarnessContent(
   path: string,
   content: string,
   projectName: string,
-  framework: FrameworkName,
+  framework: SingleHarnessFramework,
 ): string {
   if (path === "agent/instructions.md") {
     return singleHarnessInstructions(projectName, framework);
@@ -104,7 +113,7 @@ function singleHarnessContent(
 export function singleHarnessFiles(
   projectName: string,
   runtime: "node" | "bun",
-  framework: FrameworkName,
+  framework: SingleHarnessFramework,
   selectedBilling: BillingProviderName[],
 ): TemplateFile[] {
   return mapSingleHarnessApplicationFiles(
@@ -117,7 +126,7 @@ export function singleHarnessFiles(
 export function mapSingleHarnessApplicationFiles(
   sourceFiles: readonly TemplateFile[],
   projectName: string,
-  framework: FrameworkName,
+  framework: SingleHarnessFramework,
 ): TemplateFile[] {
   const files: TemplateFile[] = [];
   for (const sourceFile of sourceFiles) {

@@ -20,7 +20,7 @@ import {
   GENERATION_PLAN_SCHEMA_URI,
 } from "../domain/generation/types.js";
 import type { DesiredProjectConfig, ResolvedProjectConfig } from "../domain/project/config.js";
-import { PROJECT_NAME_PATTERN } from "../domain/project/choices.js";
+import { APP_TARGETS, PROJECT_NAME_PATTERN } from "../domain/project/choices.js";
 import { billingSelectionError } from "../domain/project/billing-selection.js";
 import { normalizeDependencySecurityResolutions } from "../domain/dependency-security/resolutions.js";
 
@@ -182,6 +182,15 @@ const desiredCapabilitiesSchema = z
 export const PROJECT_CONFIG_FILE = "ghostinit.config.json";
 export const PROJECT_CONFIG_SCHEMA_URI =
   "https://ghostinit.dev/schemas/project-config.schema.json" as const;
+
+// A persisted project may have been created by an older CLI pinned to an older
+// Bun, so the stored version is not required to equal the running toolchain.
+// Migrate it in memory to the running version: project resolution then keeps its
+// single supported-catalog check instead of rejecting a project after upgrade.
+const packageManagerVersionSchema = z
+  .string()
+  .regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/, "Expected a semantic version")
+  .transform(() => toolchainRuntime.bun);
 export const projectDesiredConfigSchema = z
   .object({
     $schema: z.literal(PROJECT_CONFIG_SCHEMA_URI),
@@ -190,14 +199,14 @@ export const projectDesiredConfigSchema = z
     mode: z.enum(availableModes),
     runtime: z.enum(["bun", "node"]).optional(),
     packageManager: z
-      .object({ name: z.literal("bun"), version: z.literal(toolchainRuntime.bun) })
+      .object({ name: z.literal("bun"), version: packageManagerVersionSchema })
       .strict(),
     apps: z
       .array(
         z
           .object({
             id: z.string().regex(PROJECT_NAME_PATTERN),
-            target: z.enum(["nextjs", "tanstack-start", "expo", "electron"]),
+            target: z.enum(APP_TARGETS),
             deploy: z.enum(availableDeployTargets),
           })
           .strict(),
@@ -224,7 +233,7 @@ const provenanceSchema = z
     source: z.string().min(1),
     capability: z.enum(CAPABILITY_IDS).nullable(),
     appId: z.string().regex(PROJECT_NAME_PATTERN).nullable().default(null),
-    target: z.enum(["nextjs", "tanstack-start", "expo", "electron"]).nullable().default(null),
+    target: z.enum(APP_TARGETS).nullable().default(null),
     artifacts: z.array(z.enum(["route", "adapter", "manifest", "acceptance"])).default([]),
     acceptance: z.array(z.string().min(1)).default([]),
     contribution: z.array(z.string().min(1)).default([]),

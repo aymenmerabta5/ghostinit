@@ -12,6 +12,7 @@ const ANALYTICS_CONFIG_INTERFACE = `export interface AnalyticsConfig {
   persistence: "localStorage+cookie" | "cookie" | "memory" | "localStorage";
   personProfiles: "identified_only" | "always" | "never";
   apiEndpoint: string;
+  uiHost?: string;
   flushAt: number;
   flushIntervalMs: number;
 }`;
@@ -85,6 +86,28 @@ function parseEnvBoolean(value: string | undefined, defaultValue: boolean): bool
   return value === "true" || value === "1";
 }
 
+function resolveCaptureHost(configured: string | undefined): {
+  apiHost: string;
+  uiHost?: string;
+} {
+  const value = configured?.trim() ?? "";
+  if (!value) return { apiHost: "/api/ingest" };
+  if (value.startsWith("/")) {
+    // Relative values name the app-local proxy. \`/ingest\` is the Next.js
+    // rewrite alias; every framework mounts the canonical proxy at /api/ingest.
+    return { apiHost: value === "/ingest" ? "/api/ingest" : value };
+  }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return { apiHost: "/api/ingest" };
+    }
+    return { apiHost: url.origin, uiHost: url.origin };
+  } catch {
+    return { apiHost: "/api/ingest" };
+  }
+}
+
 export function isAnalyticsEnabled(): boolean {
   if (env.${prefix}ANALYTICS_DISABLED === "true") return false;
   const key = env.${prefix}POSTHOG_KEY;
@@ -93,6 +116,7 @@ export function isAnalyticsEnabled(): boolean {
 
 export function getAnalyticsConfig(): AnalyticsConfig {
   const isDev = isDevelopment;
+  const capture = resolveCaptureHost(env.${prefix}POSTHOG_HOST);
   return {
     key: env.${prefix}POSTHOG_KEY ?? "",
     host: env.${prefix}POSTHOG_HOST ?? "https://us.i.posthog.com",
@@ -104,7 +128,8 @@ export function getAnalyticsConfig(): AnalyticsConfig {
     sessionRecording: parseEnvBoolean(env.${prefix}POSTHOG_SESSION_RECORDING, !isDev),
     persistence: "localStorage+cookie",
     personProfiles: "identified_only",
-    apiEndpoint: "/api/ingest",
+    apiEndpoint: capture.apiHost,
+    uiHost: capture.uiHost,
     flushAt: 20,
     flushIntervalMs: 10_000,
   };

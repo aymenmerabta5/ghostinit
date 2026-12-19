@@ -66,8 +66,15 @@ export function classifyHarnessFacadeRequest(request: Request): HarnessRouteDeci
   if (!url.pathname.startsWith(FACADE_PREFIX + "/")) return { ok: false, status: 404 };
   const publicPath = url.pathname.slice(FACADE_PREFIX.length);
   const segments = publicPath.split("/").filter(Boolean);
-  if (segments[0] !== "harness" || segments[1] !== "v1") return { ok: false, status: 404 };
-  const upstreamPath = "/eve/v1" + publicPath.slice("/harness/v1".length);
+  // /api/agent/harness/v1 is the canonical facade base. eve's browser SDK
+  // always appends its fixed /eve/v1 route prefix to the configured host, so
+  // /api/agent/eve/v1 is the same entrypoint for that client. Both map to the
+  // single private upstream namespace.
+  const protocol = segments[0];
+  if ((protocol !== "harness" && protocol !== "eve") || segments[1] !== "v1") {
+    return { ok: false, status: 404 };
+  }
+  const upstreamPath = "/eve/v1" + publicPath.slice(("/" + protocol + "/v1").length);
 
   if (segments.length === 3 && segments[2] === "info") {
     if (upstreamPath !== "/eve/v1/info") return { ok: false, status: 404 };

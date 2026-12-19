@@ -1,5 +1,9 @@
+import { isWindowsReservedDeviceName } from "../project/choices.js";
+
 export const GENERATION_PLAN_ERROR_CODES = [
   "invalid-project-config-hash",
+  "invalid-plan-hash",
+  "invalid-file-content-hash",
   "invalid-plan-path",
   "duplicate-physical-path",
   "invalid-file-owner",
@@ -47,6 +51,33 @@ export function requireHash(value: string): void {
   }
 }
 
+const WINDOWS_INVALID_SEGMENT = /[<>:"|?*]/;
+
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    if ((character.codePointAt(0) ?? 0) < 0x20) return true;
+  }
+  return false;
+}
+
+/**
+ * Every planned path is materialized on the host filesystem, including on
+ * Windows. A segment that Windows truncates or rejects must fail before a
+ * partial generation transaction starts.
+ */
+function isPortablePathSegment(segment: string): boolean {
+  return (
+    segment.length > 0 &&
+    segment !== "." &&
+    segment !== ".." &&
+    !segment.endsWith(" ") &&
+    !segment.endsWith(".") &&
+    !WINDOWS_INVALID_SEGMENT.test(segment) &&
+    !hasControlCharacter(segment) &&
+    !isWindowsReservedDeviceName(segment)
+  );
+}
+
 export function requirePlanPath(value: string, label: string): string {
   const segments = value.split("/");
   const invalid =
@@ -56,7 +87,7 @@ export function requirePlanPath(value: string, label: string): string {
     value.startsWith("/") ||
     value.includes("\\") ||
     /^[a-zA-Z]:/.test(value) ||
-    segments.some((segment) => segment === "" || segment === "." || segment === "..");
+    !segments.every(isPortablePathSegment);
   if (invalid) {
     throw new GenerationPlanError(
       "invalid-plan-path",

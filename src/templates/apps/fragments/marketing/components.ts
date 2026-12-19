@@ -55,7 +55,7 @@ export function marketingHeroComponentContent(
     router,
     "MarketingHero",
     `${linkImport}
-import { ArrowRight, ArrowUpRight, FolderTree } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";`,
     marketingHeroFragment(router, options),
   );

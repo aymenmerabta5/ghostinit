@@ -31,6 +31,7 @@ import { systemFeatureFiles } from "../../../apps/fragments/layout.js";
 import { singlePackageJsonTanstack } from "../package.js";
 import { convexDatabaseFiles } from "../../../database/convex.js";
 import { filteredEnvExample, filteredEnvLocal } from "../config.js";
+import { audienceCapabilities } from "../../../shared/env/index.js";
 import { singleEnvFiles } from "../fragments/env.js";
 import {
   singleViteConfigTanstackContent,
@@ -157,6 +158,7 @@ export function buildTanstackFiles(
     storage: hasApi && hasAuth && hasAddon(addonMap, "storage") && !isNone,
   } as const;
   const headerNavigation = {
+    agent: hasHarness,
     notifications: apiCapabilities.notifications,
     storage: apiCapabilities.storage,
     featureFlags: apiCapabilities.featureFlags,
@@ -275,7 +277,7 @@ export function buildTanstackFiles(
     files.push(
       ...singleDashboardFeatureFilesTanstack(hasBilling, hasApi && (isConvex || hasPostgres)),
     );
-    files.push(...profileFeatureFiles("single", "tanstack"));
+    files.push(...profileFeatureFiles("single", "tanstack", hasAdminApi));
     files.push(file("src/routes/profile.tsx", tanstackProfilePageContent(isConvex, "single")));
     files.push(
       file(
@@ -327,7 +329,12 @@ export function buildTanstackFiles(
     );
     files.push(file("src/server/api/procedures/health.ts", singleApiHealthProcedureContent()));
     if (hasAuth) {
-      files.push(file("src/server/api/procedures/me.ts", singleApiMeProcedureContent()));
+      files.push(
+        file(
+          "src/server/api/procedures/me.ts",
+          singleApiMeProcedureContent(apiCapabilities.identity),
+        ),
+      );
     }
     files.push(
       file(
@@ -431,6 +438,8 @@ export function buildTanstackFiles(
       email: hasEmail,
       i18n: hasI18n,
       posts: hasAuth,
+      identity: apiCapabilities.identity,
+      messaging: hasMessaging,
     });
     for (const cf of convexAll) {
       if (cf.path.startsWith("convex/") || cf.path === "convex.json") {
@@ -489,12 +498,34 @@ export function buildTanstackFiles(
       auth: hasAuth,
     }),
   );
-  files.push(
-    filteredEnvExample(projectName, secrets, effectiveBilling, hasEmail, runtime, dbType, {
-      framework: "tanstack-start",
-      hasHarness,
-      hasMobile: false,
+  const envAudience = {
+    framework: "tanstack-start",
+    hasHarness,
+    hasMobile: false,
+    database: dbType,
+    capabilities: audienceCapabilities(addonMap, {
+      billing: effectiveBilling,
+      overrides: {
+        transport: hasApi,
+        auth: hasAuth,
+        analytics: hasAnalytics,
+        storage: hasAddon(addonMap, "storage"),
+        jobs: hasJobs,
+        agent: hasHarness,
+        email: hasEmail,
+      },
     }),
+  } as const;
+  files.push(
+    filteredEnvExample(
+      projectName,
+      secrets,
+      effectiveBilling,
+      hasEmail,
+      runtime,
+      dbType,
+      envAudience,
+    ),
   );
   files.push(
     filteredEnvLocal(
@@ -503,11 +534,7 @@ export function buildTanstackFiles(
       effectiveBilling,
       runtime,
       dbType,
-      {
-        framework: "tanstack-start",
-        hasHarness,
-        hasMobile: false,
-      },
+      envAudience,
       hasEmail,
     ),
   );

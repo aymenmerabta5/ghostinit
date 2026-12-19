@@ -696,11 +696,11 @@ describe("V2 GenerationPlan production pipeline", () => {
     );
 
     expect(result.installFailed).toBe(false);
-    expect(candidateRoot).not.toBe(root);
-    expect(candidateRoot).toContain(".ghostinit-candidate-");
+    // The destination, not the private sibling candidate, is the unit of
+    // protection. An absent destination has nothing to inspect.
+    expect(candidateRoot).toBe("");
     expect(released).toBe(true);
     expect(existsSync(root)).toBe(true);
-    expect(existsSync(candidateRoot)).toBe(false);
   });
 
   test("keeps placeholders through install and verification, then materializes", async () => {
@@ -808,6 +808,8 @@ describe("V2 GenerationPlan production pipeline", () => {
       },
     );
     expect(result.installFailed).toBe(true);
+    expect(result.retained).toBe(false);
+    expect(result.discardedFiles).toBeGreaterThan(0);
     expect(materialized).toBe(false);
     expect(saved).toBe(false);
     expect(existsSync(join(root, "package.json"))).toBe(false);

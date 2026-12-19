@@ -537,4 +537,40 @@ describe("webhook architecture", () => {
     `);
     expect(findings.map(({ id }) => id)).toContain("webhook-random-event-id");
   });
+
+  test("treats computed response status as unknown and recognizes implicit and Next responses", () => {
+    const computed = check(`
+      export async function POST() {
+        const statusCode = 200;
+        return new Response("ok", { status: statusCode });
+      }
+    `).map(({ id }) => id);
+    expect(computed).not.toContain("webhook-missing-verification");
+
+    const implicit = check(`
+      export async function POST(request: Request) {
+        const rawBody = await request.arrayBuffer();
+        return new Response(rawBody ? "ok" : "empty");
+      }
+    `).map(({ id }) => id);
+    expect(implicit).toContain("webhook-missing-verification");
+
+    const next = check(`
+      import { NextResponse } from "next/server";
+      export async function POST(request: Request) {
+        const rawBody = await request.arrayBuffer();
+        return NextResponse.json({ ok: Boolean(rawBody) });
+      }
+    `).map(({ id }) => id);
+    expect(next).toContain("webhook-missing-verification");
+  });
+
+  test("verification dominance applies to handlers and verifier helpers, not response helpers", () => {
+    const helper = check(`
+      export function webhookAckResponse() {
+        return new Response("ok", { status: 200 });
+      }
+    `).map(({ id }) => id);
+    expect(helper).not.toContain("webhook-missing-verification");
+  });
 });

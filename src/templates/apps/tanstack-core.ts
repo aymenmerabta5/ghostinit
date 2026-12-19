@@ -193,6 +193,9 @@ function webPackageTanstack(
         "react-is": `^${v.ui["react-is"]}`,
         "next-themes": `^${v.ui["next-themes"]}`,
         "lucide-react": `^${v.ui["lucide-react"]}`,
+        motion: `^${v.motion.motion}`,
+        gsap: `^${v.motion.gsap}`,
+        "@gsap/react": `^${v.motion["@gsap/react"]}`,
         "server-only": `^${v.runtime["server-only"]}`,
         ...(hasPostgres ? { pg: `^${v.database.pg}` } : {}),
         ...(addonMap && hasAddon(addonMap as AddonInstallerMap, "pdf")

@@ -9,6 +9,7 @@ import { billingModelContent } from "./model.js";
 import { billingScreenContent } from "./screen.js";
 import { billingActionsContent } from "./actions.js";
 import { providerPanelContent } from "./providers.js";
+import { panelCapabilities, panelRendersInvoices } from "./provider-capabilities.js";
 import { polarBenefitsContent, polarSubscriptionsContent } from "./providers/polar.js";
 import { stripeInvoicesContent } from "./providers/stripe-invoices.js";
 import { stripeSubscriptionsContent } from "./providers/stripe-subscriptions.js";
@@ -46,7 +47,7 @@ export function billingUiFiles(
   const sourceRoot = mode === "monorepo" ? "apps/web/src" : "src";
   const feature = sourceRoot + "/features/billing";
   const components = feature + "/components";
-  const hasPaymentLink = effective.includes("chargily");
+  const hasPaymentLink = effective.some((provider) => panelCapabilities(provider).paymentLink);
   const files: TemplateFile[] = [
     ...(hasManual ? manualBillingUiFiles(sourceRoot) : []),
     file(
@@ -74,7 +75,7 @@ export function billingUiFiles(
     file(sourceRoot + "/app/billing/actions.ts", billingActionsContent(mode)),
     file(components + "/billing-tabs.tsx", billingTabsContent(effective)),
   );
-  if (effective.some((provider) => provider !== "stripe"))
+  if (effective.some((provider) => panelRendersInvoices(provider)))
     files.push(file(components + "/billing-invoices.tsx", billingInvoicesContent()));
   if (hasPaymentLink)
     files.push(

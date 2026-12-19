@@ -89,8 +89,6 @@ function buildDeps(
         "@t3-oss/env-core": `^${v.validation["@t3-oss/env-core"]}`,
         "@t3-oss/env-nextjs": `^${v.validation["@t3-oss/env-nextjs"]}`,
         sonner: `^${v.ui.sonner}`,
-        recharts: `^${v.ui.recharts}`,
-        "react-is": `^${v.ui["react-is"]}`,
         clsx: `^${v.ui.clsx}`,
         "tailwind-merge": `^${v.ui["tailwind-merge"]}`,
         // Required by the shadcn-style components emitted via singleWebUiFiles().
@@ -112,8 +110,6 @@ function buildDeps(
         "@tanstack/react-query": `^${v.tanstack["@tanstack/react-query"]}`,
         "@tanstack/react-form": `^${v.tanstack["@tanstack/react-form"]}`,
         sonner: `^${v.ui.sonner}`,
-        recharts: `^${v.ui.recharts}`,
-        "react-is": `^${v.ui["react-is"]}`,
         clsx: `^${v.ui.clsx}`,
         "tailwind-merge": `^${v.ui["tailwind-merge"]}`,
         // Required by the shadcn-style components emitted via singleWebUiFiles().
@@ -330,7 +326,6 @@ export function singlePackageJson(
       "@types/node": `^${v.runtime["@types/node"]}`,
       "@types/react": `^${v.nextStack["@types/react"]}`,
       "@types/react-dom": `^${v.nextStack["@types/react-dom"]}`,
-      "@types/react-is": `^${v.ui["@types/react-is"]}`,
       ...(hasMessaging ? { "@types/ws": `^${v.realtime["@types/ws"]}` } : {}),
       ...(isConvex || isNone ? {} : { "@types/pg": `^${v.database["@types/pg"]}` }),
       ...(isConvex || isNone ? {} : { "drizzle-kit": `^${v.database["drizzle-kit"]}` }),
@@ -508,7 +503,6 @@ export function singlePackageJsonTanstack(
       "@types/node": `^${v.runtime["@types/node"]}`,
       "@types/react": `^${v.nextStack["@types/react"]}`,
       "@types/react-dom": `^${v.nextStack["@types/react-dom"]}`,
-      "@types/react-is": `^${v.ui["@types/react-is"]}`,
       ...(hasMessaging ? { "@types/ws": `^${v.realtime["@types/ws"]}` } : {}),
       ...(isConvex || isNone ? {} : { "@types/pg": `^${v.database["@types/pg"]}` }),
       ...(isConvex || isNone ? {} : { "drizzle-kit": `^${v.database["drizzle-kit"]}` }),

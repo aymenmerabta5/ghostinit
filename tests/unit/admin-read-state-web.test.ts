@@ -90,9 +90,6 @@ function harness(options: AdminTemplateOptions) {
         retry: async () => {
           events.push("retry");
         },
-        requestPage: (page: number) => {
-          events.push(["page", page]);
-        },
       };
     },
     useAdminUserMutations: () => mutations,
@@ -257,7 +254,6 @@ describe("emitted web admin read state", () => {
             (pager.props.onNext as () => void)();
             view = ui.render(snapshot);
             expect(ui.reads.at(-1)!.initialData).toBeUndefined();
-            expect(ui.events.at(-1)).toEqual(["page", 2]);
             pager = nodesOf(view.results, "AdminUsersPagination")[0]!;
             expect(pager.props.page).toBe(2);
             (pager.props.onPrevious as () => void)();

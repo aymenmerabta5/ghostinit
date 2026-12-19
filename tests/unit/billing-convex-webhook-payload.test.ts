@@ -231,22 +231,114 @@ describe("Convex webhook payload normalization", () => {
     }
   });
 
-  it("rejects cyclic, unsupported, and oversized verified payloads before a claim", async () => {
+  it("persists a Paddle transaction total and fails the delivery when it is missing", async () => {
+    const base = {
+      eventType: "transaction.paid",
+      eventId: "evt_paddle_paid",
+      occurredAt: "2026-09-01T00:00:01.000Z",
+    };
+    const persisted = await invoke("paddle", {
+      ...base,
+      data: {
+        id: "txn_paid",
+        currencyCode: "USD",
+        customData: { userId: "user_1" },
+        details: { totals: { total: "2500" } },
+        createdAt: "2026-09-01T00:00:00.000Z",
+      },
+    });
+    expect(persisted.response.status).toBe(200);
+    const invoice = persisted.calls.find(({ operation }) => operation === "upsertInvoice");
+    expect(invoice?.input).toMatchObject({ amount: 2500, currency: "USD", status: "paid" });
+
+    const missing = await invoke("paddle", {
+      ...base,
+      eventId: "evt_paddle_missing_total",
+      data: {
+        id: "txn_missing",
+        customData: { userId: "user_1" },
+        details: { totals: {} },
+        createdAt: "2026-09-01T00:00:00.000Z",
+      },
+    });
+    expect(missing.response.status).toBe(500);
+    expect(missing.response.headers.get("Retry-After")).toBe("60");
+    expect(missing.calls.some(({ operation }) => operation === "upsertInvoice")).toBe(false);
+    expect(missing.calls.some(({ operation }) => operation === "failWebhookEvent")).toBe(true);
+  });
+
+  it("rejects cyclic, unsupported, and oversized verified payloads before a claim with non-retryable statuses", async () => {
     const cyclic: Record<string, unknown> = { id: "checkout_cycle" };
     cyclic.self = cyclic;
-    for (const data of [
-      cyclic,
-      { id: "checkout_bigint", unsupported: 1n },
-      { id: "checkout_large", value: "x".repeat(900_001) },
-    ]) {
+    const cases: ReadonlyArray<readonly [Record<string, unknown>, number]> = [
+      [cyclic, 400],
+      [{ id: "checkout_bigint", unsupported: 1n }, 400],
+      [{ id: "checkout_large", value: "x".repeat(900_001) }, 413],
+    ];
+    for (const [data, status] of cases) {
       const { calls, response } = await invoke("polar", {
         type: "checkout.updated",
         timestamp: new Date("2026-09-01T00:00:00.000Z"),
         data,
       });
-      expect(response.status).toBe(500);
-      expect(response.headers.get("Retry-After")).toBe("60");
+      // Retrying cannot change a deterministic payload failure; a 500 here
+      // would loop forever against the provider.
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Retry-After")).toBeNull();
       expect(calls).toEqual([]);
+    }
+  });
+
+  it("persists Paddle and Polar subscription period ends on the subscription mutation", async () => {
+    const paddle = await invoke("paddle", {
+      eventType: "subscription.updated",
+      eventId: "evt_paddle_subscription",
+      occurredAt: "2026-09-01T00:00:02.000Z",
+      data: {
+        id: "sub_paddle_1",
+        status: "active",
+        customData: { userId: "user_1" },
+        currentBillingPeriod: {
+          startsAt: "2026-09-01T00:00:00.000Z",
+          endsAt: "2026-10-01T00:00:00.000Z",
+        },
+        createdAt: "2026-09-01T00:00:00.000Z",
+        updatedAt: "2026-09-01T00:00:02.000Z",
+      },
+    });
+    expect(paddle.response.status).toBe(200);
+    expect(
+      paddle.calls.find(({ operation }) => operation === "upsertSubscription")?.input,
+    ).toMatchObject({ currentPeriodEnd: Date.parse("2026-10-01T00:00:00.000Z") });
+
+    const polar = await invoke("polar", {
+      type: "subscription.updated",
+      timestamp: new Date("2026-09-01T00:00:02.000Z"),
+      data: {
+        id: "sub_polar_1",
+        status: "active",
+        externalCustomerId: "user_1",
+        metadata: {},
+        currentPeriodEnd: "2026-10-01T00:00:00.000Z",
+        trialEnd: "2026-09-15T00:00:00.000Z",
+        modifiedAt: new Date("2026-09-01T00:00:02.000Z"),
+      },
+    });
+    expect(polar.response.status).toBe(200);
+    expect(
+      polar.calls.find(({ operation }) => operation === "upsertSubscription")?.input,
+    ).toMatchObject({
+      currentPeriodEnd: Date.parse("2026-10-01T00:00:00.000Z"),
+      trialEnd: Date.parse("2026-09-15T00:00:00.000Z"),
+    });
+  });
+
+  it("normalizes Stripe and Chargily Convex payloads before the claim", () => {
+    for (const provider of ["stripe", "chargily"] as const) {
+      const content = webhookContent(provider, "next", "monorepo", "convex").content;
+      expect(content, provider).toContain("normalizeConvexWebhookPayload(");
+      expect(content, provider).toContain("payload: convexPayload");
+      expect(content, provider).not.toContain("payload: { ...event }");
     }
   });
 });

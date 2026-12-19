@@ -208,6 +208,19 @@ import {
   const emailPluginImport = hasEmail
     ? 'import { magicLink } from "better-auth/plugins/magic-link";\nimport { emailOTP } from "better-auth/plugins/email-otp";'
     : "";
+  // Better Auth drops deferred work (verification mail, cleanup) when a
+  // backgroundTasks handler silently ignores the promise. Next.js owns
+  // request-scoped background work through after(); TanStack Start has no
+  // equivalent, so it keeps Better Auth's default of awaiting the promise.
+  const backgroundTasksImport = isTanstack ? "" : `\nimport { after } from "next/server";`;
+  const backgroundTasksConfig = isTanstack
+    ? ""
+    : `    backgroundTasks: {
+      handler: (promise) => {
+        after(promise);
+      },
+    },
+`;
 
   return [
     file(
@@ -227,6 +240,7 @@ import {
           "@better-auth/passkey": `^${v.auth["@better-auth/passkey"]}`,
           "better-auth": `^${v.auth["better-auth"]}`,
           ...(hasMobile ? { "@better-auth/expo": `^${v.auth["@better-auth/expo"]}` } : {}),
+          ...(isTanstack ? {} : { next: `^${v.nextStack.next}` }),
           "@repo/config": "workspace:*",
           "@repo/database": "workspace:*",
           ...(hasEmail ? { "@repo/email": "workspace:*" } : {}),
@@ -251,19 +265,14 @@ import {
       "packages/auth/src/server.ts",
       `import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import type { Auth as BetterAuthServer } from "better-auth";
-
-declare global {
-  // eslint-disable-next-line no-var
-  var waitUntil: ((promise: Promise<unknown>) => void) | undefined;
-}
-
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { transactionalAccountDeletion } from "./account-deletion.js";
 ${profileUpdateValidationImports}
-${cookieImport}${expoImport}
+${cookieImport}${expoImport}${backgroundTasksImport}
 import { passkey } from "@better-auth/passkey";
 import { admin } from "better-auth/plugins/admin";
 import { organization } from "better-auth/plugins/organization";
+import { defaultAc as organizationAc, defaultRoles as organizationAccessRoles } from "better-auth/plugins/organization/access";
 import { twoFactor } from "better-auth/plugins/two-factor";
 ${emailPluginImport}
 import { ac, roles } from "./access.js";
@@ -341,7 +350,7 @@ ${renderBetterAuthSchemaBindings(identityDataModelBlueprint)}
   }),
   emailAndPassword: {
     enabled: ${hasEmail ? "true" : "false"},
-    autoSignInAfterRegistration: false,
+    autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
 ${hasEmail ? "    requireEmailVerification: true," : ""}${resetPasswordHook}
   },${verificationConfig}
@@ -374,23 +383,13 @@ ${hasEmail ? "    requireEmailVerification: true," : ""}${resetPasswordHook}
       enabled: false,
     },
   },
-  cookie: {
-    httpOnly: true,
-    secure: isHttps,
-    sameSite: "lax",
-  },
 ${durableAuthRateLimitConfig}
   advanced: {
+    useSecureCookies: isHttps,
+    defaultCookieAttributes: { httpOnly: true, secure: isHttps, sameSite: "lax" },
     trustedProxyHeaders: authNetworkSecurity.trustedProxyHeaders,
     ipAddress: authNetworkSecurity.ipAddress,
-    backgroundTasks: {
-      handler: (promise) => {
-        if (typeof globalThis.waitUntil === "function") {
-          globalThis.waitUntil(promise);
-        }
-      },
-    },
-  },
+${backgroundTasksConfig}  },
   plugins: [
     transactionalAccountDeletion(),
     profileUpdateValidation(),
@@ -404,6 +403,8 @@ ${magicLinkPlugin}
 ${emailOtpPlugin}
     passkey(),
     organization({
+      ac: organizationAc,
+      roles: organizationAccessRoles,
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,
       teams: { enabled: true },
@@ -428,6 +429,7 @@ export async function getRequestUser(headers: Headers) {
       `import { createAuthClient } from "better-auth/react";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { adminClient, twoFactorClient${hasEmail ? ", magicLinkClient, emailOTPClient" : ""}, organizationClient } from "better-auth/client/plugins";
+import { defaultAc as organizationAc, defaultRoles as organizationAccessRoles } from "better-auth/plugins/organization/access";
 import { ac, roles } from "./access.js";
 
 export const authClient = createAuthClient({
@@ -441,7 +443,7 @@ export const authClient = createAuthClient({
     }),
     adminClient({ ac, roles }),
 ${hasEmail ? "    magicLinkClient(),\n    emailOTPClient(),\n" : ""}    passkeyClient(),
-    organizationClient(),
+    organizationClient({ ac: organizationAc, roles: organizationAccessRoles }),
   ],
 });
 `,
@@ -523,9 +525,8 @@ function convexServerNextContent(): string {
     `);`,
     ``,
     `const convexSiteUrl = requireEnv(`,
-    `  "CONVEX_SITE_URL / SITE_URL",`,
+    `  "CONVEX_SITE_URL",`,
     `  env.CONVEX_SITE_URL,`,
-    `  env.SITE_URL,`,
     `);`,
     ``,
     `const _secret = env.BETTER_AUTH_SECRET;`,
@@ -626,9 +627,8 @@ function convexServerTanstackContent(): string {
     `);`,
     ``,
     `const convexSiteUrl = requireEnv(`,
-    `  "CONVEX_SITE_URL / SITE_URL",`,
+    `  "CONVEX_SITE_URL",`,
     `  env.CONVEX_SITE_URL,`,
-    `  env.SITE_URL,`,
     `);`,
     ``,
     `const _secret = env.BETTER_AUTH_SECRET;`,
@@ -738,6 +738,37 @@ export {
   ];
 }
 
+/**
+ * Addon values arrive as either `AddonInstaller` objects or plain booleans
+ * (AuthFrameworkInput documents both). `hasAddon` only understands `.inUse`,
+ * so reading a boolean map directly would silently drop expo().
+ */
+function addonSelected(map: unknown, key: string): boolean {
+  if (!map || typeof map !== "object") return false;
+  const value = (map as Record<string, unknown>)[key];
+  if (typeof value === "boolean") return value;
+  if (typeof value === "object" && value !== null) {
+    const installer = value as Record<string, unknown>;
+    return installer.inUse === true || installer.enabled === true;
+  }
+  return false;
+}
+
+function mobileAddonSelected(
+  input?: AuthFrameworkInput,
+  maybeAddons?: Record<string, { inUse: boolean } | boolean> | AddonInstallerMap,
+): boolean {
+  const containers: unknown[] = [];
+  if (maybeAddons) containers.push(maybeAddons);
+  if (input && typeof input === "object") {
+    const record = input as Record<string, unknown>;
+    if (record.addons) containers.push(record.addons);
+    if (record.addonMap) containers.push(record.addonMap);
+    containers.push(record);
+  }
+  return containers.some((container) => addonSelected(container, "mobile"));
+}
+
 export function authPackage(
   frameworkOrAddons?: AuthFrameworkInput,
   maybeAddons?: Record<string, { inUse: boolean } | boolean> | AddonInstallerMap,
@@ -747,14 +778,7 @@ export function authPackage(
   const { framework, isConvex } = resolveFrameworkAndConvex(frameworkOrAddons, maybeAddons);
   // PostgreSQL auth owns its server options in this package. Convex auth owns
   // them in convex/auth.ts, where the database renderer registers expo().
-  const hasMobile = [frameworkOrAddons, maybeAddons].some((c) => {
-    if (!c || typeof c !== "object") return false;
-    try {
-      return hasAddon(c as AddonInstallerMap, "mobile");
-    } catch {
-      return false;
-    }
-  });
+  const hasMobile = mobileAddonSelected(frameworkOrAddons, maybeAddons);
   const hasEmail = options.hasEmail ?? true;
   if (isConvex) {
     return convexPackageFiles(framework, hasEmail);

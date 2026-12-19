@@ -160,6 +160,45 @@ describe("single-mode Harness application root", () => {
     ]);
   });
 
+  test("Expo applies the single-mode Harness rewrites instead of raw path relocation", () => {
+    const base = config("single", "nextjs");
+    const files = generateProjectFiles(
+      { ...base, name: "harness-layout-expo", apps: ["mobile"] },
+      { dryRun: true, validate: true },
+    );
+    const paths = new Set(files.map((file) => file.path));
+
+    expect(paths).toContain("agent/agent.ts");
+    expect(paths).toContain("agent/instructions.md");
+    expect(paths).toContain("agent/tsconfig.json");
+    expect(paths).toContain("nitro.config.mjs");
+    expect(paths).toContain("examples/schedules/sync-check.ts");
+    expect(paths).not.toContain("agent/package.json");
+    expect(paths).not.toContain("agent/README.md");
+    expect(paths).not.toContain("agent/.gitignore");
+    expect(paths).not.toContain("agent/.vercelignore");
+    expect([...paths].some((path) => path.startsWith("apps/harness/"))).toBe(false);
+
+    const authoredHarnessSurface = files
+      .filter(
+        (file) =>
+          file.path.startsWith("agent/") ||
+          file.path.startsWith("evals/") ||
+          file.path.startsWith("examples/") ||
+          file.path.startsWith("lib/"),
+      )
+      .map((file) => file.content)
+      .join("\n");
+    expect(authoredHarnessSurface).not.toMatch(/apps\/harness|monorepo/i);
+    expect(authoredHarnessSurface).not.toContain("workspace:*");
+    expect(authoredHarnessSurface).not.toContain("--env-file=../../.env.local");
+    expect(authoredHarnessSurface).not.toContain("../../scripts/harness-dev.mjs");
+
+    const instructions = files.find((file) => file.path === "agent/instructions.md")?.content ?? "";
+    expect(instructions).toContain("Expo Router with React Native");
+    expect(instructions).toContain("project root is the Harness application root");
+  });
+
   test("leaves the monorepo Harness application layout unchanged", () => {
     const files = generateProjectFiles(config("monorepo", "nextjs"), {
       dryRun: true,

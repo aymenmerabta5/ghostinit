@@ -126,7 +126,7 @@ describe("messaging navigation discoverability", () => {
     const off = generated("monorepo", "desktop", false);
     const header = source(on, headerPath);
 
-    expect(header).toContain('<Link to="/messages"');
+    expect(header).toMatch(/<(?:Nav)?Link to="\/messages"/);
     expect(header).toContain('t("messages")');
     expect(on.some(({ path }) => path === routePath)).toBe(true);
     expect(off.find(({ path }) => path === headerPath)?.content ?? "").not.toContain(

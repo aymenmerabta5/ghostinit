@@ -17,6 +17,8 @@ import { runtime } from "../packages/versions/src/index.js";
 
 const REPO_ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const RELEASE_DIR = join(REPO_ROOT, ".ghostinit-release");
+// Terminal colors can wrap `bun pm pack --dry-run` lines even when piped.
+const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 interface CommandResult {
   readonly exitCode: number;
@@ -34,6 +36,71 @@ function capture(args: readonly string[]): CommandResult {
     exitCode: result.exitCode,
     output: `${new TextDecoder().decode(result.stdout)}${new TextDecoder().decode(result.stderr)}`,
   };
+}
+
+function git(args: readonly string[]): CommandResult {
+  const result = Bun.spawnSync({
+    cmd: ["git", ...args],
+    cwd: REPO_ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return {
+    exitCode: result.exitCode,
+    output: `${new TextDecoder().decode(result.stdout)}${new TextDecoder().decode(result.stderr)}`,
+  };
+}
+
+/**
+ * Bind the artifact to one committed revision: pack only content Git knows
+ * about, never modified or untracked files that `files` would still include.
+ */
+function requireCommittedTree(phase = "before packing"): string {
+  const head = git(["rev-parse", "--verify", "HEAD"]);
+  const sha = head.output.trim();
+  if (head.exitCode !== 0 || !/^[0-9a-f]{40}$/.test(sha)) {
+    throw new Error(`Release artifacts require a committed revision:\n${head.output.trim()}`);
+  }
+  const status = git(["status", "--porcelain=v1", "--untracked-files=normal"]);
+  if (status.exitCode !== 0) {
+    throw new Error(`Unable to inspect the release working tree:\n${status.output.trim()}`);
+  }
+  if (status.output.trim() !== "") {
+    throw new Error(
+      `Refusing to release uncommitted content ${phase}; commit or remove these paths first:\n${status.output.trim()}`,
+    );
+  }
+  return sha;
+}
+
+/**
+ * `git status` cannot see ignored files, but `bun pm pack` includes every
+ * `files` match regardless of gitignore. Compare the dry-run pack list with the
+ * HEAD tree so an ignored-but-untracked path (for example an evidence file)
+ * cannot slip into the tarball silently. `dist/` is deliberately excluded: it
+ * is rebuilt from tracked sources and its closure is verified separately.
+ */
+function requirePackedContentIsCommitted(): void {
+  const tree = git(["ls-tree", "-r", "--name-only", "-z", "HEAD"]);
+  if (tree.exitCode !== 0) {
+    throw new Error(`Unable to read the release commit tree:\n${tree.output.trim()}`);
+  }
+  const tracked = new Set(tree.output.split("\0").filter(Boolean));
+  const dryRun = capture(["pm", "pack", "--dry-run", "--ignore-scripts"]);
+  if (dryRun.exitCode !== 0) throw new Error(`bun pm pack --dry-run failed:\n${dryRun.output}`);
+  const packed = dryRun.output
+    .split(/\r?\n/)
+    .map((line) => /^packed\s+\S+\s+(.+)$/.exec(line.replace(ANSI_ESCAPE, "").trim())?.[1])
+    .filter((path): path is string => path !== undefined);
+  if (packed.length === 0) throw new Error("bun pm pack --dry-run reported no packed files");
+  const uncommitted = packed.filter(
+    (path) => !path.startsWith("dist/") && path !== ".bun-tag" && !tracked.has(path),
+  );
+  if (uncommitted.length > 0) {
+    throw new Error(
+      `Refusing to release content that is not committed at HEAD but would still be packed:\n${uncommitted.join("\n")}`,
+    );
+  }
 }
 
 function run(label: string, args: readonly string[], env = process.env): void {
@@ -95,6 +162,7 @@ function removeExactReleaseFile(path: string): void {
 
 async function main(): Promise<void> {
   verifyBunReleaseCapabilities();
+  const sourceCommit = requireCommittedTree();
   const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
     name?: unknown;
     version?: unknown;
@@ -116,6 +184,13 @@ async function main(): Promise<void> {
   let verified = false;
   try {
     run("build verified dist closure", ["run", "build"]);
+    // The build rewrites tracked embedded sources (for example the dependency
+    // security runtime), so the pre-build clean-tree check is not sufficient.
+    const rebuiltCommit = requireCommittedTree("after the build");
+    if (rebuiltCommit !== sourceCommit) {
+      throw new Error(`Release commit changed while building: ${sourceCommit} -> ${rebuiltCommit}`);
+    }
+    requirePackedContentIsCommitted();
     const packed = capture([
       "pm",
       "pack",
@@ -142,6 +217,7 @@ async function main(): Promise<void> {
     writeFileSync(checksumStage, `${digestAfter}  ${filename}\n`, "utf8");
     renameSync(checksumStage, checksum);
     verified = true;
+    console.log(`[release] source commit: ${sourceCommit}`);
     console.log(`[release] verified tarball: ${tarball}`);
     console.log(`[release] sha256: ${digestAfter}`);
     console.log("[release] no publish command was run");

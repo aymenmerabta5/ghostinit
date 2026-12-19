@@ -23,12 +23,17 @@ function securitySectionContent(hasEmail = true): string {
 import type * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 export function SecurityNavigationSection(): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
-    return <Card><CardHeader><CardTitle as="h2">{t("security.title")}</CardTitle><CardDescription>{t("security.oauthOnlyDescription")}</CardDescription></CardHeader><CardContent><Button className="w-auto" variant="outline" render={<Link to="/dashboard" />} nativeButton={false}>{t("security.returnDashboard")}</Button></CardContent></Card>;
+  return <section className="flex min-w-0 flex-col gap-4">
+    <header className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold leading-snug tracking-[-0.02em]">{t("security.title")}</h2>
+      <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">{t("security.oauthOnlyDescription")}</p>
+    </header>
+    <Button className="w-auto self-start" variant="outline" render={<Link to="/dashboard" />} nativeButton={false}>{t("security.returnDashboard")}</Button>
+  </section>;
 }
 `;
   }
@@ -37,7 +42,6 @@ import type * as React from "react";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,9 +67,14 @@ export function SecurityNavigationSection(): React.JSX.Element {
   const securityActions = SETTINGS_ACTIONS.map((action) => ({
     label: t(action.labelKey), value: action.value,
   }));
-  return <div className="grid items-start gap-6 xl:grid-cols-2">
-    <Card><CardHeader><CardTitle as="h2">{t("security.title")}</CardTitle><CardDescription>{t("security.description")}</CardDescription></CardHeader><CardContent className="flex flex-col gap-4">
-      <Field><FieldLabel id="settings-action-label" htmlFor="settings-action">{t("security.actionLabel")}</FieldLabel>
+  return <div className="grid gap-10 xl:grid-cols-2 xl:gap-0">
+    <section className="flex min-w-0 flex-col gap-5">
+      <header className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold leading-snug tracking-[-0.02em]">{t("security.title")}</h2>
+        <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">{t("security.description")}</p>
+      </header>
+      <Field>
+        <FieldLabel id="settings-action-label" htmlFor="settings-action">{t("security.actionLabel")}</FieldLabel>
         <Select items={securityActions} value={action} onValueChange={(value) => { if (isSettingsAction(value)) setAction(value); }}>
           <SelectTrigger id="settings-action" aria-labelledby="settings-action-label" aria-describedby="settings-action-description"><SelectValue /></SelectTrigger>
           <SelectContent><SelectGroup>{securityActions.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
@@ -73,10 +82,18 @@ export function SecurityNavigationSection(): React.JSX.Element {
         <FieldDescription id="settings-action-description">{t("security.actionDescription")}</FieldDescription>
       </Field>
       <Button className="w-auto self-start" variant="outline" onClick={() => void navigate({ to: action })}>{t("security.openDestination")}</Button>
-    </CardContent></Card>
-    <Empty className="items-start rounded-lg border bg-card p-5 text-start sm:p-6"><EmptyHeader className="items-start text-start"><EmptyTitle>{t("security.connectedAccountsTitle")}</EmptyTitle><EmptyDescription>{t("security.connectedAccountsDescription")}</EmptyDescription></EmptyHeader><EmptyContent className="items-start">
-      <Button variant="outline" render={<Link to="/dashboard" />} nativeButton={false}>{t("security.returnDashboard")}</Button>
-    </EmptyContent></Empty>
+    </section>
+    <section className="min-w-0 border-t border-border/60 pt-10 xl:border-s xl:border-t-0 xl:ps-10 xl:pt-0">
+      <Empty className="items-start border-0 bg-transparent p-0 text-start">
+        <EmptyHeader className="items-start text-start">
+          <EmptyTitle>{t("security.connectedAccountsTitle")}</EmptyTitle>
+          <EmptyDescription>{t("security.connectedAccountsDescription")}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="items-start">
+          <Button variant="outline" render={<Link to="/dashboard" />} nativeButton={false}>{t("security.returnDashboard")}</Button>
+        </EmptyContent>
+      </Empty>
+    </section>
   </div>;
 }
 `;
@@ -89,16 +106,15 @@ export function tanstackSettingsPageContent(
   hasBilling = true,
 ): string {
   const billingAction = hasBilling
-    ? '<Button variant="outline" size="sm" render={<Link to="/billing" />} nativeButton={false}>{t("billing")}</Button>'
+    ? '<Link to="/billing" className="relative -mb-px inline-flex min-h-10 items-center rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t("billing")}</Link>'
     : "";
   const workspaceAction = hasIdentityTransport
-    ? '<Button variant="outline" size="sm" render={<Link to="/settings/workspace" />} nativeButton={false}>{t("workspace")}</Button>'
+    ? '<Link to="/settings/workspace" className="relative -mb-px inline-flex min-h-10 items-center rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t("workspace")}</Link>'
     : "";
   return `import type * as React from "react";
 import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 ${requestUserImports(isConvex, mode)}
-import { Button } from "@/components/ui/button";
 import { SettingsController } from "@/features/settings/settings-controller";
 import { useSurfaceTranslations } from "@/lib/translations";
 
@@ -118,11 +134,14 @@ function SettingsPage(): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
   if (location.pathname !== "/settings" && location.pathname !== "/settings/") return <Outlet />;
   return <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-    <div className="flex min-w-0 flex-col gap-7">
-      <div className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1><p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">{t("description")}</p></div>
-      <nav aria-label={t("title")} className="flex flex-wrap items-center gap-2 border-b border-border/70 pb-3">
-        <span aria-current="page" className="inline-flex min-h-9 items-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-foreground">{t("title")}</span>
-        <Button variant="outline" size="sm" render={<Link to="/dashboard" />} nativeButton={false}>{t("dashboard")}</Button>
+    <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("title")}</h1>
+        <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">{t("description")}</p>
+      </header>
+      <nav aria-label={t("title")} className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border/70">
+        <span aria-current="page" className="relative -mb-px inline-flex min-h-10 items-center text-sm font-medium text-foreground">{t("title")}<span aria-hidden className="ui-spectral absolute inset-x-0 bottom-0 h-px" /></span>
+        <Link to="/dashboard" className="relative -mb-px inline-flex min-h-10 items-center rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t("dashboard")}</Link>
         ${workspaceAction}
         ${billingAction}
       </nav>

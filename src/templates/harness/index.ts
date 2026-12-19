@@ -8,7 +8,12 @@ import {
   harnessTsconfig,
   harnessVercelIgnore,
 } from "./config.js";
-import { harnessAgentFile, harnessInstructionsFile, harnessSandboxFile } from "./agent/core.js";
+import {
+  harnessAgentFile,
+  harnessAiGatewayHookFile,
+  harnessInstructionsFile,
+  harnessSandboxFile,
+} from "./agent/core.js";
 import { toolScaffoldModule } from "./tools/scaffold.js";
 import { toolCheckArchitecture } from "./tools/check.js";
 import { toolSyncRegistries } from "./tools/sync.js";
@@ -47,6 +52,7 @@ describe("Harness agent smoke", () => {
 `,
     ),
     harnessAgentFile(),
+    harnessAiGatewayHookFile(),
     harnessSandboxFile(),
     harnessSandboxRuntimeTestFile(),
     harnessSandboxRuntimeProbeFile(),

@@ -406,12 +406,12 @@ Same pattern as billing but simpler — feature flags.
   - Host: `linker = "isolated", hoist = false, frozenLockfile = true` — hermetic reproducibility.
   - Generated: `hoist = true` (default, explicit comment) — because the supported Next.js 16 TS resolution path breaks with the isolated linker (`"It looks like you're trying to use TypeScript but do not have the required package(s) installed"` + workspace:* npm fallback). See `src/templates/root/package.ts` `bunfig()`.
   - Next commands use Turbopack by default; only Cloudflare Worker output keeps the supported Webpack development/build profile required by OpenNext. PDF-enabled Bun commands preload the explicitly declared renderer before Next initializes, without changing React module conditions.
-  - Next 16.3 configurations use `experimental.turbopackMemoryEviction: "full"` for local development (`NODE_ENV=development` with `CI` unset), retaining `"auto"` for CI and production. This releases eligible compiler cache after filesystem snapshots; keep Next's default development filesystem cache enabled. Eviction can increase rebuild work and does not impose a hard memory cap, so local process/tree/RAM guards still apply.
+  - Next configurations use `experimental.turbopackMemoryEviction: "full"` for local development (`NODE_ENV=development` with `CI` unset), retaining `"auto"` for CI and production. This releases eligible compiler cache after filesystem snapshots; keep Next's default development filesystem cache enabled. Eviction can increase rebuild work and does not impose a hard memory cap, so local process/tree/RAM guards still apply.
   - Generated Next builds set `experimental.cpus` to `2` when `CI` is unset or empty. A non-empty `CI` omits the setting so Next uses its default parallelism. This bounds local static-generation worker copies while retaining every route and the complete build workload; keep memory guards and installed production validation.
   - Keep Next's mandatory TypeScript phase: never set `typescript.ignoreBuildErrors`. Verify plugin compatibility in complete installed builds; Cloudflare keeps its separate Worker configuration.
   - PostgreSQL authentication imports its initializer from `better-auth/minimal` with the explicit transactional Drizzle adapter. Root `Auth` imports remain type-only, so unused built-in Kysely initialization is not pulled into the runtime graph. Keep Drizzle migrations and existing session, verification, authorization and plugin settings.
   - Native Next configurations keep selected billing SDKs in `serverExternalPackages`. Node/Bun load their public package entries instead of making Next compile the vendor graphs for account pages. The provider/package map is shared with dependency emission; unselected providers and Cloudflare Worker configurations do not receive these externals. Installed runtime and production gates must verify this boundary.
-  - Host, generated, deployment, temporary-test, and compatibility-fixture installs use the typed `supplyChain.minimumReleaseAgeSeconds` policy: seven days (`604800` seconds), with `minimumReleaseAgeExcludes = []` so there is no default bypass.
+  - Host, generated, deployment, temporary-test, and compatibility-fixture installs use the typed `supplyChain.minimumReleaseAgeSeconds` policy: seven days (`604800` seconds). `minimumReleaseAgeExcludes` is empty by default; it may name only an exact reviewed `package@version` exception with an expiry from the typed supply-chain policy, so there is no unreviewed bypass.
 
 - **tsconfig hierarchy** `src/tsconfig.json` extends `../tsconfig.base.json` with `composite:true`, `emitDeclarationOnly:true`, `outDir:../dist`, `rootDir:.` Plus `tooling/typescript-config/base.json` has `target ES2024, module ESNext, moduleResolution bundler, strict:true, paths: {"@/*": ["src/*"], "@repo/*": ["packages/*/src"]}`. Host uses project references. Generated uses same base.
 
@@ -424,7 +424,7 @@ Same pattern as billing but simpler — feature flags.
 - **Secret-safe logger** via `SECRET_SUBSTRINGS` in `constants.ts` (`secret,password,token,auth,bearer,cookie,credential,key,otp,session,signature,private`) + `SECRET_PATTERN` regex. `src/lib/logger.ts` redacts, `packages/observability/src/logger.ts` (generated) mirrors same list.
 - **FsTransaction for atomic FS** — always batch writes via `FsTransaction`, cleanup stale staging `.ghostinit-staging` TTL 1h, path traversal protection, unsafe absolute rejection. Test `getStagedFiles()` before commit in dry-run.
 - **Package versions SSOT** — never hardcode `^x.y.z` in templates except via `v.*` from `packages/versions`. `ghostinitVersion` canonical single source must match `package.json` `version`.
-- **Typed errors + JSON envelope** — `src/lib/errors.ts` `ExitCode` + `ValidationError`. CLI JSON mode `envelope({ success, exitCode, data|error, command, durationMs })`.
+- **Typed errors + JSON envelope** — `src/lib/errors.ts` `ExitCode` + `ValidationError`. CLI JSON mode emits the V2 envelope `{$schema, schemaVersion, success, exitCode, data|error, meta:{command, durationMs}}` (contract: `schemas/json-envelope.schema.json`).
 
 Format/lint: `bun run format` (oxfmt), `bun run check` (oxlint + oxfmt --check + tsc --noEmit).
 
@@ -453,6 +453,12 @@ bun run test:workers            # eight Cloudflare Worker build/dry-run/runtime 
 bun run test:ci # static + host/fixtures + Convex codegen + generated --all + oRPC WS runtime + nine audited production builds
 ```
 
+`tests/tsconfig.json` is not referenced by any script: `bun run check` typechecks
+the host sources, not the tests. Running
+`bunx --no-install tsc -p tests/tsconfig.json --noEmit` currently reports
+pre-existing errors (174 at the time of writing; the count is not maintained),
+so it is not a passing gate and must not be described as one.
+
 For local checks under a strict RAM budget, use `bun --smol test <file>` in a
 fresh guarded process per file. Garbage collection reduces heap retention;
 process isolation also releases module-level fixtures. Retain the complete
@@ -471,7 +477,7 @@ OpenNext and native Vite single-Worker profiles on Windows and macOS.
 Drizzle + Better Auth + oRPC runtime contracts, a Next production build, and Expo
 type/tooling probes.
 
-`test:generated` defaults to `next-monorepo` and `single-next`; `--all` runs 24
+`test:generated` defaults to `next-monorepo` and `single-next`; `--all` runs 38
 configured representative corners rather than an exhaustive Cartesian product.
 Every generated corner and every frozen fixture lock runs a blocking
 `bun audit --audit-level=high`. The separate heavy `test:e2e-build` lifecycle
@@ -495,7 +501,7 @@ bun run install:bootstrap && bun run typecheck && bun run lint:all && bun run te
 
 For `--deploy vercel`, `--deploy docker`, `--deploy fly`, or
 `--deploy cloudflare`, a `--no-install` project is not yet deployable: run
-`bun run install:bootstrap` with Bun 1.4.0 to create and attest the regular root
+`bun run install:bootstrap` with Bun 1.4.5 to create and attest the regular root
 `bun.lock` before lifecycle scripts run. Vercel runs
 the shared guard before both dependency installation and application build; the
 generated Dockerfile and Cloudflare build wrapper verify the same lock before

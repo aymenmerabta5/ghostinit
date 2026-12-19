@@ -1,4 +1,4 @@
-// @allow-long 423: drizzle schema + client + migration config for the postgres path, emitted as one coherent set
+// @allow-long 450: drizzle schema + client + migration config for the postgres path, emitted as one coherent set
 /**
  * Generated project database package template.
  * Now aggregates billing schema for db.query.webhook_events support.
@@ -61,7 +61,23 @@ export function startDatabaseFiles(projectName: string): TemplateFile[] {
     'if [[ -z "$DB_PASSWORD_RAW" || "$DB_PASSWORD_RAW" == "$PLACEHOLDER_MASK"* || "$DB_PASSWORD_RAW" == "password" ]]; then',
     "  if command -v openssl >/dev/null 2>&1; then",
     "    DB_PASSWORD=\"$(openssl rand -base64 24 | tr -d '=+/' | cut -c1-24)\"",
-    '    echo "Generated random Postgres password (store in .env.local POSTGRES_PASSWORD)" >&2',
+    "    # Persist the generated password: the container and the app must agree.",
+    '    touch "$ENV_FILE"',
+    "    if grep -q '^POSTGRES_PASSWORD=' \"$ENV_FILE\"; then",
+    '      tmp_env="$(mktemp)"',
+    '      awk -v password="$DB_PASSWORD" \'',
+    "        BEGIN { replaced = 0 }",
+    '        /^POSTGRES_PASSWORD=/ && !replaced { print "POSTGRES_PASSWORD=" password; replaced = 1; next }',
+    "        { print }",
+    '      \' "$ENV_FILE" > "$tmp_env"',
+    '      mv "$tmp_env" "$ENV_FILE"',
+    "    else",
+    '      printf \'POSTGRES_PASSWORD=%s\\n\' "$DB_PASSWORD" >> "$ENV_FILE"',
+    "    fi",
+    '    echo "Generated random Postgres password and wrote POSTGRES_PASSWORD to $ENV_FILE" >&2',
+    '    if grep -q "^DATABASE_URL=" "$ENV_FILE"; then',
+    '      echo "Warning: DATABASE_URL takes precedence over POSTGRES_*; update its password to match." >&2',
+    "    fi",
     "  else",
     '    echo "Error: openssl not found and POSTGRES_PASSWORD is not set. Install openssl or set a strong POSTGRES_PASSWORD in .env.local." >&2',
     "    exit 1",
@@ -286,11 +302,47 @@ function buildConnectionString(): string {
   );
 }
 
+// Migrations must follow the same TLS policy as the application pool: the URL
+// may not smuggle ssl parameters when DATABASE_SSL owns the connection mode,
+// and drizzle-kit accepts ssl only with discrete credentials (not a url).
+const sslEnabled = process.env.DATABASE_SSL === "true";
+const connectionString = process.env.DATABASE_URL ?? buildConnectionString();
+
+function rejectConnectionStringTlsOverrides(url: string): void {
+  if (!sslEnabled) return;
+  const parsed = new URL(url);
+  for (const key of parsed.searchParams.keys()) {
+    const normalized = key.toLowerCase();
+    if (normalized.startsWith("ssl") || normalized === "uselibpqcompat") {
+      throw new Error("DATABASE_URL must not override TLS parameters when DATABASE_SSL=true");
+    }
+  }
+}
+
+rejectConnectionStringTlsOverrides(connectionString);
+
+function sslCredentials():
+  | { host: string; port: number; user?: string; password?: string; database: string; ssl: true | { ca: string; rejectUnauthorized: true } }
+  | { url: string } {
+  if (!sslEnabled) return { url: connectionString };
+  const parsed = new URL(connectionString);
+  return {
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 5432,
+    user: decodeURIComponent(parsed.username) || undefined,
+    password: decodeURIComponent(parsed.password) || undefined,
+    database: decodeURIComponent(parsed.pathname.replace(/^\\//, "")) || "ghostinit",
+    ssl: process.env.DATABASE_SSL_CA
+      ? { ca: process.env.DATABASE_SSL_CA, rejectUnauthorized: true }
+      : true,
+  };
+}
+
 export default defineConfig({
   schema: "./src/schema/index.ts",
   out: "./drizzle",
   dialect: "postgresql",
-  dbCredentials: { url: process.env.DATABASE_URL ?? buildConnectionString() },
+  dbCredentials: sslCredentials(),
 });
 `,
     ),

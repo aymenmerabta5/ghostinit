@@ -8,7 +8,7 @@ export interface InputProps extends TextInputProps {
 }
 
 export const Input = React.forwardRef<TextInput, InputProps>(({ className, ...props }, ref) => {
-  return <TextInput ref={ref} className={cn("flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground", className)} {...props} />;
+  return <TextInput ref={ref} className={cn("flex min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:border-ring ui-disabled:opacity-50", className)} {...props} />;
 });
 Input.displayName = "Input";
 `;

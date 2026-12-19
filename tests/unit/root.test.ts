@@ -83,7 +83,9 @@ describe("root template files", () => {
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}",
       POSTGRES_DB: "${POSTGRES_DB:?POSTGRES_DB is required}",
     });
-    expect(postgres.ports).toEqual(["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]);
+    expect(postgres.ports).toEqual([
+      "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432",
+    ]);
     expect(postgres.stop_grace_period).toBe("30s");
     expect(postgres.volumes).toEqual(["postgres_data:/var/lib/postgresql"]);
     expect(compose).toContain("Postgres 18 stores versioned data");
@@ -91,6 +93,44 @@ describe("root template files", () => {
     expect(compose).toContain("docker compose --env-file .env.local up -d");
     expect(compose).not.toContain(secrets.authSecret);
     expect(compose).not.toContain(secrets.postgresPassword);
+  });
+
+  it("emits the development Postgres Compose service only for the Postgres adapter", () => {
+    const profile = (database: "postgres" | "convex" | "none") => ({
+      mode: "monorepo" as const,
+      database,
+      framework: "nextjs" as const,
+      apps: ["web"] as const,
+      messaging: false,
+      jobs: false,
+      storage: false,
+      agent: false,
+    });
+    const postgres = rootFiles(
+      "demo",
+      secrets,
+      { dryRun: true },
+      "bun",
+      undefined,
+      "none",
+      profile("postgres"),
+    );
+    expect(postgres.map((file) => file.path)).toContain("docker-compose.yml");
+    for (const database of ["convex", "none"] as const) {
+      const files = rootFiles(
+        "demo",
+        secrets,
+        { dryRun: true },
+        "bun",
+        undefined,
+        "none",
+        profile(database),
+      );
+      expect(
+        files.map((file) => file.path),
+        database,
+      ).not.toContain("docker-compose.yml");
+    }
   });
 
   it("gives root start ownership to web in multi-app monorepos for every runtime", () => {

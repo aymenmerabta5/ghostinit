@@ -12,13 +12,13 @@ export function headerActionsContent(
       : 'import { Link } from "@tanstack/react-router";';
   const signInUp =
     router === "next"
-      ? `<div className="flex items-center gap-2">
-          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link href="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
-          <Button size="sm" render={<Link href="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
+      ? `<div className="flex items-center gap-1.5">
+          <Button className="hidden sm:inline-flex" variant="ghost" render={<Link href="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
+          <Button render={<Link href="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
         </div>`
-      : `<div className="flex items-center gap-2">
-          <Button className="hidden sm:inline-flex" variant="ghost" size="sm" render={<Link to="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
-          <Button size="sm" render={<Link to="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
+      : `<div className="flex items-center gap-1.5">
+          <Button className="hidden sm:inline-flex" variant="ghost" render={<Link to="/auth/sign-in" />} nativeButton={false}>{t("signIn")}</Button>
+          <Button render={<Link to="/auth/sign-up" />} nativeButton={false}>{t("signUp")}</Button>
         </div>`;
   const localeImport = hasI18n ? 'import { LocaleSwitcher } from "./locale-switcher.js";' : "";
   const localeSwitcher = hasI18n ? '<LocaleSwitcher className="w-20 shrink-0 sm:w-28" />' : "";
@@ -46,17 +46,17 @@ export function HeaderActions({ identity, onNavigate, onSignOut${hasNotification
   const t = useSurfaceTranslations("header");
   const common = useSurfaceTranslations("common");
   return (
-    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
       ${localeSwitcher}
       <ThemeToggle />
       {identity.status === "pending" ? (
-        <div className="size-9 motion-safe:animate-pulse rounded-full bg-muted" aria-hidden />
+        <span aria-hidden className="size-8 rounded-full bg-muted motion-safe:animate-pulse" />
       ) : identity.status === "authenticated" ? (
-        <div className="flex items-center gap-2">${hasNotifications ? "{notifications}" : ""}<HeaderUserMenu user={identity.user} onNavigate={onNavigate} onSignOut={onSignOut} /></div>
+        <div className="flex items-center gap-1.5">${hasNotifications ? "{notifications}" : ""}<HeaderUserMenu user={identity.user} onNavigate={onNavigate} onSignOut={onSignOut} /></div>
       ) : identity.status === "error" ? (
         <div className="flex items-center gap-2" role="status">
           <span className="hidden text-xs text-muted-foreground md:inline">{t("accountUnavailable")}</span>
-          <Button variant="outline" size="sm" onClick={identity.retry} aria-label={t("retryAccount")}>{common("retry")}</Button>
+          <Button variant="outline" onClick={identity.retry} aria-label={t("retryAccount")}>{common("retry")}</Button>
         </div>
       ) : (
         ${signInUp}

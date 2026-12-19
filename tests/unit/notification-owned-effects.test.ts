@@ -67,14 +67,19 @@ function pageHarness(
   let marks = 0;
   let invalidations = 0;
   const mutationState = queryMutationHarness();
+  const inbox =
+    target === "mobile"
+      ? ""
+      : output.read(`${root}/features/notifications/components/notification-inbox.tsx`);
   const ui = generatedFormHarness(
     [
       authOwnedMutationContent(),
       output.read(`${root}/features/notifications/use-notification-workspace.ts`),
       output.read(`${root}/features/notifications/components/notifications-workspace.tsx`),
+      inbox,
       "function Probe() { return useNotificationWorkspace(); }",
     ].join("\n"),
-    ["Probe", "NotificationsWorkspace"],
+    ["Probe", "NotificationsWorkspace", ...(target === "mobile" ? [] : ["NotificationInbox"])],
     {
       ...Object.fromEntries(
         [
@@ -124,7 +129,13 @@ function pageHarness(
     },
   );
   const start = () => {
-    const tree = ui.render("NotificationsWorkspace", ui.render("Probe"));
+    const workspace = ui.render("NotificationsWorkspace", ui.render("Probe"));
+    const inbox =
+      target === "mobile"
+        ? undefined
+        : elements(workspace).find((node) => node.type === ui.module.NotificationInbox);
+    if (target !== "mobile" && !inbox) throw new Error("Missing notification inbox");
+    const tree = inbox ? ui.render("NotificationInbox", inbox.props) : workspace;
     const open = elements(tree).find(
       (node) => node.type === "Button" && textContent(node) === "open",
     );

@@ -16,14 +16,14 @@ import { RouteSkeletonFrame } from "@/features/system/route-skeleton-frame";
 /** Sign-in and sign-up while their form controllers mount. */
 export function AuthRouteSkeleton(): React.JSX.Element {
   return <RouteSkeletonFrame className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-background px-5 py-12 sm:px-8">
-    <div className="flex w-full max-w-[430px] flex-col gap-5">
-      <Skeleton className="h-5 w-24" />
-      <div className="space-y-2"><Skeleton className="h-9 w-56" /><Skeleton className="h-4 w-full max-w-sm" /></div>
-      <div className="space-y-4">
+    <div className="w-full max-w-[27.5rem] rounded-lg border bg-card shadow-surface">
+      <div className="space-y-2.5 p-6 sm:p-8"><Skeleton className="h-9 w-48 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" /></div>
+      <div className="mx-6 ui-rule sm:mx-8" />
+      <div className="space-y-5 p-6 sm:p-8">
         {[0, 1].map((index) => <div key={index} className="space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-10 w-full" /></div>)}
         <Skeleton className="h-10 w-full" />
+        <div className="flex flex-wrap justify-between gap-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-4 w-28" /></div>
       </div>
-      <Skeleton className="mx-auto h-3 w-full max-w-[48ch]" />
     </div>
   </RouteSkeletonFrame>;
 }
@@ -31,11 +31,15 @@ export function AuthRouteSkeleton(): React.JSX.Element {
 /** Recovery and email-verification cards before their request state resolves. */
 export function RecoveryRouteSkeleton(): React.JSX.Element {
   return <RouteSkeletonFrame className="flex min-h-[calc(100dvh-4rem)] items-start justify-center bg-background px-5 py-10 sm:px-8 sm:py-14">
-    <div className="flex w-full max-w-[440px] flex-col gap-8">
-      <Skeleton className="h-5 w-24" />
-      <div className="space-y-2"><Skeleton className="h-9 w-64 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" /></div>
-      <div className="space-y-4"><div className="space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-10 w-full" /></div><Skeleton className="h-16 w-full rounded-lg" /><Skeleton className="h-10 w-full" /></div>
-      <Skeleton className="h-4 w-40" />
+    <div className="w-full max-w-[27.5rem] rounded-lg border bg-card shadow-surface">
+      <div className="space-y-2.5 p-6 sm:p-8"><Skeleton className="h-9 w-64 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" /></div>
+      <div className="mx-6 ui-rule sm:mx-8" />
+      <div className="space-y-5 p-6 sm:p-8">
+        <div className="space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-10 w-full" /></div>
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-4 w-40" />
+      </div>
     </div>
   </RouteSkeletonFrame>;
 }
@@ -43,10 +47,14 @@ export function RecoveryRouteSkeleton(): React.JSX.Element {
 /** The two-factor challenge while its form controller mounts. */
 export function TwoFactorRouteSkeleton(): React.JSX.Element {
   return <RouteSkeletonFrame className="flex min-h-[calc(100dvh-4rem)] items-start justify-center bg-background px-5 py-10 sm:px-8 sm:py-14">
-    <div className="flex w-full max-w-[440px] flex-col gap-8">
-      <Skeleton className="h-5 w-24" />
-      <div className="space-y-3"><Skeleton className="h-5 w-32 rounded-full" /><Skeleton className="h-9 w-56" /><Skeleton className="h-4 w-full max-w-sm" /></div>
-      <div className="space-y-5"><div className="space-y-2"><Skeleton className="h-4 w-28" /><div className="flex gap-2">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-12 w-12" />)}</div></div><Skeleton className="h-10 w-full" /><Skeleton className="h-9 w-40" /></div>
+    <div className="w-full max-w-[27.5rem] rounded-lg border bg-card shadow-surface">
+      <div className="space-y-3 p-6 sm:p-8"><Skeleton className="h-5 w-32 rounded-full" /><Skeleton className="h-9 w-56 max-w-full" /><Skeleton className="h-4 w-full max-w-sm" /></div>
+      <div className="mx-6 ui-rule sm:mx-8" />
+      <div className="space-y-5 p-6 sm:p-8">
+        <div className="space-y-2"><Skeleton className="h-4 w-28" /><div className="flex gap-2">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-12 w-12" />)}</div></div>
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-9 w-40" />
+      </div>
     </div>
   </RouteSkeletonFrame>;
 }

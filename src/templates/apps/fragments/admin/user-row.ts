@@ -5,17 +5,27 @@ function userRowContent(): string {
   return `"use client";
 
 import type * as React from "react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
-import {
-  UserRowConfirmationDialog,
-} from "./user-row-confirmation";
+import { UserRowConfirmationDialog } from "./user-row-confirmation";
 import type { AdminUsersTranslate } from "../translations";
 import type { AdminUserActionOptions, useAdminUserAction } from "../use-admin-user-action";
 
 export interface UserRowProps extends Pick<AdminUserActionOptions, "user" | "rolePending" | "banPending">, ReturnType<typeof useAdminUserAction> {
   translate: AdminUsersTranslate;
+}
+
+function isAdminRole(role: string): boolean {
+  return role === "admin" || role === "superAdmin";
+}
+
+function initials(name: string | null, email: string): string {
+  const source = name?.trim() || email;
+  const words = source.split(/\\s+/).filter(Boolean);
+  if (words.length > 1) return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
+  return source.slice(0, 2).toUpperCase();
 }
 
 export function UserRow({
@@ -31,23 +41,32 @@ export function UserRow({
   confirmAction,
   translate,
 }: UserRowProps): React.JSX.Element {
-
   return (
     <>
       <TableRow>
-        <TableCell>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate font-medium">{user.name ?? user.email}</span>
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+        <TableCell className="min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar className="size-8 border-border/70">
+              <AvatarFallback className="bg-muted/60 font-mono text-[0.625rem] tracking-[0.04em] text-muted-foreground">
+                {initials(user.name, user.email)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium leading-5">{user.name ?? <bdi>{user.email}</bdi>}</span>
+              <span className="truncate text-[0.8125rem] leading-5 text-muted-foreground">
+                {user.name ? <bdi>{user.email}</bdi> : translate("native.unnamedUser")}
+              </span>
+            </div>
           </div>
         </TableCell>
         <TableCell>
-          <Badge variant="secondary">
-            {translate(user.role === "admin" ? "roles.admin" : "roles.user")}
+          <Badge variant={isAdminRole(user.role) ? "default" : "outline"}>
+            {translate(isAdminRole(user.role) ? "roles.admin" : "roles.user")}
           </Badge>
         </TableCell>
         <TableCell>
-          <Badge variant={user.banned ? "destructive" : "outline"}>
+          <Badge variant={user.banned ? "destructive" : "success"}>
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
             {translate(user.banned ? "status.suspended" : "status.active")}
           </Badge>
         </TableCell>
@@ -60,23 +79,25 @@ export function UserRow({
               type="button"
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               disabled={!canManage || rolePending || banPending}
+              aria-busy={rolePending}
+              aria-label={isAdminRole(user.role) ? translate("actions.demote") : translate("actions.promote")}
               onClick={chooseRole}
             >
-              {rolePending
-                ? translate("actions.updating")
-                : translate(user.role === "admin" ? "actions.demote" : "actions.promote")}
+              {rolePending ? translate("actions.updating") : translate(isAdminRole(user.role) ? "actions.demote" : "actions.promote")}
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               disabled={!canManage || rolePending || banPending}
+              aria-busy={banPending}
+              aria-label={user.banned ? translate("actions.restore") : translate("actions.suspend")}
               onClick={chooseBan}
             >
-              {banPending
-                ? translate("actions.updating")
-                : translate(user.banned ? "actions.restore" : "actions.suspend")}
+              {banPending ? translate("actions.updating") : translate(user.banned ? "actions.restore" : "actions.suspend")}
             </Button>
           </div>
         </TableCell>
@@ -134,10 +155,10 @@ export function UserRowConfirmationDialog({
   translate,
 }: UserRowConfirmationDialogProps): React.JSX.Element {
   const changingRole = confirmation === "role";
-  const nextRole = user.role === "admin" ? "user" : "admin";
+  const nextRole = isAdminRole(user.role) ? "user" : "admin";
   return (
     <AlertDialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !pending) onCancel(); }}>
-      <AlertDialogContent>
+      <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>
             {changingRole
@@ -152,11 +173,11 @@ export function UserRowConfirmationDialog({
                 })
               : translate(user.banned ? "dialogs.restoreDescription" : "dialogs.suspendDescription", {
                   email: user.email,
-                  role: translate(user.role === "admin" ? "roles.admin" : "roles.user"),
+                  role: translate(isAdminRole(user.role) ? "roles.admin" : "roles.user"),
                 })}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter className="gap-2 pt-2">
           <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
             {translate("dialogs.cancel")}
           </Button>

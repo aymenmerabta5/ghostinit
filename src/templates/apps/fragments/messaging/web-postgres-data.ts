@@ -1,52 +1,47 @@
 type Router = "next" | "tanstack";
 
-export function messagingWebQueriesContent(router: Router): string {
-  const scoped = router === "tanstack";
-  const conversationsKey = scoped
-    ? "messagingConversationsQueryKey(scope)"
-    : 'orpc.messaging.listConversations.key({ type: "query" })';
-  const messagesKey = scoped
-    ? 'authScopedQueryKey(scope, orpc.messaging.listMessages.key({ type: "query" }))'
-    : 'orpc.messaging.listMessages.key({ type: "query" })';
+export function messagingWebQueriesContent(_router: Router): string {
   return `import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "@/lib/orpc";
 import { subscribeRealtime, type MessagingRealtimeEvent } from "@/lib/realtime";
-${scoped ? 'import { authScopedQueryKey, currentQueryAuthScope, messagingConversationsQueryKey } from "@/lib/query-client";' : ""}
+import { authScopedQueryKey, currentQueryAuthScope, messagingConversationsQueryKey } from "@/lib/query-client";
 import { toConversation, toMessage } from "./model";
 
 export function useConversations() {
-  ${scoped ? "const queryClient = useQueryClient();\n  const scope = currentQueryAuthScope(queryClient);" : ""}
+  const queryClient = useQueryClient();
+  const scope = currentQueryAuthScope(queryClient);
   const options = orpc.messaging.listConversations.queryOptions({ select: (data) => data.conversations.flatMap(value => toConversation(value) ?? []) });
-  return useQuery(${scoped ? '{ ...options, queryKey: scope ? messagingConversationsQueryKey(scope) : ["auth", "anonymous", "messaging", "conversations"], enabled: Boolean(scope) && typeof window !== "undefined" }' : "options"});
+  return useQuery({ ...options, queryKey: scope ? messagingConversationsQueryKey(scope) : ["auth", "anonymous", "messaging", "conversations"], enabled: Boolean(scope) && typeof window !== "undefined" });
 }
 
 export function useMessageQuery(conversationId: string) {
-  ${scoped ? "const queryClient = useQueryClient();\n  const scope = currentQueryAuthScope(queryClient);" : ""}
+  const queryClient = useQueryClient();
+  const scope = currentQueryAuthScope(queryClient);
   const options = orpc.messaging.listMessages.queryOptions({ input: { conversationId, limit: 50 }, select: (data) => data.messages.flatMap(value => toMessage(value) ?? []) });
-  const query = useQuery({ ...options, ${scoped ? 'queryKey: scope ? authScopedQueryKey(scope, options.queryKey) : ["auth", "anonymous", ...options.queryKey],' : ""} enabled: ${scoped ? 'Boolean(scope) && typeof window !== "undefined" && ' : ""}conversationId.length > 0 });
-  return { data: query.data, isPending: query.isPending, error: query.error, isFetching: query.isFetching, refetch: query.refetch, canSubscribe: ${scoped ? "Boolean(scope)" : "true"} };
+  const query = useQuery({ ...options, queryKey: scope ? authScopedQueryKey(scope, options.queryKey) : ["auth", "anonymous", ...options.queryKey], enabled: Boolean(scope) && typeof window !== "undefined" && conversationId.length > 0 });
+  return { data: query.data, isPending: query.isPending, error: query.error, isFetching: query.isFetching, refetch: query.refetch, canSubscribe: Boolean(scope) };
 }
 
 export function useInvalidateMessaging() {
   const queryClient = useQueryClient();
-  ${scoped ? "const scope = currentQueryAuthScope(queryClient);" : ""}
+  const scope = currentQueryAuthScope(queryClient);
   return useCallback(async () => {
-    ${scoped ? "if (!scope) return;" : ""}
+    if (!scope) return;
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ${messagesKey} }),
-      queryClient.invalidateQueries({ queryKey: ${conversationsKey} }),
+      queryClient.invalidateQueries({ queryKey: authScopedQueryKey(scope, orpc.messaging.listMessages.key({ type: "query" })) }),
+      queryClient.invalidateQueries({ queryKey: messagingConversationsQueryKey(scope) }),
     ]);
-  }, [queryClient${scoped ? ", scope" : ""}]);
+  }, [queryClient, scope]);
 }
 
 export function useInvalidateConversations() {
   const queryClient = useQueryClient();
-  ${scoped ? "const scope = currentQueryAuthScope(queryClient);" : ""}
+  const scope = currentQueryAuthScope(queryClient);
   return useCallback(async () => {
-    ${scoped ? "if (!scope) return;" : ""}
-    await queryClient.invalidateQueries({ queryKey: ${conversationsKey} });
-  }, [queryClient${scoped ? ", scope" : ""}]);
+    if (!scope) return;
+    await queryClient.invalidateQueries({ queryKey: messagingConversationsQueryKey(scope) });
+  }, [queryClient, scope]);
 }
 
 export function subscribeConversation(conversationId: string, listener: (event: MessagingRealtimeEvent) => void): () => void {

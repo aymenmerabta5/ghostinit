@@ -28,7 +28,9 @@ export async function createChargilyPaymentLink(
     locale: (input.locale as "ar" | "en" | "fr" | undefined) ?? "en",
     pass_fees_to_customer: input.passFeesToCustomer,
     collect_shipping_address: input.collectShippingAddress,
-    metadata: input.metadata as Record<string, unknown> | undefined,
+    // Ownership metadata is the only way a later webhook can attribute the
+    // payment back to an actor. Callers must pass userId when they know it.
+    metadata: { provider: "chargily", ...input.metadata },
   });
 }
 

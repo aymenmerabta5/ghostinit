@@ -55,7 +55,8 @@ describe("runtime dependency graph", () => {
         { id: "directive-client", directives: ["use client"] },
         { id: "near-client", directives: ["use client "] },
         { id: "mobile", file: "apps/mobile/src/App.tsx" },
-        { id: "expo", file: "expo/app/index.tsx" },
+        { id: "expo", file: "apps/expo/app/index.tsx" },
+        { id: "nested-mobile", file: "packages/design/mobile/src/index.ts" },
         { id: "renderer", file: "apps/desktop/src/renderer/App.tsx" },
         { id: "directive-server", directives: new Set(["use server"]) },
         { id: "server-path", file: "src/server/handler.ts" },
@@ -149,6 +150,23 @@ describe("runtime dependency graph", () => {
 
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]?.trace).toEqual(["client", "alpha", "server"]);
+  });
+
+  test("does not report a node as tainted by itself when it is both client and server seed", () => {
+    const nodes = [
+      // "use client" under a server segment: both a client and a server seed.
+      { id: "client-server", file: "src/server/widget.tsx", directives: ["use client"] },
+      { id: "server", file: "src/server/secrets.ts" },
+    ];
+    const selfOnly = analyzeRuntimeGraph(nodes.slice(0, 1), []);
+    expect(selfOnly.clientSeeds).toEqual(["client-server"]);
+    expect(selfOnly.serverSeeds).toEqual(["client-server"]);
+    expect(selfOnly.findings).toEqual([]);
+
+    const reachable = analyzeRuntimeGraph(nodes, [
+      { from: "client-server", to: "server", kind: "import", typeOnly: false },
+    ]);
+    expect(reachable.findings.map(({ trace }) => trace)).toEqual([["client-server", "server"]]);
   });
 
   test("does not propagate through type-only or explicitly non-runtime edges", () => {

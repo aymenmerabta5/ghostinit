@@ -21,11 +21,16 @@ export function resolvePaddleCheckoutPage(input: {
   transactionId?: string; successUrl?: string; cancelUrl?: string;
 }): PaddleCheckoutPageData {
   if (!input.transactionId || input.transactionId.length !== 30 || !/^txn_[a-z0-9]{26}$/.test(input.transactionId) || (input.successUrl?.length ?? 0) > 4096 || (input.cancelUrl?.length ?? 0) > 4096) return { state: "invalid" };
-  const origin = process.env.BETTER_AUTH_URL ?? process.env.SITE_URL;
-  if (!origin) return { state: "invalid" };
+  // Only the origins the redirect validator trusts may produce default return
+  // URLs. SITE_URL is deliberately not trusted there, so falling back to it
+  // silently turned an otherwise valid native checkout into an invalid page.
+  const origin = [process.env.BETTER_AUTH_URL, process.env.NEXT_PUBLIC_APP_URL, process.env.VITE_APP_URL].find((value) => typeof value === "string" && value.trim() && !value.startsWith("REPLACE_WITH"));
+  const successTarget = input.successUrl ?? (origin ? new URL("/billing/success", origin).toString() : undefined);
+  const cancelTarget = input.cancelUrl ?? (origin ? new URL("/billing/cancel", origin).toString() : undefined);
+  if (!successTarget || !cancelTarget) return { state: "invalid" };
   try {
-    const success = validateBillingRedirectUrl(input.successUrl ?? new URL("/billing/success", origin).toString(), "Checkout return", (key) => process.env[key]);
-    const cancel = validateBillingRedirectUrl(input.cancelUrl ?? new URL("/billing/cancel", origin).toString(), "Checkout cancellation", (key) => process.env[key]);
+    const success = validateBillingRedirectUrl(successTarget, "Checkout return", (key) => process.env[key]);
+    const cancel = validateBillingRedirectUrl(cancelTarget, "Checkout cancellation", (key) => process.env[key]);
     if (!success.ok || !cancel.ok) return { state: "invalid" };
     return { state: "ready", options: {
       transactionId: input.transactionId, successUrl: success.value, cancelUrl: cancel.value,

@@ -314,7 +314,11 @@ try { main(); } catch (error) {
 `;
 }
 
-function checkNavigationImportsContent(): string {
+function checkNavigationImportsContent(hasAuth = true): string {
+  // The proxy only redirects protected paths to sign-in when auth is generated.
+  const proxyAuthCheck = hasAuth
+    ? `      requireText(proxy,'new URL("/auth/sign-in", request.url)',"Next proxy",violations);\n`
+    : "";
   return `#!/usr/bin/env bun
 const fs=require("node:fs"), path=require("node:path");
 const {parseOwned,jsxOpenings,jsxName,jsxAttributeString}=require("./lib/oxc.cjs");
@@ -384,8 +388,10 @@ function main(){
     const files=list(root); for(const file of files) parseOwned(file,read(file)); const combined=files.map(read).join("\\n");
     const nextRequest=path.join(root,"i18n","request.ts");
     const tanstackRuntime=path.join(root,"lib","i18n.ts");
-    const hasNext=fs.existsSync(nextRequest); const hasTanstack=fs.existsSync(tanstackRuntime);
-    if(hasNext&&hasTanstack) violations.push(root+" mixes Next and TanStack i18n runtimes");
+    // Expo and desktop emit the platform runtime as lib/i18n.tsx; TanStack uses lib/i18n.ts.
+    const platformRuntime=path.join(root,"lib","i18n.tsx");
+    const hasNext=fs.existsSync(nextRequest); const hasTanstack=fs.existsSync(tanstackRuntime); const hasPlatform=fs.existsSync(platformRuntime);
+    if(hasNext&&(hasTanstack||hasPlatform)) violations.push(root+" mixes Next and framework i18n runtimes");
     if(hasNext){
       const layout=read(path.join(root,"app","layout.tsx"));
       const routing=read(path.join(root,"i18n","routing.ts"));
@@ -399,7 +405,7 @@ function main(){
       for(const token of ["localeCookieName","router.refresh","<Select","<SelectGroup>"]) requireText(switcher,token,"Next locale switcher",violations);
       checkHeader(header,root,layout,violations);
       if(proxy.includes("next-intl/middleware")||proxy.includes("[locale]")) violations.push("Next proxy must keep non-prefixed routes and avoid locale middleware");
-      requireText(proxy,'new URL("/auth/sign-in", request.url)',"Next proxy",violations);
+${proxyAuthCheck}
       if(combined.includes('from "@/lib/i18n"')) violations.push("Next source imports the TanStack i18n runtime");
       checkCatalogs(root,violations);
     } else if(hasTanstack){
@@ -416,6 +422,10 @@ function main(){
       checkHeader(header,root,rootRoute,violations);
       if(combined.includes("next-intl")) violations.push("TanStack source must never import next-intl");
       checkCatalogs(root,violations);
+    } else if(hasPlatform){
+      // Expo/desktop own the platform i18n runtime (lib/i18n.tsx); their providers
+      // are validated by the app checks, so only cross-runtime leakage applies here.
+      if(combined.includes("next-intl")) violations.push("Expo/desktop source must never import next-intl");
     } else if(combined.includes('from "next-intl')||combined.includes('from "@/lib/i18n"')){
       violations.push(root+" leaks an i18n runtime while the capability is disabled");
     }
@@ -534,7 +544,12 @@ main();
 `;
 }
 
-export function lintScriptFiles(): TemplateFile[] {
+export interface LintScriptOptions {
+  /** The Next proxy only owns the sign-in redirect when auth is generated. */
+  readonly auth?: boolean;
+}
+
+export function lintScriptFiles(options: LintScriptOptions = {}): TemplateFile[] {
   return [
     testEnvironmentFile(),
     ...frontendOwnershipLintFiles(),
@@ -542,7 +557,10 @@ export function lintScriptFiles(): TemplateFile[] {
     file("scripts/check-server-only.cjs", checkServerOnlyContent()),
     file("scripts/check-import-aliases.cjs", checkImportAliasesContent()),
     file("scripts/check-next-parity.cjs", checkNextParityContent()),
-    file("scripts/check-navigation-imports.cjs", checkNavigationImportsContent()),
+    file(
+      "scripts/check-navigation-imports.cjs",
+      checkNavigationImportsContent(options.auth ?? true),
+    ),
     file("scripts/check-rtl-logical.cjs", checkRtlLogicalContent()),
     file("scripts/check-animation-imports.cjs", checkAnimationImportsContent()),
     file("scripts/lib/oxc.cjs", oxcContent()),

@@ -107,7 +107,12 @@ export async function securityLeaseContent(root: string, owner: LockOwner): Prom
   const source = await new FsTransaction(root).readText(".ghostinit.lock");
   if (source === undefined) throw new LockError("Dependency security lost its project lease");
   const value = record(parseJson(source, "project lease"), "project lease");
-  if (value.token !== owner.token || value.pid !== owner.pid || value.startTime !== owner.startTime)
+  if (
+    value.token !== owner.token ||
+    value.pid !== owner.pid ||
+    value.startTime !== owner.startTime ||
+    (value.host ?? null) !== (owner.host ?? null)
+  )
     throw new LockError("Dependency security no longer owns its project lease");
   return source;
 }

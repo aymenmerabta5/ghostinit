@@ -58,7 +58,7 @@ ${hasManual ? 'import { ManualBillingPanel } from "@/features/manual-payments/sc
 ${providersConst}${dataComponent}export default function BillingPage(): React.JSX.Element {
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <div className="flex min-w-0 flex-col gap-7">
+      <div className="ui-stagger flex min-w-0 flex-col gap-10 sm:gap-14">
         <BillingHeader />
         ${body}
         ${hasManual ? "<ManualBillingPanel />" : ""}

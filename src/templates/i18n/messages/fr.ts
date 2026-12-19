@@ -349,7 +349,7 @@ export const FR_MESSAGES = {
     signInDescription:
       "L’agent durable est accessible uniquement par la frontière applicative authentifiée.",
     signIn: "Se connecter",
-    title: "Agent durable Agent",
+    title: "Agent durable",
     mobileDescription:
       "Les messages passent par la façade /api/agent de l’application ; le client mobile ne reçoit jamais les identifiants Agent.",
     desktopDescription:

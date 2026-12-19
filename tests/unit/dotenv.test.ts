@@ -6,6 +6,7 @@ import {
   isRuntimeDotenvFileName,
   parseDotenvAssignments,
   parseDotenvLine,
+  replaceEffectiveDotenvAssignment,
 } from "../../src/lib/dotenv";
 
 describe("dotenv semantic comparison", () => {
@@ -29,6 +30,26 @@ describe("dotenv semantic comparison", () => {
     expect(parseDotenvLine("export TOKEN='quoted value' # comment")).toEqual({
       key: "TOKEN",
       value: "quoted value",
+    });
+  });
+
+  test("replaces the assignment the parser reads when a key is duplicated", () => {
+    const content = "A=first\nB=2\nexport A=last # comment\n";
+    const result = replaceEffectiveDotenvAssignment(content, "A", "new");
+    expect(result.replaced).toBe(true);
+    expect(result.content).toBe("A=first\nB=2\nA=new\n");
+    expect(parseDotenvAssignments(result.content).get("A")).toBe("new");
+    // Earlier assignments stay byte-identical: only the effective one changes.
+    expect(result.content.startsWith("A=first\nB=2\n")).toBe(true);
+  });
+
+  test("preserves CRLF endings and reports a missing field", () => {
+    expect(replaceEffectiveDotenvAssignment("A=1\r\nB=2\r\n", "A", "x").content).toBe(
+      "A=x\r\nB=2\r\n",
+    );
+    expect(replaceEffectiveDotenvAssignment("B=1\n", "A", "x")).toEqual({
+      content: "B=1\n",
+      replaced: false,
     });
   });
 

@@ -42,6 +42,12 @@ test("Bun-only release prepares, verifies, and digests one exact tarball without
   expect(source).toContain('"--destination"');
   expect(source).not.toContain('"--filename"');
   expect(source).toContain("GHOSTINIT_PACKED_TARBALL: tarball");
+  // The pre-build clean-tree check is repeated after the build, because the
+  // build rewrites tracked embedded sources, and the dry-run pack list is
+  // checked against HEAD so an ignored-but-packed path cannot slip through.
+  expect(source).toContain('requireCommittedTree("after the build")');
+  expect(source).toContain("requirePackedContentIsCommitted()");
+  expect(source).toContain('"pm", "pack", "--dry-run", "--ignore-scripts"');
   expect(source).toContain("const digestBefore = sha256(tarball)");
   expect(source).toContain("const digestAfter = sha256(tarball)");
   expect(source).toContain("if (digestAfter !== digestBefore)");

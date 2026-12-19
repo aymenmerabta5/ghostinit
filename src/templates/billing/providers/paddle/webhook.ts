@@ -2,7 +2,7 @@
  * Paddle webhook verification — raw body string + paddle-signature.
  */
 import type { VerifyWebhookInput, VerifyWebhookOutput, BillingEvent } from "../interface.js";
-import { getPaddleClient, getEnv, type PaddleConfig } from "./client.js";
+import { getPaddleWebhookVerifier, getEnv, type PaddleConfig } from "./client.js";
 import { createHash } from "node:crypto";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -22,7 +22,7 @@ export async function verifyPaddleWebhook(
   if (!signature) return { valid: false, error: "Missing paddle-signature header" };
 
   try {
-    const paddle = await getPaddleClient(paddleConfig);
+    const paddle = await getPaddleWebhookVerifier(paddleConfig);
     const event = await paddle.webhooks.unmarshal(rawBodyString, secret, signature);
     if (!isRecord(event)) {
       return { valid: false, error: "Paddle webhook unmarshal returned an invalid event" };

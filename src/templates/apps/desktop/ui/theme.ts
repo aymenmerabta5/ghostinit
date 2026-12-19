@@ -156,13 +156,13 @@ ${i18n.hookLine}
     <Button
       type="button"
       size="icon"
-      variant="outline"
+      variant="ghost"
       onClick={toggle}
       aria-label={${switchLabel}}
       className="relative"
     >
-      <Sun aria-hidden className="rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon aria-hidden className="absolute rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <Sun aria-hidden className="rotate-0 scale-100 transition-transform duration-200 motion-reduce:transition-none dark:-rotate-90 dark:scale-0" />
+      <Moon aria-hidden className="absolute rotate-90 scale-0 transition-transform duration-200 motion-reduce:transition-none dark:rotate-0 dark:scale-100" />
       <span className="sr-only">${i18n.child("toggle", "Toggle theme")}</span>
     </Button>
   );

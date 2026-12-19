@@ -41,7 +41,7 @@ export function desktopProvidersContent(
   if (capabilities.hasAuth) {
     providerTree = `<QueryAuthCacheBoundary queryClient={queryClient}>${providerTree}</QueryAuthCacheBoundary>`;
   }
-  providerTree = `<ThemeProvider>${providerTree}${capabilities.hasAuth ? "<Toaster />" : ""}</ThemeProvider>`;
+  providerTree = `<ThemeProvider>${providerTree}${capabilities.hasAuth ? '<Toaster position="bottom-right" closeButton />' : ""}</ThemeProvider>`;
   if (hasQueries) {
     providerTree = `<QueryClientProvider client={queryClient}>\n        ${providerTree}\n      </QueryClientProvider>`;
   }

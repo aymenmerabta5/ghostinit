@@ -7,7 +7,7 @@ export function Separator({ className, orientation = "horizontal", ...props }: R
   return (
     <View
       className={cn(
-        "bg-border shrink-0",
+        "bg-border/70 shrink-0",
         orientation === "horizontal" ? "h-px w-full" : "h-full w-px",
         className
       )}

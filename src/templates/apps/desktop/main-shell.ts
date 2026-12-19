@@ -18,7 +18,7 @@ export function desktopMainShellContent(options: DesktopMainShellOptions): strin
     i18nSetting,
     hasConvex,
   } = options;
-  return `import { app, BrowserWindow, ipcMain${authImport}, shell, dialog, session, type IpcMainInvokeEvent } from "electron";
+  return `import { app, BrowserWindow, ipcMain, nativeTheme${authImport}, shell, dialog, session, type IpcMainInvokeEvent } from "electron";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Store, { type Schema } from "electron-store";
@@ -33,6 +33,7 @@ ${apiTransportImport}
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const { autoUpdater } = electronUpdater;
+declare const __GHOSTINIT_VITE_POSTHOG_HOST__: string | undefined;
 type ClientSettingValue = string | number | boolean | null;
 type DesktopClientSettings = {
   theme?: "light" | "dark";
@@ -118,12 +119,43 @@ function desktopCsp(): string {
   const wsProtocol = origin.protocol === "https:" ? "wss:" : "ws:";
   const connections = [origin.origin, \`\${wsProtocol}//\${origin.host}\`];
 ${hasConvex ? '  connections.push(convexUrl, "wss://" + new URL(convexUrl).host);' : ""}
+  // Vite dev serves the renderer from a loopback origin and drives HMR over a WebSocket.
+  const devUrl = typeof devRendererUrl === "undefined" ? null : devRendererUrl;
+  if (devUrl) {
+    connections.push(
+      devUrl.origin,
+      \`\${devUrl.protocol === "https:" ? "wss:" : "ws:"}//\${devUrl.host}\`,
+    );
+  }
+  // A relative PostHog path ("/ingest") is same-origin; only an absolute external host needs CSP.
+  const posthogHost =
+    typeof __GHOSTINIT_VITE_POSTHOG_HOST__ === "string"
+      ? __GHOSTINIT_VITE_POSTHOG_HOST__.trim()
+      : "";
+  if (posthogHost && !posthogHost.startsWith("/")) {
+    try {
+      const posthog = new URL(posthogHost);
+      const loopback =
+        posthog.hostname === "localhost" ||
+        posthog.hostname === "127.0.0.1" ||
+        posthog.hostname === "[::1]";
+      if (posthog.protocol === "https:" || (posthog.protocol === "http:" && loopback)) {
+        connections.push(posthog.origin);
+      }
+    } catch {
+      // A malformed host is rejected by the renderer analytics adapter; keep the CSP strict.
+    }
+  }
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    // Vite injects the React Refresh preamble as an inline module in development only.
+    devUrl ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
     \`connect-src 'self' \${connections.join(" ")}\`,
   ].join("; ");
 }
@@ -152,12 +184,20 @@ function responseHeadersWithDesktopCsp(
 }
 
 function createWindow() {
+  const savedTheme = desktopStore().get("clientSettings")?.theme;
+  const windowBackground =
+    (savedTheme ?? (nativeTheme.shouldUseDarkColors ? "dark" : "light")) === "dark"
+      ? "#11151C"
+      : "#F6F7F9";
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 960,
+    minHeight: 640,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: "#11111b",
+    title: "GhostInit Desktop",
+    backgroundColor: windowBackground,
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       additionalArguments: [\`--ghostinit-desktop-api-url=\${encodeURIComponent(env.DESKTOP_API_URL)}\`${hasConvex ? ", `--ghostinit-desktop-convex-url=${encodeURIComponent(convexUrl)}`" : ""}],

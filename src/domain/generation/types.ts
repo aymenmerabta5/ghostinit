@@ -52,9 +52,12 @@ export interface PlannedFile extends Omit<PlannedFileInput, "provenance"> {
   readonly provenance: PlannedFileProvenance;
 }
 
+export const SECRET_DESTINATION_FORMATS = ["dotenv", "json-field"] as const;
+export type SecretDestinationFormat = (typeof SECRET_DESTINATION_FORMATS)[number];
+
 export interface SecretDestination {
   readonly physicalPath: string;
-  readonly format: "dotenv" | "json-field";
+  readonly format: SecretDestinationFormat;
   readonly field: string;
 }
 

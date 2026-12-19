@@ -78,7 +78,7 @@ single compatibility entry point.
 ## Last Pre-Modernization Verification Record
 
 The 2026-08-30 root-runner verification completed with exit code 0 before the
-catalog modernization above. Regenerate the lock with Bun 1.4.0 and rerun the
+catalog modernization above. Regenerate the lock with Bun 1.4.5 and rerun the
 fixture gate before treating the new pins as verified:
 
 - Frozen install: 90 installs checked across 182 packages, no changes.

@@ -52,6 +52,38 @@ export function parseDotenvLine(line: string): DotenvField | undefined {
   return { key: first.value[0], value: first.value[1] };
 }
 
+/**
+ * Replace the assignment that actually takes effect for a dotenv field.
+ *
+ * parseDotenvAssignments keeps the LAST assignment of a duplicated key, so a
+ * plain first-match replace would rewrite a different value than the runtime
+ * reads: an operator's real secret could be overwritten while the placeholder
+ * that shadows it stayed effective. This replaces the same (last) occurrence
+ * and reports whether the field existed at all.
+ */
+export function replaceEffectiveDotenvAssignment(
+  content: string,
+  field: string,
+  value: string,
+): { content: string; replaced: boolean } {
+  const pattern = new RegExp(DOTENV_LINE.source, "gm");
+  let last: RegExpMatchArray | undefined;
+  for (const match of content.matchAll(pattern)) {
+    if (match[1] === field) last = match;
+  }
+  if (!last || last.index === undefined) return { content, replaced: false };
+  const start = last.index;
+  const end = start + last[0].length;
+  // The match's trailing whitespace (line ending, blank lines) is not part of
+  // the assignment: keep it byte-identical so replacing a value never rewrites
+  // the file's line endings.
+  const trailing = /\s*$/.exec(last[0])?.[0] ?? "";
+  return {
+    content: `${content.slice(0, start)}${field}=${value}${trailing}${content.slice(end)}`,
+    replaced: true,
+  };
+}
+
 export function canonicalDotenvFields(content: string): string {
   return JSON.stringify(
     [...parseDotenvAssignments(content)].sort(([left], [right]) => left.localeCompare(right)),

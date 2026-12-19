@@ -146,6 +146,34 @@ describe("architecture collection", () => {
     expect(findings).toEqual([]);
   });
 
+  test("covers root scripts/examples and app-level server/scripts/examples trees", async () => {
+    manifest("package.json", { name: "root" });
+    for (const path of [
+      "scripts/build.ts",
+      "scripts/lib/helper.cjs",
+      "examples/demo.ts",
+      "apps/web/server/transport/websocket-auth.ts",
+      "apps/web/scripts/start-development.mjs",
+      "apps/harness/examples/schedules/sync-check.ts",
+    ]) {
+      file(path);
+    }
+
+    const findings: ArchitectureFinding[] = [];
+    const packages = await discoverPackages(root, findings);
+    const files = await collectSourceFiles(root, packages, findings);
+
+    expect(relativeFiles(files)).toEqual([
+      "apps/harness/examples/schedules/sync-check.ts",
+      "apps/web/scripts/start-development.mjs",
+      "apps/web/server/transport/websocket-auth.ts",
+      "examples/demo.ts",
+      "scripts/build.ts",
+      "scripts/lib/helper.cjs",
+    ]);
+    expect(findings).toEqual([]);
+  });
+
   test("stops immediately with a blocker when the source-file budget is exhausted", async () => {
     manifest("package.json", { name: "root" });
     file("src/a.ts");

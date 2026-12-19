@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import { existsSync } from "node:fs";
-import { ExitCode, ConflictError, exitCodeName } from "../../lib/errors.js";
+import { ExitCode, ConflictError, CancelledError, exitCodeName } from "../../lib/errors.js";
 import { envelope, printJson } from "../../lib/json.js";
 import type { GlobalOptions } from "../types.js";
 import { validateProjectName } from "./validation.js";
 import { getIsInteractive, promptInteractive } from "./prompts.js";
-import { runProjectInstall } from "./installer.js";
+import { InstallerInterruptedError, runProjectInstall } from "./installer.js";
 import { resolveCreateConfig } from "./resolution.js";
 import { publicGenerationPlan } from "../../templates/default.js";
 import type {
@@ -69,6 +69,7 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
         ...(options.withApi ? ["api"] : []),
         ...(options.withEmail ? ["email"] : []),
         ...(options.withAnalytics ? ["analytics"] : []),
+        ...(cache !== "none" ? ["cache"] : []),
         ...(options.withAgent ? ["agent"] : []),
         ...(options.withI18n ? ["i18n"] : []),
         ...(options.withPdf ? ["pdf"] : []),
@@ -238,10 +239,31 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
   const effectiveCache = config.cache;
   const projectRoot = join(options.cwd, projectName);
 
-  if (!options.dryRun && existsSync(projectRoot) && !options.force) {
+  // A dry run must predict the real command. The destination guard applies to
+  // both, otherwise `create demo --dry-run` reports success where the real
+  // command exits CONFLICT_ERROR (18).
+  if (existsSync(projectRoot) && !options.force) {
     throw new ConflictError(`Target directory already exists: ${projectRoot}`);
   }
+  const destinationExisted = existsSync(projectRoot);
 
+  let installResult: Awaited<ReturnType<typeof runProjectInstall>>;
+  try {
+    installResult = await runProjectInstall({
+      projectName,
+      projectRoot,
+      desiredConfig,
+      resolvedConfig: resolvedProjectConfig,
+      options,
+      noInstall,
+      requireAbsentTarget: !options.force,
+    });
+  } catch (error) {
+    if (error instanceof InstallerInterruptedError) {
+      throw new CancelledError(`Project creation cancelled by ${error.signal}`);
+    }
+    throw error;
+  }
   const {
     filesWritten,
     installFailed,
@@ -250,15 +272,10 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
     isDryRun,
     plan,
     resolvedProjectConfig: installedProjectConfig,
-  } = await runProjectInstall({
-    projectName,
-    projectRoot,
-    desiredConfig,
-    resolvedConfig: resolvedProjectConfig,
-    options,
-    noInstall,
-    requireAbsentTarget: !options.force,
-  });
+    retained: installRetained,
+    discardedFiles,
+  } = installResult;
+  const retained = installRetained ?? true;
 
   if (isDryRun) {
     const previewFiles = (stagedFiles ?? []).slice(0, 100).map((f) => ({ ...f }));
@@ -321,8 +338,15 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
         exitCode: installFailed ? ExitCode.GENERATION_ERROR : ExitCode.OK,
         data: {
           projectName,
-          projectRoot,
-          filesWritten,
+          // A discarded candidate never publishes at an absent destination, but
+          // a pre-existing destination (forced init/create into a directory)
+          // still exists with the operator's files after the merge rollback.
+          projectRoot: retained || destinationExisted ? projectRoot : null,
+          projectRootExists: retained || destinationExisted,
+          filesWritten: retained ? filesWritten : 0,
+          discardedFiles: retained ? 0 : (discardedFiles ?? filesWritten),
+          retained,
+          discarded: !retained,
           installFailed,
           mode,
           framework,
@@ -352,7 +376,11 @@ export async function createCommand(args: string[], options: GlobalOptions): Pro
   } else if (!options.json) {
     if (installFailed) {
       options.logger.error(
-        `Project creation did not complete at ${projectRoot}. Review the installation or verification error before retrying.`,
+        retained
+          ? `Project creation did not complete at ${projectRoot}. Review the installation or verification error before retrying.`
+          : destinationExisted
+            ? `Project creation failed and the generated candidate was discarded; existing content at ${projectRoot} was left unchanged. Review the installation or verification error before retrying.`
+            : `Project creation failed and the generated candidate was discarded; ${projectRoot} was not created. Review the installation or verification error before retrying.`,
       );
     } else {
       options.logger.info(`Created ${projectName} with ${filesWritten} files at ${projectRoot}`);

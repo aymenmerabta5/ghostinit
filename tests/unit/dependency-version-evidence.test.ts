@@ -190,9 +190,16 @@ describe("dependency version audit evidence", () => {
       new Set(evidence.pins.map(({ package: name }) => name)).size,
     );
     expect(evidence.omissions.some(({ package: name }) => name === "@orpc/next")).toBe(true);
-    expect(evidence.nonNpm).toEqual([
-      expect.objectContaining({ scope: "postgresDocker.image", value: "postgres:18.6" }),
-    ]);
+    expect(evidence.nonNpm).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scope: "postgresDocker.image", value: "postgres:18.6" }),
+        expect.objectContaining({ scope: "eve.harnessModel", value: versions.eve.harnessModel }),
+        expect.objectContaining({
+          scope: "eve.harnessModelContextWindowTokens",
+          value: versions.eve.harnessModelContextWindowTokens,
+        }),
+      ]),
+    );
 
     const fixtureRoot = resolve(root, "tests/fixtures/compatibility");
     const lockfiles = [

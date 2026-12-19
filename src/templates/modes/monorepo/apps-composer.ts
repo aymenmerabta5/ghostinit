@@ -1,6 +1,5 @@
-// @allow-long 430: assembles app files plus the tsconfig path-alias matrix for every framework; the alias tables are data, and separating them from their consumer invites drift
 import type { TemplateFile } from "../../shared.js";
-import { file, packageJson } from "../../shared.js";
+import { file } from "../../shared.js";
 import {
   appsFiles as genAppsFiles,
   tanstackStartFiles as genTanstackFiles,
@@ -10,7 +9,7 @@ import { desktopCoreFiles } from "../../apps/desktop/index.js";
 import type { AddonInstallerMap, AppName, FrameworkName } from "../../../lib/addons.js";
 import { hasAddon } from "../../../lib/addons.js";
 import { integrateDesignSystemApplications, resolveDesignSystemApps } from "../../ui/index.js";
-import { NEXT_COMPILER_OPTIONS, NEXT_TYPE_INCLUDES } from "../../tooling/next-typescript.js";
+import { NEXT_TYPE_INCLUDES } from "../../tooling/next-typescript.js";
 
 function appFilesForFramework(
   runtime: "node" | "bun",
@@ -44,97 +43,6 @@ function typescriptConfigWithAliases(
     "@repo/config/vite": ["packages/config/src/vite.ts"],
     "@repo/config/expo": ["packages/config/src/expo.ts"],
   };
-  const explicitBasePaths: Record<string, string[]> = {
-    "@/*": ["./src/*"],
-    "@repo/*": ["packages/*/src", "tooling/*/src"],
-    "@repo/api": ["packages/api/src/index.ts"],
-    "@repo/api/*": ["packages/api/src/*"],
-    "@repo/analytics": ["packages/analytics/src/index.ts"],
-    "@repo/analytics/*": ["packages/analytics/src/*"],
-    "@repo/auth": ["packages/auth/src/index.ts"],
-    "@repo/auth/*": ["packages/auth/src/*"],
-    "@repo/billing": ["packages/billing/src/index.ts"],
-    "@repo/billing/*": ["packages/billing/src/*"],
-    ...configSourcePaths,
-    "@repo/contracts": ["packages/contracts/src/index.ts"],
-    "@repo/contracts/*": ["packages/contracts/src/*"],
-    "@repo/database": ["packages/database/src/index.ts"],
-    "@repo/database/*": ["packages/database/src/*"],
-    "@repo/email": ["packages/email/src/index.ts"],
-    "@repo/email/*": ["packages/email/src/*"],
-    "@repo/kernel": ["packages/kernel/src/index.ts"],
-    "@repo/modules": ["packages/modules/src/index.ts"],
-    "@repo/modules/*": ["packages/modules/src/*"],
-    "@repo/observability": ["packages/observability/src/index.ts"],
-    "@repo/observability/*": ["packages/observability/src/*"],
-    "@repo/realtime": ["packages/realtime/src/index.ts"],
-    "@repo/realtime/*": ["packages/realtime/src/*"],
-    "@repo/services": ["packages/services/src/index.ts"],
-    "@repo/services/*": ["packages/services/src/*"],
-    "@repo/storage": ["packages/storage/src/index.ts"],
-    "@repo/storage/*": ["packages/storage/src/*"],
-    "@repo/ui": ["packages/ui/src/index.ts"],
-    "@repo/ui/*": ["packages/ui/src/*"],
-    "@repo/testing": ["packages/testing/src/index.ts"],
-    "@repo/testing/*": ["packages/testing/src/*"],
-    "@repo/workflows": ["packages/workflows/src/index.ts"],
-    "@repo/workflows/*": ["packages/workflows/src/*"],
-  };
-
-  const explicitNextPaths: Record<string, string[]> = {
-    "@/*": ["./src/*"],
-    "@repo/*": ["packages/*/src", "tooling/*/src"],
-    "@repo/api": ["packages/api/src/index.ts"],
-    "@repo/analytics": ["packages/analytics/src/index.ts"],
-    "@repo/auth": ["packages/auth/src/index.ts"],
-    "@repo/auth/*": ["packages/auth/src/*"],
-    "@repo/billing": ["packages/billing/src/index.ts"],
-    "@repo/billing/*": ["packages/billing/src/*"],
-    ...configSourcePaths,
-    "@repo/contracts": ["packages/contracts/src/index.ts"],
-    "@repo/database": ["packages/database/src/index.ts"],
-    "@repo/database/*": ["packages/database/src/*"],
-    "@repo/email": ["packages/email/src/index.ts"],
-    "@repo/kernel": ["packages/kernel/src/index.ts"],
-    "@repo/modules": ["packages/modules/src/index.ts"],
-    "@repo/modules/*": ["packages/modules/src/*"],
-    "@repo/observability": ["packages/observability/src/index.ts"],
-    "@repo/realtime": ["packages/realtime/src/index.ts"],
-    "@repo/realtime/*": ["packages/realtime/src/*"],
-    "@repo/services": ["packages/services/src/index.ts"],
-    "@repo/services/*": ["packages/services/src/*"],
-    "@repo/storage": ["packages/storage/src/index.ts"],
-    "@repo/storage/*": ["packages/storage/src/*"],
-    "@repo/ui": ["packages/ui/src/index.ts"],
-    "@repo/ui/*": ["packages/ui/src/*"],
-    "@repo/testing": ["packages/testing/src/index.ts"],
-    "@repo/workflows": ["packages/workflows/src/index.ts"],
-  };
-
-  const explicitTanPaths: Record<string, string[]> = {
-    "~/*": ["./src/*"],
-    "@/*": ["./src/*"],
-    "@repo/*": ["packages/*/src"],
-    "@repo/api": ["packages/api/src/index.ts"],
-    "@repo/analytics": ["packages/analytics/src/index.ts"],
-    "@repo/auth": ["packages/auth/src/index.ts"],
-    "@repo/billing": ["packages/billing/src/index.ts"],
-    ...configSourcePaths,
-    "@repo/contracts": ["packages/contracts/src/index.ts"],
-    "@repo/database": ["packages/database/src/index.ts"],
-    "@repo/email": ["packages/email/src/index.ts"],
-    "@repo/kernel": ["packages/kernel/src/index.ts"],
-    "@repo/modules": ["packages/modules/src/index.ts"],
-    "@repo/observability": ["packages/observability/src/index.ts"],
-    "@repo/realtime": ["packages/realtime/src/index.ts"],
-    "@repo/services": ["packages/services/src/index.ts"],
-    "@repo/storage": ["packages/storage/src/index.ts"],
-    "@repo/ui": ["packages/ui/src/index.ts"],
-    "@repo/ui/*": ["packages/ui/src/*"],
-    "@repo/testing": ["packages/testing/src/index.ts"],
-    "@repo/workflows": ["packages/workflows/src/index.ts"],
-  };
-
   const explicitExpoPaths: Record<string, string[]> = {
     "@/*": ["./src/*"],
     "@repo/*": ["packages/*/src", "tooling/*/src"],
@@ -143,109 +51,10 @@ function typescriptConfigWithAliases(
     "@repo/ui/*": ["packages/ui/src/*"],
   };
 
-  const baseFiles: TemplateFile[] = [
-    file(
-      "packages/typescript-config/package.json",
-      packageJson({ name: "@repo/typescript-config", private: true, scripts: {} }),
-    ),
-    file(
-      "packages/typescript-config/base.json",
-      JSON.stringify(
-        {
-          compilerOptions: {
-            target: "ES2024",
-            module: "ESNext",
-            moduleResolution: "bundler",
-            lib: ["ES2024"],
-            strict: true,
-            esModuleInterop: true,
-            skipLibCheck: true,
-            forceConsistentCasingInFileNames: true,
-            resolveJsonModule: true,
-            declaration: true,
-            declarationMap: true,
-            sourceMap: true,
-            incremental: true,
-            composite: false,
-            paths: fromConfigPackage(explicitBasePaths),
-          },
-        },
-        null,
-        2,
-      ) + "\n",
-    ),
-    file(
-      "packages/typescript-config/nextjs.json",
-      JSON.stringify(
-        {
-          extends: "./base.json",
-          compilerOptions: {
-            ...NEXT_COMPILER_OPTIONS,
-            lib: ["ES2024", "DOM", "DOM.Iterable"],
-            declaration: false,
-            declarationMap: false,
-            incremental: true,
-            composite: false,
-            types: ["bun-types", "node"],
-            paths: fromConfigPackage(explicitNextPaths),
-          },
-        },
-        null,
-        2,
-      ) + "\n",
-    ),
-    file(
-      "packages/typescript-config/tanstack.json",
-      JSON.stringify(
-        {
-          extends: "./base.json",
-          compilerOptions: {
-            target: "ES2024",
-            module: "ESNext",
-            moduleResolution: "bundler",
-            jsx: "react-jsx",
-            lib: ["ES2024", "DOM", "DOM.Iterable"],
-            types: ["vite/client", "bun-types", "node"],
-            noEmit: true,
-            declaration: false,
-            declarationMap: false,
-            incremental: true,
-            composite: false,
-            verbatimModuleSyntax: false,
-            erasableSyntaxOnly: false,
-            paths: fromConfigPackage(explicitTanPaths),
-          },
-        },
-        null,
-        2,
-      ) + "\n",
-    ),
-    file(
-      "packages/typescript-config/react-library.json",
-      JSON.stringify(
-        {
-          extends: "./base.json",
-          compilerOptions: {
-            jsx: "react-jsx",
-            lib: ["ES2024", "DOM", "DOM.Iterable"],
-            noEmit: true,
-            declaration: false,
-            declarationMap: false,
-            incremental: true,
-            composite: false,
-            paths: fromConfigPackage({
-              "@/*": ["./src/*"],
-              "@repo/*": ["packages/*/src"],
-              ...configSourcePaths,
-              "@repo/ui": ["packages/ui/src/index.ts"],
-              "@repo/ui/*": ["packages/ui/src/*"],
-            }),
-          },
-        },
-        null,
-        2,
-      ) + "\n",
-    ),
+  const expoPresetFiles: TemplateFile[] = [
+    // Shared presets (base/nextjs/tanstack/react-library) are owned by the
+    // canonical tsConfigFiles emitter in packages/typescript-config. Expo's
+    // preset is app-specific and has no canonical counterpart yet.
     file(
       "packages/typescript-config/expo.json",
       JSON.stringify(
@@ -298,6 +107,7 @@ function typescriptConfigWithAliases(
                 "@repo/observability": ["../../packages/observability/src/index.ts"],
                 "@repo/realtime": ["../../packages/realtime/src/index.ts"],
                 "@repo/services": ["../../packages/services/src/index.ts"],
+                "@repo/services/application": ["../../packages/services/src/application/index.ts"],
                 "@repo/storage": ["../../packages/storage/src/index.ts"],
                 "@repo/ui": ["../../packages/ui/src/index.ts"],
                 "@repo/ui/*": ["../../packages/ui/src/*"],
@@ -349,6 +159,7 @@ function typescriptConfigWithAliases(
                 "@repo/realtime/*": ["../../packages/realtime/src/*"],
                 "@repo/services": ["../../packages/services/src/index.ts"],
                 "@repo/services/*": ["../../packages/services/src/*"],
+                "@repo/services/application": ["../../packages/services/src/application/index.ts"],
                 "@repo/storage": ["../../packages/storage/src/index.ts"],
                 "@repo/storage/*": ["../../packages/storage/src/*"],
                 "@repo/ui": ["../../packages/ui/src/index.ts"],
@@ -366,7 +177,7 @@ function typescriptConfigWithAliases(
       );
 
   const includeWeb = !apps || apps.includes("web");
-  return includeWeb ? [...baseFiles, webTsConfig] : baseFiles;
+  return includeWeb ? [...expoPresetFiles, webTsConfig] : expoPresetFiles;
 }
 
 export function appsComposerFiles(

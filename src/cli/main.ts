@@ -12,14 +12,49 @@ import { showHelp, printVersion, printHelpOutput } from "./help.js";
 import {
   findClosestCommand,
   getBoolean,
+  normalizeCommandLabel,
   validateRuntime,
   validateKind,
   validateCommandInvocation,
   rejectInvalid,
 } from "./validation.js";
-import { parseRawArgs, parseCreateSpecific, buildGlobalOptions } from "./args.js";
+import {
+  parseRawArgs,
+  parseCreateSpecific,
+  buildGlobalOptions,
+  isJsonRequested,
+  CLI_OPTIONS,
+} from "./args.js";
+import { describeCommandError } from "../commands/error-detail.js";
 
-export async function main(argv: string[]): Promise<ExitCodeType> {
+/**
+ * Recover the intended command from raw argv. `parseArgs` throws before it
+ * returns positionals, so a parse-error envelope would otherwise report
+ * "unknown" even when the user did supply a command (`create --bogus`).
+ * Options and the values of string-valued options are skipped.
+ */
+export function commandFromArgv(argv: string[]): string {
+  const args = argv.slice(2);
+  const stringOptions = new Set(
+    Object.entries(CLI_OPTIONS)
+      .filter(([, option]) => option.type === "string")
+      .map(([name]) => `--${name}`),
+  );
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === undefined) break;
+    if (arg === "--") return normalizeCommandLabel(args[i + 1]);
+    if (arg.startsWith("-")) {
+      const optionName = arg.includes("=") ? arg.slice(0, arg.indexOf("=")) : arg;
+      if (stringOptions.has(optionName) && !arg.includes("=")) i += 1;
+      continue;
+    }
+    return normalizeCommandLabel(arg);
+  }
+  return "unknown";
+}
+
+export async function main(argv: string[]): Promise<number> {
   // Successful create/init previews own a deterministic zero-duration
   // envelope and must not consult a clock before command dispatch.
   const start = argv.includes("--dry-run") ? 0 : Date.now();
@@ -38,6 +73,8 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
       if (getBoolean(values.version)) command = "version";
       else if (getBoolean(values.help) || getBoolean(values.h)) command = "help";
     }
+    // An empty positional must not leak into `meta.command` (schema minLength 1).
+    command = normalizeCommandLabel(command);
 
     jsonFlag = getBoolean(values.json);
     const quietFlag = getBoolean(values.quiet);
@@ -78,13 +115,15 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
       return rejectInvalid(message, command, jsonFlag, logger, start);
     }
 
-    if (getBoolean(values.version) || command === "version") {
-      printVersion(jsonFlag, start);
+    // Help wins over version: `ghostinit version --help` must explain the
+    // command instead of printing the version and dropping the request.
+    if (getBoolean(values.help) || getBoolean(values.h) || command === "help") {
+      printHelpOutput(jsonFlag, start);
       return ExitCode.OK;
     }
 
-    if (getBoolean(values.help) || getBoolean(values.h) || command === "help") {
-      printHelpOutput(jsonFlag, start);
+    if (getBoolean(values.version) || command === "version") {
+      printVersion(jsonFlag, start);
       return ExitCode.OK;
     }
 
@@ -119,36 +158,43 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
     let exitCode: number = ExitCode.OK;
     const registryEntry = COMMAND_REGISTRY.get(command as RealCommandName);
 
-    if (registryEntry?.handler) {
-      try {
-        exitCode = await registryEntry.handler(positionals.slice(1), globals);
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        const code =
-          err instanceof GhostinitError ? (err.code as ExitCodeType) : ExitCode.GENERAL_ERROR;
-        const codeLabel = exitCodeName(code);
-        if (globals.json) {
-          printJson(
-            envelope({
-              success: false,
-              exitCode: code,
-              error: {
-                message: err.message,
-                code: codeLabel,
-                ...(err instanceof GhostinitError && err.details ? { details: err.details } : {}),
-              },
-              command,
-              durationMs: durationMs(),
-            }),
-          );
-        } else {
-          logger.error(err.message);
-        }
-        return code;
+    if (!registryEntry?.handler) {
+      // A command that exists in the public surface but has no handler is a
+      // wiring bug. Never fall through to help with a success exit code.
+      throw new GhostinitError(
+        `Command '${command}' is declared in the CLI surface but has no registered handler`,
+        ExitCode.GENERAL_ERROR,
+      );
+    }
+
+    try {
+      exitCode = await registryEntry.handler(positionals.slice(1), globals);
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      const code =
+        err instanceof GhostinitError ? (err.code as ExitCodeType) : ExitCode.GENERAL_ERROR;
+      const codeLabel = exitCodeName(code);
+      // FsRollbackError carries the paths an operator must recover; flattening
+      // it to `message` would hide the only actionable part.
+      const message = describeCommandError(err);
+      if (globals.json) {
+        printJson(
+          envelope({
+            success: false,
+            exitCode: code,
+            error: {
+              message,
+              code: codeLabel,
+              ...(err instanceof GhostinitError && err.details ? { details: err.details } : {}),
+            },
+            command,
+            durationMs: durationMs(),
+          }),
+        );
+      } else {
+        logger.error(message);
       }
-    } else {
-      printHelpOutput(globals.json, start);
-      return ExitCode.OK;
+      return code;
     }
 
     return exitCode;
@@ -163,14 +209,14 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
     const effectiveJsonFlag =
       jsonFlag ||
       (values && getBoolean((values as Record<string, unknown>).json)) ||
-      argv.slice(2).includes("--json");
+      isJsonRequested(argv);
 
-    const effectiveCommand = positionals[0] ? String(positionals[0]) : "unknown";
+    const effectiveCommand = normalizeCommandLabel(positionals[0] ?? commandFromArgv(argv));
     const effectiveLogger =
       logger ?? new Logger({ json: effectiveJsonFlag, quiet: false, level: "info" });
+    const message = describeCommandError(err);
 
     if (isParseError) {
-      const message = err.message;
       if (effectiveJsonFlag) {
         printJson(
           envelope({
@@ -196,7 +242,7 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
           success: false,
           exitCode: code,
           error: {
-            message: err.message,
+            message,
             code: codeLabel,
             ...(err instanceof GhostinitError && err.details ? { details: err.details } : {}),
           },
@@ -205,7 +251,7 @@ export async function main(argv: string[]): Promise<ExitCodeType> {
         }),
       );
     } else {
-      effectiveLogger.error(err.message);
+      effectiveLogger.error(message);
     }
     return code;
   }

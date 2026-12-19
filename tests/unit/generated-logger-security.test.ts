@@ -65,4 +65,26 @@ describe("generated logger secret hygiene", () => {
       expect(output).toContain("status=ok");
     }
   });
+
+  test("generated mirrors taint secret-named subtrees, guard cycles, and serialize safely", () => {
+    for (const [name, redact] of generatedRedactors) {
+      const nested = redact({ secret: { value: "opaque-nested" } }) as Record<string, unknown>;
+      expect(nested.secret, name).toEqual({ value: "***" });
+
+      const cyclic: Record<string, unknown> = { label: "root" };
+      cyclic.self = cyclic;
+      expect(JSON.stringify(redact(cyclic)), name).toContain("[Circular]");
+
+      expect(() => JSON.stringify(redact({ count: 10n })), name).not.toThrow();
+      expect(redact(new Map([["password", "opaque-map"]])), name).toEqual({ password: "***" });
+    }
+
+    // Quoted-key JSON assignments are handled by the observability package's
+    // structured-assignment pipeline; the single-mode mirror reuses the plain
+    // assignment scan.
+    const monorepo = generatedRedactors.find(([name]) => name === "monorepo")?.[1];
+    if (!monorepo) throw new Error("monorepo redactor was not loaded");
+    const json = String(monorepo('{"secret": {"value": "opaque-json"}}', "message"));
+    expect(json).not.toContain("opaque-json");
+  });
 });

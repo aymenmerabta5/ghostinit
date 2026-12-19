@@ -20,6 +20,18 @@ export function portableNameUtf8Bytes(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
 
+/**
+ * Portable single path-segment name shared by project and application ids:
+ * canonical lowercase grammar, no Windows device basename, bounded UTF-8 bytes.
+ */
+export function isPortableName(value: string): boolean {
+  return (
+    PROJECT_NAME_PATTERN.test(value) &&
+    !isWindowsReservedDeviceName(value) &&
+    portableNameUtf8Bytes(value) <= PORTABLE_NAME_MAX_UTF8_BYTES
+  );
+}
+
 export const APP_TARGETS = ["nextjs", "tanstack-start", "expo", "electron"] as const;
 export type AppTarget = (typeof APP_TARGETS)[number];
 

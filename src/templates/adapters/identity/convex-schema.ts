@@ -90,6 +90,8 @@ export const identityTables = {
     .index("by_organization_status", ["organizationId", "status"])
     .index("by_organization_email_status", ["organizationId", "email", "status"])
     .index("by_email_status", ["email", "status"])
+    .index("by_inviter", ["inviterUserId"])
+    .index("by_accepted_by", ["acceptedByUserId"])
     .index("by_expires", ["expiresAt"]),
 
   identityTeams: defineTable({

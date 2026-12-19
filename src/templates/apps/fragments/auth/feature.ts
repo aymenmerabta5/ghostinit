@@ -90,12 +90,33 @@ export function authFeatureFiles({
 function resetPasswordLoadingContent(): string {
   return `"use client";
 import type * as React from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceTranslations } from "@/lib/translations";
 export function ResetPasswordLoadingView(): React.JSX.Element {
   const t = useSurfaceTranslations("recovery");
-  return <main className="flex min-h-[calc(100svh-4rem)] items-start justify-center bg-background px-5 py-10 sm:items-center sm:px-8 sm:py-16"><div className="w-full max-w-[27rem]" role="status" aria-busy={true}><Card className="border border-border/80 bg-card p-0 shadow-surface"><CardHeader className="gap-2 px-6 pt-7 pb-6 sm:px-8 sm:pt-8"><CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">{t("resetPassword.title")}</CardTitle><CardDescription>{t("resetPassword.loading")}</CardDescription></CardHeader><CardContent className="space-y-5 px-6 pb-7 sm:px-8 sm:pb-8" aria-hidden={true}><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></CardContent></Card></div></main>;
+  return (
+    <main className="relative isolate flex min-h-[calc(100svh-4rem)] items-center justify-center overflow-hidden bg-background px-5 py-10 sm:px-8 sm:py-16">
+      <div aria-hidden="true" className="ui-grid-field ui-grid-field-fade pointer-events-none absolute inset-0 -z-10" />
+      <div className="w-full max-w-[27.5rem]" role="status" aria-busy={true} aria-live="polite">
+        <Card className="border border-border/80 bg-card p-0 shadow-surface">
+          <CardHeader className="gap-2.5 px-6 pt-7 pb-5 sm:px-8 sm:pt-8 sm:pb-6">
+            <CardTitle as="h1" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t("resetPassword.title")}</CardTitle>
+            <CardDescription className="max-w-[46ch] text-sm leading-6">{t("resetPassword.loading")}</CardDescription>
+          </CardHeader>
+          <div aria-hidden="true" className="ui-rule mx-6 sm:mx-8" />
+          <CardContent className="flex flex-col gap-6 px-6 pt-6 pb-7 sm:px-8 sm:pt-6 sm:pb-8" aria-hidden="true">
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-10 w-full" /></div>
+            <div className="flex flex-col gap-2"><Skeleton className="h-4 w-32" /><Skeleton className="h-10 w-full" /></div>
+            <Skeleton className="h-11 w-full" />
+          </CardContent>
+          <CardFooter className="justify-center border-t border-border/70 px-6 py-4 sm:px-8 sm:py-4" aria-hidden="true">
+            <Skeleton className="h-4 w-28" />
+          </CardFooter>
+        </Card>
+      </div>
+    </main>
+  );
 }
 `;
 }

@@ -5,6 +5,7 @@ import { qrContent } from "./lib/qr.js";
 import { renderContent } from "./lib/render.js";
 import { fontsContent } from "./lib/fonts.js";
 import { pdfLocaleContent } from "./lib/locale.js";
+import { visualsContent } from "./lib/visuals.js";
 import {
   borderClassicContent,
   borderFormalContent,
@@ -91,6 +92,7 @@ function pdfPackageFiles(mode: PdfMode, hasWeb: boolean): TemplateFile[] {
 export * from "./lib/qr.js";
  export * from "./lib/render.js";
 export { registerPdfFonts, type PdfFontSources } from "./lib/fonts.js";
+export { documentInk, PrismRule } from "./lib/visuals.js";
 export { normalizePdfLocale, pdfLocaleTag, pdfMessage, pdfRowDirection, pdfTextAlign, pdfTextDirection, type PdfLocale, type PdfMessageKey } from "./lib/locale.js";
 export * from "./templates/invoice.js";
 export * from "./templates/certificate.js";
@@ -106,6 +108,7 @@ export type { AgreementData } from "./templates/agreement.js";
     file(`${base}/src/lib/render.ts`, renderContent()),
     file(`${base}/src/lib/fonts.ts`, fontsContent()),
     file(`${base}/src/lib/locale.ts`, pdfLocaleContent()),
+    file(`${base}/src/lib/visuals.tsx`, visualsContent()),
     file(`${base}/src/borders/BorderClassic.tsx`, borderClassicContent()),
     file(`${base}/src/borders/BorderFormal.tsx`, borderFormalContent()),
     file(`${base}/src/borders/BorderMinimal.tsx`, borderMinimalContent()),
@@ -134,9 +137,14 @@ export type { AgreementData } from "./templates/agreement.js";
 Server-side PDF generation via \`@react-pdf/renderer\` + \`qrcode\` + \`dejavu-fonts-ttf\`.
 
 ## Templates
-- \`InvoiceTemplate\` — A4 portrait, items table, totals, notes
-- \`CertificateTemplate\` — A4 landscape, border styles, QR verification
-- \`AgreementTemplate\` — A4 landscape, multi-party, signatures
+- \`InvoiceTemplate\` — A4 portrait, editorial header, item ledger, totals, notes, verification
+- \`CertificateTemplate\` — A4 landscape, border styles, centered citation, QR verification
+- \`AgreementTemplate\` — A4 portrait, multi-party terms, signatures, verification footer
+
+## Visual language
+\`src/lib/visuals.ts\` owns the print-safe ink palette and \`PrismRule\`, the single
+spectral accent shared by every document. Documents use DejaVu Sans/Serif with
+hairline rules, uppercase data labels, and honest sample content.
 
 ## Borders
 \`classic | formal | minimal | modern | ornate | premium\` in \`src/borders/\`

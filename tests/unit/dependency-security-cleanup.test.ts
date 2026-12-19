@@ -19,6 +19,7 @@ import {
   securityTestPolicy,
   securityTestRoot,
   securityTreeBytes,
+  writeSecurityTestFile,
   type SecurityProcessFixture,
 } from "../helpers/dependency-security-runtime.js";
 
@@ -165,6 +166,28 @@ describe("unverified cleanup recovery barrier", () => {
     );
     await expect(readFile(join(root, ".ghostinit.lock"))).rejects.toThrow();
     await expect(readFile(join([...fixture.candidates][0], "bun.lock"))).rejects.toThrow();
+  });
+
+  it("fails hard when the cleanup barrier cannot be recorded", async () => {
+    const fixture = securityProcessFixture();
+    const fatal = new InstallerProcessTreeError("injected cleanup failure");
+    const racingJournal = '{"schemaVersion":1,"status":"INSTALLING"}\n';
+    fixture.beforeCommand = async (_input, argv) => {
+      if (!argv[0]?.endsWith("audit-dependencies.ts")) return undefined;
+      // A racing writer replaces the journal after recovery captured its bytes,
+      // so the CLEANUP_UNVERIFIED marker cannot be published.
+      await writeSecurityTestFile(root, SECURITY_JOURNAL_PATH, racingJournal);
+      return { exitCode: 1, signal: null, timedOut: false, cleanupVerified: false, error: fatal };
+    };
+    await expect(
+      runDependencySecurityWithDependencies(
+        { cwd: root, mode: "fix", policy: securityTestPolicy },
+        fixture.dependencies,
+      ),
+    ).rejects.toThrow("could not record unverified installation cleanup");
+    retainCandidates(fixture);
+    expect(await readFile(join(root, SECURITY_JOURNAL_PATH), "utf8")).toBe(racingJournal);
+    expect(JSON.parse(await readFile(join(root, ".ghostinit.lock"), "utf8")).token).toBeString();
   });
 
   it("retains its lease and writes a durable barrier before source publication", async () => {

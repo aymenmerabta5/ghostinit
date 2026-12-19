@@ -170,6 +170,25 @@ describe("Convex identity adapter", () => {
     expect(teams).toMatch(/existing\.organizationId !== input\.organizationId/);
   });
 
+  test("purges identity-owned user rows with blueprint lifecycle rules", () => {
+    const lifecycle = rendered("convex/identity/lifecycle.ts");
+
+    expect(lifecycle).toContain("export async function purgeIdentityUserData(");
+    expect(lifecycle).toMatch(
+      /withIndex\("by_actor_occurred"[\s\S]*restricted\("identity audit records"\)/,
+    );
+    expect(lifecycle).toMatch(
+      /withIndex\("by_inviter"[\s\S]*restricted\("organization invitations"\)/,
+    );
+    expect(lifecycle).toContain('withIndex("by_accepted_by"');
+    expect(lifecycle).toMatch(/acceptedByUserId: undefined[\s\S]*withIndex\("by_user_team"/);
+    expect(lifecycle).toContain('withIndex("by_user_organization"');
+    expect(lifecycle).toContain('withIndex("by_user_created"');
+    expect(lifecycle).toMatch(/by_creator[\s\S]*createdByUserId: successor\.userId/);
+    expect(lifecycle).toContain("await deleteOrganizationGraph(ctx, organization._id)");
+    expect(lifecycle).toContain("ACCOUNT_DELETION_RESTRICTED");
+  });
+
   test("exposes a typed service facade without pretending remote callback atomicity", () => {
     const proxy = rendered(
       "packages/services/src/application/composition/adapters/identity/convex.ts",

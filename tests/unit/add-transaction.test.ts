@@ -142,6 +142,47 @@ describe("add transaction orchestration", () => {
     expect(existsSync(join(root, ".ghostinit.lock"))).toBe(false);
   });
 
+  test("noop module add repairs unwired registries instead of skipping sync", async () => {
+    expect(await addCommand(["module", "orders"], options(root))).toBe(0);
+    const registryPath = join(root, "packages/modules/src/index.ts");
+    writeFileSync(registryPath, "// registry unwired by a previous failure\n");
+
+    expect(await addCommand(["module", "orders"], options(root))).toBe(0);
+    expect(readFileSync(registryPath, "utf8")).toContain(
+      'export * as orders from "./orders/index";',
+    );
+    const state = await loadState(root);
+    expect(state?.modules).toEqual(["orders"]);
+  });
+
+  test("noop module add leaves state byte-identical when registries are already wired", async () => {
+    expect(await addCommand(["module", "orders"], options(root))).toBe(0);
+    const stateBefore = readFileSync(join(root, ".ghostinit/state.json"), "utf8");
+    expect(await addCommand(["module", "orders"], options(root))).toBe(0);
+    expect(readFileSync(join(root, ".ghostinit/state.json"), "utf8")).toBe(stateBefore);
+  });
+
+  test("--list reports filesystem scan failures instead of swallowing them", async () => {
+    const modulesRoot = join(root, "packages/modules/src");
+    rmSync(modulesRoot, { recursive: true, force: true });
+    writeFileSync(modulesRoot, "not a directory\n");
+
+    let stdout = "";
+    const originalWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string) => {
+      stdout += chunk;
+      return true;
+    }) as typeof process.stdout.write;
+    try {
+      expect(await addCommand(["list"], { ...options(root), json: true })).toBe(0);
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+    const payload = JSON.parse(stdout);
+    expect(typeof payload.data.scanError).toBe("string");
+    expect(payload.data.scanError.length).toBeGreaterThan(0);
+  });
+
   test("dry-run leaves artifacts, registries, state, and locks byte-identical", async () => {
     const stateBefore = readFileSync(join(root, ".ghostinit/state.json"), "utf8");
     const registryBefore = readFileSync(join(root, "packages/modules/src/index.ts"), "utf8");
@@ -159,5 +200,22 @@ describe("add transaction orchestration", () => {
     expect(readFileSync(join(root, "packages/modules/src/index.ts"), "utf8")).toBe(registryBefore);
     expect(readFileSync(join(root, ".ghostinit/state.json"), "utf8")).toBe(stateBefore);
     expect(existsSync(join(root, ".ghostinit.lock"))).toBe(false);
+  });
+
+  test("noop dry-run actually checks registry wiring instead of returning early", async () => {
+    expect(await addCommand(["module", "orders"], options(root))).toBe(0);
+    const registryPath = join(root, "packages/modules/src/index.ts");
+    writeFileSync(registryPath, "// unwired by a previous failure\n");
+    const lines: string[] = [];
+
+    expect(
+      await addCommand(["module", "orders"], {
+        ...options(root, true),
+        logger: new Logger({ out: (chunk) => lines.push(String(chunk)) }),
+      }),
+    ).toBe(0);
+
+    expect(lines.join("")).toContain("[dry-run] Would write packages/modules/src/index.ts");
+    expect(readFileSync(registryPath, "utf8")).toBe("// unwired by a previous failure\n");
   });
 });

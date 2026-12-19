@@ -1,5 +1,6 @@
 import { file, type TemplateFile } from "../shared.js";
 import * as v from "../versions.js";
+import { ENV_PLACEHOLDERS } from "../../lib/env-manifest.js";
 import { developmentProcessSupervisorContent } from "./process-supervisor.js";
 
 interface IntegratedHarnessProfile {
@@ -171,7 +172,7 @@ if (typeof Bun !== "undefined") throw new Error("Agent's development worker requ
 const appRoot = fileURLToPath(new URL(${JSON.stringify(applicationRoot)}, import.meta.url));
 const require = createRequire(pathToFileURL(join(appRoot, "package.json")));
 const cli = join(dirname(require.resolve("eve/package.json")), "bin", "eve.js");
-const port = process.env.EVE_NEXT_PRODUCTION_PORT?.trim() || "4274";
+const port = process.env.EVE_NEXT_PRODUCTION_PORT?.trim() || ${JSON.stringify(ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT)};
 if (!/^[1-9]\\d{0,4}$/.test(port) || Number(port) > 65535) {
   throw new Error("EVE_NEXT_PRODUCTION_PORT must be an integer between 1 and 65535");
 }

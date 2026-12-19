@@ -1,6 +1,6 @@
 // @allow-long 380: resolver matrix keeps cross-strategy fallthrough regressions in one fixture harness
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createImportResolver } from "../../src/lib/architecture/resolution/index.js";
@@ -177,6 +177,29 @@ describe("architecture import resolution", () => {
     expect(await resolver.resolve(source, reference("#external"))).toMatchObject({
       kind: "external",
       packageName: "react",
+    });
+  });
+
+  test("discovers workspace packages whose manifest is a symlink", async () => {
+    json("manifests/mobile.json", {
+      name: "mobile",
+      exports: { ".": "./src/index.ts" },
+    });
+    file("apps/mobile/src/index.ts");
+    mkdirSync(join(root, "apps", "mobile"), { recursive: true });
+    symlinkSync(
+      join(root, "manifests", "mobile.json"),
+      join(root, "apps", "mobile", "package.json"),
+      "file",
+    );
+    const resolver = await createImportResolver(root);
+
+    expect(
+      await resolver.resolve(join(root, "apps/web/src/index.ts"), reference("mobile")),
+    ).toMatchObject({
+      kind: "workspace",
+      reason: "workspace-export",
+      target: "apps/mobile/src/index.ts",
     });
   });
 

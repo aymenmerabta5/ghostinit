@@ -1,32 +1,46 @@
 export function agreementTemplateContent(): string {
   return `import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
 import { normalizePdfLocale, pdfLocaleTag, pdfMessage, pdfRowDirection, pdfTextAlign, pdfTextDirection } from "../lib/locale";
-
-const COLORS = { headerBg: "#0f172a", accent: "#d97706", cardBg: "#fafaf9", cardBorder: "#e7e5e4", textPrimary: "#1c1917", textMuted: "#78716c", divider: "#e7e5e4", white: "#ffffff" };
+import { documentInk, PrismRule } from "../lib/visuals";
 
 const styles = StyleSheet.create({
-  page: { fontFamily: "DejaVu Sans", fontSize: 9, backgroundColor: COLORS.white, color: COLORS.textPrimary },
-  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", paddingHorizontal: 36, paddingTop: 12, paddingBottom: 6, borderBottomWidth: 2, borderBottomColor: COLORS.accent },
-  title: { fontFamily: "DejaVu Serif Bold", fontSize: 16, color: "#0f172a", textTransform: "uppercase", letterSpacing: 1.2 },
-  subtitle: { fontFamily: "DejaVu Serif", fontSize: 9, color: "#57534e", letterSpacing: 0.5 },
+  page: { fontFamily: "DejaVu Sans", fontSize: 9, lineHeight: 1.45, backgroundColor: documentInk.paper, color: documentInk.ink, paddingHorizontal: 40, paddingTop: 32, paddingBottom: 24 },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 20 },
+  brandBlock: { flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0, flexShrink: 1 },
+  logo: { width: 30, height: 30, objectFit: "contain" },
+  subtitle: { fontSize: 6.5, letterSpacing: 1.6, textTransform: "uppercase", color: documentInk.muted },
+  title: { fontFamily: "DejaVu Serif Bold", fontSize: 17, color: documentInk.ink, marginTop: 2 },
   arabicDisplay: { fontFamily: "DejaVu Sans", letterSpacing: 0, textTransform: "none" },
-  dateItem: { flex: 1, minWidth: 0, alignItems: "center" },
-  dateLabel: { width: "100%", textAlign: "center", color: COLORS.textMuted, fontSize: 8 },
-  dateValue: { width: "100%", textAlign: "center", fontFamily: "DejaVu Serif Bold", fontSize: 11 },
-  body: { paddingHorizontal: 36, paddingVertical: 8 },
-  partiesRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, marginBottom: 10 },
-  partyCard: { flex: 1, backgroundColor: COLORS.cardBg, borderRadius: 6, padding: 8, borderWidth: 1, borderColor: COLORS.cardBorder },
-  partyHeader: { flexDirection: "row", alignItems: "center", marginBottom: 4, paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: COLORS.divider },
-  partyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-  partyTitle: { fontFamily: "DejaVu Sans Bold", fontSize: 9, textTransform: "uppercase", letterSpacing: 0.8 },
-  row: { flexDirection: "row", marginBottom: 2 },
-  label: { width: "38%", color: COLORS.textMuted, fontSize: 8 },
-  value: { flex: 1, fontFamily: "DejaVu Sans Bold", fontSize: 8 },
-  details: { backgroundColor: COLORS.cardBg, borderRadius: 6, borderWidth: 1, borderColor: COLORS.cardBorder, padding: 10, marginBottom: 10 },
-  sigRow: { flexDirection: "row", justifyContent: "space-between", gap: 24, marginTop: 8 },
-  sigCard: { flex: 1, alignItems: "center" },
-  sigLine: { width: "85%", height: 1, backgroundColor: COLORS.textMuted, marginBottom: 5 },
-  footer: { marginTop: "auto", borderTopWidth: 1, borderTopColor: COLORS.divider, paddingHorizontal: 36, paddingVertical: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  dates: { alignItems: "flex-end" },
+  dateLabel: { fontSize: 6.5, letterSpacing: 1, textTransform: "uppercase", color: documentInk.muted },
+  dateValue: { fontFamily: "DejaVu Sans Bold", fontSize: 11, marginBottom: 4 },
+  prismRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, marginBottom: 18 },
+  hairline: { flex: 1, height: 1, backgroundColor: documentInk.hairline },
+  partiesRow: { flexDirection: "row", gap: 14, marginBottom: 18 },
+  party: { flex: 1, minWidth: 0, paddingTop: 8, borderTopWidth: 1, borderTopColor: documentInk.ink },
+  partyRule: { height: 2, width: 24, marginBottom: 6 },
+  partyRole: { fontSize: 6.5, letterSpacing: 1, textTransform: "uppercase", color: documentInk.muted, marginBottom: 4 },
+  partyName: { fontFamily: "DejaVu Sans Bold", fontSize: 10, marginBottom: 4 },
+  partyLine: { fontSize: 8, color: documentInk.muted, marginBottom: 1 },
+  partyLabel: { fontSize: 6.5, textTransform: "uppercase", letterSpacing: 0.8, color: documentInk.faint },
+  sectionTitle: { fontSize: 6.5, letterSpacing: 1.1, textTransform: "uppercase", color: documentInk.muted, marginBottom: 6 },
+  terms: { marginBottom: 14 },
+  term: { flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: documentInk.hairline },
+  termNumber: { width: 24, fontFamily: "DejaVu Sans Bold", fontSize: 8, color: documentInk.accent },
+  termText: { flex: 1, minWidth: 0, fontSize: 8.5, lineHeight: 1.5 },
+  notes: { fontSize: 8, color: documentInk.muted, lineHeight: 1.5, marginBottom: 18 },
+  signatures: { flexDirection: "row", gap: 28, marginTop: "auto", paddingTop: 10 },
+  signature: { flex: 1, minWidth: 0 },
+  signatureRole: { fontSize: 6.5, letterSpacing: 0.8, textTransform: "uppercase", color: documentInk.muted, marginBottom: 26 },
+  signatureLine: { borderTopWidth: 1, borderTopColor: documentInk.ink, paddingTop: 4 },
+  signatureName: { fontSize: 8 },
+  signatureMeta: { fontSize: 6.5, color: documentInk.muted },
+  footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginTop: 20, paddingTop: 8, borderTopWidth: 1, borderTopColor: documentInk.hairline },
+  verification: { flexDirection: "row", alignItems: "center", gap: 7 },
+  qr: { width: 34, height: 34 },
+  code: { fontFamily: "DejaVu Sans Bold", fontSize: 8 },
+  url: { fontSize: 6.5, color: documentInk.muted, marginTop: 1 },
+  generated: { fontSize: 6.5, color: documentInk.faint },
 });
 
 export interface AgreementParty { name: string; email?: string; phone?: string | null; address?: string | null; roleLabel: string; color: string; }
@@ -49,46 +63,68 @@ export function AgreementTemplate({ data, locale = "en" }: { data: AgreementData
   const resolvedLocale = normalizePdfLocale(locale);
   const message = (key: Parameters<typeof pdfMessage>[1]) => pdfMessage(resolvedLocale, key);
   const formatDate = (d: Date) => d.toLocaleDateString(pdfLocaleTag(resolvedLocale), { year: "numeric", month: "long", day: "numeric" });
+  const rtl = resolvedLocale === "ar";
+  const rowDirection = pdfRowDirection(resolvedLocale);
   return (
     <Document>
-      <Page size="A4" orientation="landscape" style={[styles.page, { textAlign: pdfTextAlign(resolvedLocale) }]}>
-        <View style={[styles.topBar, { flexDirection: pdfRowDirection(resolvedLocale) }]}>
-          {data.logoUrl ? <Image src={data.logoUrl} style={{ width: 36, height: 36, objectFit: "contain" }} /> : <View style={{ width: 36 }} />}
-          <View style={{ alignItems: "center", flex: 1, minWidth: 0 }}><Text style={[styles.subtitle, resolvedLocale === "ar" ? styles.arabicDisplay : {}]}>{data.subtitle ?? "ghostinit"}</Text><Text style={[styles.title, resolvedLocale === "ar" ? styles.arabicDisplay : {}]}>{data.title}</Text></View>
-          <View style={{ width: 36 }} />
-        </View>
-        <View style={styles.body}>
-          <View style={[styles.partiesRow, { flexDirection: pdfRowDirection(resolvedLocale) }]}>
-            {data.parties.map((p, idx) => (
-              <View key={idx} style={styles.partyCard}>
-                <View style={[styles.partyHeader, { flexDirection: pdfRowDirection(resolvedLocale) }]}><View style={[styles.partyDot, { backgroundColor: p.color }, resolvedLocale === "ar" ? { marginRight: 0, marginLeft: 6 } : {}]} /><Text style={styles.partyTitle}>{p.roleLabel}</Text></View>
-                <View style={[styles.row, { flexDirection: pdfRowDirection(resolvedLocale) }]}><Text style={styles.label}>{message("name")}</Text><Text style={styles.value}>{p.name}</Text></View>
-                {p.email ? <View style={[styles.row, { flexDirection: pdfRowDirection(resolvedLocale) }]}><Text style={styles.label}>{message("email")}</Text><Text style={styles.value}>{p.email}</Text></View> : null}
-                {p.phone ? <View style={[styles.row, { flexDirection: pdfRowDirection(resolvedLocale) }]}><Text style={styles.label}>{message("phone")}</Text><Text style={styles.value}>{p.phone}</Text></View> : null}
-                {p.address ? <View style={[styles.row, { flexDirection: pdfRowDirection(resolvedLocale) }]}><Text style={styles.label}>{message("address")}</Text><Text style={styles.value}>{p.address}</Text></View> : null}
-              </View>
-            ))}
-          </View>
-          <View style={styles.details}>
-            <View style={{ flexDirection: pdfRowDirection(resolvedLocale), justifyContent: "center", gap: 24, marginBottom: 8 }}>
-              <View style={styles.dateItem}><Text style={styles.dateLabel}>{message("effective")}</Text><Text style={[styles.dateValue, resolvedLocale === "ar" ? styles.arabicDisplay : {}, { direction: pdfTextDirection(resolvedLocale) }]}>{formatDate(data.effectiveDate)}</Text></View>
-              {data.expiryDate ? <View style={styles.dateItem}><Text style={styles.dateLabel}>{message("expiry")}</Text><Text style={[styles.dateValue, resolvedLocale === "ar" ? styles.arabicDisplay : {}, { direction: pdfTextDirection(resolvedLocale) }]}>{formatDate(data.expiryDate)}</Text></View> : null}
+      <Page size="A4" style={[styles.page, { textAlign: pdfTextAlign(resolvedLocale) }]}>
+        <View wrap={false} style={[styles.header, { flexDirection: rowDirection }]}>
+          <View style={[styles.brandBlock, { flexDirection: rowDirection }]}>
+            {data.logoUrl ? <Image src={data.logoUrl} style={styles.logo} /> : null}
+            <View style={{ minWidth: 0 }}>
+              <Text style={[styles.subtitle, rtl ? styles.arabicDisplay : {}]}>{data.subtitle ?? "GhostInit"}</Text>
+              <Text style={[styles.title, rtl ? styles.arabicDisplay : {}]}>{data.title}</Text>
             </View>
-            {data.terms && data.terms.length > 0 ? <View style={{ marginTop: 6 }}>{data.terms.map((t, i) => <Text key={i} style={{ fontSize: 8, marginBottom: 2 }}>• {t}</Text>)}</View> : null}
-            {data.notes ? <Text style={{ fontSize: 8, color: COLORS.textMuted, marginTop: 6 }}>{data.notes}</Text> : null}
           </View>
-          <View style={[styles.sigRow, { flexDirection: pdfRowDirection(resolvedLocale) }]}>
-            {data.parties.map((p, idx) => (
-              <View key={idx} style={styles.sigCard}><Text style={{ fontFamily: "DejaVu Sans Bold", fontSize: 8, color: "#57534e", marginBottom: 14 }}>{p.roleLabel}</Text><View style={styles.sigLine} /><Text style={{ fontSize: 7, color: COLORS.textMuted }}>{p.name}</Text></View>
-            ))}
+          <View style={[styles.dates, { alignItems: rtl ? "flex-start" : "flex-end" }]}>
+            <Text style={styles.dateLabel}>{message("effective")}</Text>
+            <Text style={[styles.dateValue, rtl ? styles.arabicDisplay : {}, { direction: pdfTextDirection(resolvedLocale) }]}>{formatDate(data.effectiveDate)}</Text>
+            {data.expiryDate ? <>
+              <Text style={styles.dateLabel}>{message("expiry")}</Text>
+              <Text style={[styles.dateValue, rtl ? styles.arabicDisplay : {}, { direction: pdfTextDirection(resolvedLocale), marginBottom: 0 }]}>{formatDate(data.expiryDate)}</Text>
+            </> : null}
           </View>
         </View>
-        <View style={[styles.footer, { flexDirection: pdfRowDirection(resolvedLocale) }]}>
-          <View style={{ flexDirection: pdfRowDirection(resolvedLocale), alignItems: "center", gap: 8 }}>
-            {data.qrCodeDataUrl ? <Image src={data.qrCodeDataUrl} style={{ width: 36, height: 36 }} /> : null}
-            <View><Text style={{ fontFamily: "DejaVu Sans Bold", fontSize: 9 }}>{data.verificationCode ?? ""}</Text>{data.verificationUrl ? <Text style={{ fontSize: 7, color: COLORS.textMuted }}>{data.verificationUrl}</Text> : null}</View>
+        <View wrap={false} style={[styles.prismRow, { flexDirection: rowDirection }]}>
+          <PrismRule width={88} />
+          <View style={styles.hairline} />
+        </View>
+        <View wrap={false} style={[styles.partiesRow, { flexDirection: rowDirection }]}>
+          {data.parties.map((p, idx) => (
+            <View key={idx} style={styles.party}>
+              <View style={[styles.partyRule, { backgroundColor: p.color }]} />
+              <Text style={styles.partyRole}>{p.roleLabel}</Text>
+              <Text style={styles.partyName}>{p.name}</Text>
+              {p.email ? <Text style={styles.partyLine}><Text style={styles.partyLabel}>{message("email")} </Text>{p.email}</Text> : null}
+              {p.phone ? <Text style={styles.partyLine}><Text style={styles.partyLabel}>{message("phone")} </Text>{p.phone}</Text> : null}
+              {p.address ? <Text style={styles.partyLine}><Text style={styles.partyLabel}>{message("address")} </Text>{p.address}</Text> : null}
+            </View>
+          ))}
+        </View>
+        {data.terms && data.terms.length > 0 ? <View wrap={false} style={styles.terms}>
+          {data.terms.map((t, i) => <View key={i} style={[styles.term, { flexDirection: rowDirection }]}><Text style={styles.termNumber}>{String(i + 1).padStart(2, "0")}</Text><Text style={styles.termText}>{t}</Text></View>)}
+        </View> : null}
+        {data.notes ? <View style={styles.notes}><Text style={styles.sectionTitle}>{message("notes")}</Text><Text style={{ fontSize: 8, color: documentInk.muted, lineHeight: 1.5 }}>{data.notes}</Text></View> : null}
+        <View wrap={false} style={[styles.signatures, { flexDirection: rowDirection }]}>
+          {data.parties.map((p, idx) => (
+            <View key={idx} style={styles.signature}>
+              <Text style={styles.signatureRole}>{p.roleLabel}</Text>
+              <View style={styles.signatureLine}>
+                <Text style={styles.signatureName}>{p.name}</Text>
+                {p.email ? <Text style={styles.signatureMeta}>{p.email}</Text> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+        <View wrap={false} style={[styles.footer, { flexDirection: rowDirection }]}>
+          <View style={[styles.verification, { flexDirection: rowDirection }]}>
+            {data.qrCodeDataUrl ? <Image src={data.qrCodeDataUrl} style={styles.qr} /> : null}
+            <View>
+              <Text style={styles.code}>{data.verificationCode ?? ""}</Text>
+              {data.verificationUrl ? <Text style={styles.url}>{data.verificationUrl}</Text> : null}
+            </View>
           </View>
-          <Text style={{ fontSize: 7, color: COLORS.textMuted, direction: pdfTextDirection(resolvedLocale) }}>{formatDate(new Date())} • GhostInit PDF</Text>
+          <Text style={[styles.generated, { direction: pdfTextDirection(resolvedLocale) }]}>{formatDate(new Date())} — GhostInit PDF</Text>
         </View>
       </Page>
     </Document>

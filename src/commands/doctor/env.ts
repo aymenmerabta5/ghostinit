@@ -1,6 +1,7 @@
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_DOTENV_FILE_BYTES, parseDotenvAssignments } from "../../lib/dotenv.js";
+import { ExitCode, GhostinitError } from "../../lib/errors.js";
 
 export { parseDotenvLine as parseEnvLine } from "../../lib/dotenv.js";
 
@@ -25,9 +26,23 @@ export function getAllPlainSecrets(): Record<string, string> {
   return { ...plainSecretsCache };
 }
 
+export interface EnvLoadError {
+  file: string;
+  message: string;
+}
+
+export interface LoadEnvMapOptions {
+  cloudflare?: boolean;
+  /**
+   * Report a file that exists but cannot be read. Without a handler the error
+   * is thrown: only ENOENT means "no file to load".
+   */
+  onError?: (error: EnvLoadError) => void;
+}
+
 export async function loadEnvMap(
   root: string,
-  options: { cloudflare?: boolean } = {},
+  options: LoadEnvMapOptions = {},
 ): Promise<Record<string, string>> {
   const vars: Record<string, string> = {};
   clearSecretCache();
@@ -49,7 +64,22 @@ export async function loadEnvMap(
           vars[key] = value;
         }
       }
-    } catch {}
+    } catch (error) {
+      if ((error as { code?: string })?.code === "ENOENT") continue;
+      const detail: EnvLoadError = {
+        file: fileName,
+        message: error instanceof Error ? error.message : String(error),
+      };
+      if (options.onError) {
+        options.onError(detail);
+        continue;
+      }
+      throw new GhostinitError(
+        `Unable to read environment file ${fileName}: ${detail.message}`,
+        ExitCode.GENERAL_ERROR,
+        { path: join(root, fileName), cause: detail.message },
+      );
+    }
   }
 
   const runtimeOverrideKeys = [

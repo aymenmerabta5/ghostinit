@@ -141,7 +141,7 @@ describe("generated admin frontend architecture", () => {
 
           expect(queries).toContain("orpc.adminUsers.list.queryOptions");
           if (framework === "next") {
-            expect(queries).toContain('orpc.adminUsers.list.key({ type: "query" })');
+            expect(queries).toContain("adminUsersQueryKey(scope, input)");
             expect(mutations).toContain("createAdminUserAction");
             expect(mutations).toContain("changeAdminUserRoleAction");
             expect(mutations).toContain("setAdminUserBannedAction");

@@ -43,7 +43,10 @@ export async function verifyChargilyWebhook(
 
   const { secretKey } = resolveChargilyConfig(config);
   if (!secretKey || secretKey.startsWith("REPLACE_WITH")) {
-    return { valid: false, error: "CHARGILY_SECRET_KEY missing — set in .env.local server-only" };
+    return {
+      valid: false,
+      error: "CHARGILY_SECRET_KEY/CHARGILY_WEBHOOK_SECRET missing — set in .env.local server-only",
+    };
   }
 
   let isValid = false;

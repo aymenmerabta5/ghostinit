@@ -342,7 +342,7 @@ export const EN_MESSAGES = {
     signInDescription:
       "The durable agent is available only through the authenticated application boundary.",
     signIn: "Sign in",
-    title: "Agent durable agent",
+    title: "Durable agent",
     mobileDescription:
       "Messages use the application-owned /api/agent facade; the mobile client never receives Agent service credentials.",
     desktopDescription:

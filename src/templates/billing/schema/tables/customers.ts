@@ -24,6 +24,9 @@ export const customers = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
+  // Two independent identities: one customer per actor/provider, and each
+  // provider customer id belongs to exactly one row. Every writer must
+  // reconcile both or the collision surfaces as a raw unique violation.
   (t) => [
     uniqueIndex("billing_customers_provider_customer_unique").on(t.provider, t.providerCustomerId),
     uniqueIndex("billing_customers_user_provider_unique").on(t.userId, t.provider),

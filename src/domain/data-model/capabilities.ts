@@ -31,7 +31,7 @@ export const POSTGRES_IDENTITY_PLUGINS = [
   "organization",
 ] as const satisfies readonly IdentityPluginId[];
 
-// @convex-dev/better-auth@0.12.5 ships a static component schema. It includes
+// @convex-dev/better-auth@0.13.1 ships a static component schema. It includes
 // the two-factor core fields, but not the admin, passkey, organization, team,
 // or dynamic-RBAC tables. Those plugins must not be advertised by generated
 // clients until GhostInit emits a verified local component installation.
@@ -46,7 +46,7 @@ export const CONVEX_IDENTITY_CAPABILITY = {
       "The bundled Convex component has no organization, team, invitation, or dynamic RBAC tables.",
   },
   limitations: [
-    "The bundled Convex component schema predates Better Auth account-lockout columns; generated Convex auth retains the schema-safe five-attempt signed-challenge lockout and database-backed two-factor endpoint limits, while explicit cross-challenge accountLockout stays disabled.",
+    "The bundled Convex component schema includes Better Auth two-factor account-lockout columns; generated Convex auth enables the five-attempt, 15-minute lockout.",
   ],
 } as const satisfies DataTargetCapability;
 

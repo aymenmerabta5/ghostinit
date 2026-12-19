@@ -13,7 +13,8 @@ export interface PinAuditWindow {
 /**
  * Exact release-age exception lookup. The exception only authorizes the named
  * version and only until its expiry; an expired record remains an immutable
- * pin but cannot bypass the normal age gate.
+ * pin but cannot bypass the normal age gate. A release that has since matured
+ * no longer needs an exception, matching the generated auditor.
  */
 export function releaseAgeGateSatisfied(
   packageName: string,
@@ -21,8 +22,10 @@ export function releaseAgeGateSatisfied(
   publishedMilliseconds: number,
   cutoffMilliseconds: number,
   nowMilliseconds = Date.now(),
+  minimumReleaseAgeSeconds = supplyChain.minimumReleaseAgeSeconds,
 ): boolean {
   if (publishedMilliseconds <= cutoffMilliseconds) return true;
+  if (publishedMilliseconds <= nowMilliseconds - minimumReleaseAgeSeconds * 1000) return true;
   return supplyChain.releaseAgeExceptions.some(
     (exception) =>
       exception.package === packageName &&
@@ -65,6 +68,7 @@ export function exactPinAuditWindow(
       publication,
       window.cutoffMilliseconds,
       nowMilliseconds,
+      minimumReleaseAgeSeconds,
     )
   )
     throw new Error("Incremental dependency audit release does not meet the minimum age.");
@@ -163,6 +167,7 @@ export function exactLockedReleaseAuditWindow(
       publication,
       window.cutoffMilliseconds,
       nowMilliseconds,
+      minimumReleaseAgeSeconds,
     )
   )
     throw new Error(

@@ -536,8 +536,6 @@ describe("generated desktop capability foundation", () => {
     expect(main).toContain("setPermissionRequestHandler");
     expect(main).toContain("JSON.stringify(val).length > 16_384");
     expect(main).toContain("Array.isArray(val)");
-    expect(main).toContain("token.length < 16");
-    expect(main).toContain("!isAsciiCredential(token)");
     expect(main).not.toContain('url.startsWith("http://localhost:5173")');
     expect(main).not.toContain("storing plaintext fallback");
     expect(main).not.toContain("store.set(key, value)");

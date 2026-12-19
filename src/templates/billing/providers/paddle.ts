@@ -37,7 +37,12 @@ import { verifyPaddleWebhook } from "./paddle/webhook.js";
 import { listPaddleSubscriptions } from "./paddle/subscriptions.js";
 
 // Explicit named re-exports (no export *)
-export { resolvePaddleConfig, getPaddleClient, getEnv } from "./paddle/client.js";
+export {
+  resolvePaddleConfig,
+  getPaddleClient,
+  getPaddleWebhookVerifier,
+  getEnv,
+} from "./paddle/client.js";
 export type { PaddleConfig } from "./paddle/client.js";
 export {
   mapSubscriptionStatus,

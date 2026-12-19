@@ -75,7 +75,6 @@ export interface AdminUsersQueryState {
   isPending: boolean;
   hasMore: boolean;
   totalIsExact: boolean;
-  requestPage?: (page: number) => void;
   retry?: () => Promise<void>;
 }
 

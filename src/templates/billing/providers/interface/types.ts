@@ -1,3 +1,4 @@
+// Re-export only: the SSOT is ../../domain/model.ts.
 export { BILLING_PROVIDER_NAMES } from "../../domain/model.js";
 export type {
   BillingProviderName,

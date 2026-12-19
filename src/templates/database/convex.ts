@@ -29,9 +29,17 @@ export interface ConvexDatabaseFeatures {
   i18n?: boolean;
   mobile?: boolean;
   posts?: boolean;
+  /** Emit the identity-adapter user-deletion lifecycle hook into convex/auth.ts. */
+  identity?: boolean;
+  /** Emit the messaging user-deletion lifecycle hook into convex/auth.ts. */
+  messaging?: boolean;
 }
 
-export function convexStartDatabaseFiles(_projectName: string): TemplateFile[] {
+export function convexStartDatabaseFiles(
+  _projectName: string,
+  features: { email?: boolean } = {},
+): TemplateFile[] {
+  const hasEmail = features.email ?? false;
   return [
     file(
       "start-database.sh",
@@ -45,6 +53,22 @@ export function convexStartDatabaseFiles(_projectName: string): TemplateFile[] {
         'echo "  2) Run: bunx --no-install convex dev"',
         'echo "  3) Schema lives in convex/schema.ts — edited and pushed via convex dev"',
         'echo "  4) Deploy: bunx --no-install convex deploy"',
+        'echo ""',
+        'echo "Convex functions read the DEPLOYMENT environment, not .env.local."',
+        'echo "Set each value once per deployment (dev and prod separately):"',
+        'echo "  bunx --no-install convex env set BETTER_AUTH_SECRET <secret>"',
+        'echo "  bunx --no-install convex env set SITE_URL https://your-frontend.example"',
+        'echo "  bunx --no-install convex env set BETTER_AUTH_URL https://your-frontend.example"',
+        'echo "  bunx --no-install convex env set TRUSTED_PROXY true   # required for non-local auth behind a proxy"',
+        'echo "  bunx --no-install convex env set GOOGLE_CLIENT_ID <id>   # optional providers"',
+        ...(hasEmail
+          ? [
+              'echo "  bunx --no-install convex env set RESEND_API_KEY <key>   # convex/authEmail.ts reads this"',
+              'echo "  bunx --no-install convex env set EMAIL_FROM noreply@your-domain.example"',
+            ]
+          : []),
+        'echo "  bunx --no-install convex env set --prod NAME VALUE     # production deployment"',
+        'echo "CONVEX_SITE_URL is provided automatically inside Convex functions."',
         'echo ""',
         'echo "Convex dashboard: https://dashboard.convex.dev"',
         "exit 0",
@@ -68,6 +92,10 @@ export function convexDatabaseFiles(
   const hasI18n = features.i18n ?? false;
   const hasMobile = features.mobile ?? false;
   const hasPosts = hasAuth && (features.posts ?? true);
+  // Identity and messaging tables are composed after the database renderer,
+  // so the auth trigger can only reference them when the caller declares them.
+  const hasIdentity = hasAuth && (features.identity ?? false);
+  const hasMessaging = hasAuth && (features.messaging ?? false);
 
   // ------------------------------------------------------------------
   // convex/schema.ts — hardened, composite indexes, tight validators
@@ -77,6 +105,7 @@ export function convexDatabaseFiles(
     billing: hasBilling,
     manualBilling: hasManualBilling,
     posts: hasPosts,
+    messaging: hasMessaging,
   });
 
   const authConfigContent = [
@@ -103,28 +132,17 @@ export function convexDatabaseFiles(
   ].join("\n");
 
   const authTsContent = hasAuth
-    ? convexAuthContent(mode, hasEmail, hasI18n, hasMobile, hasManualBilling)
+    ? convexAuthContent(
+        mode,
+        hasEmail,
+        hasI18n,
+        hasMobile,
+        hasManualBilling,
+        hasPosts,
+        hasIdentity,
+        hasMessaging,
+      )
     : "";
-
-  const authAdapterContent = [
-    'import { createApi } from "@convex-dev/better-auth";',
-    'import { createAuthOptions } from "./auth";',
-    'import schema from "./schema";',
-    "",
-    "// SECURITY: These are internalMutation/internalQuery under the hood (via createApi).",
-    "// Do NOT expose as public query/mutation — auth bypass risk if exposed publicly.",
-    "// They are used only by authComponent.adapter(ctx) internally.",
-    "export const {",
-    "  create,",
-    "  findOne,",
-    "  findMany,",
-    "  updateOne,",
-    "  updateMany,",
-    "  deleteOne,",
-    "  deleteMany,",
-    "} = createApi(schema, createAuthOptions);",
-    "",
-  ].join("\n");
 
   const httpRouterContent = convexHttpContent(hasAuth, hasManualBilling);
 
@@ -132,7 +150,7 @@ export function convexDatabaseFiles(
 
   const postsContent = hasPosts ? convexPostsContent() : "";
 
-  const usersContent = hasAuth ? convexUsersContent() : "";
+  const usersContent = hasAuth ? convexUsersContent({ identity: hasIdentity }) : "";
 
   const billingContent = hasBilling ? convexBillingContent() : "";
 
@@ -307,7 +325,6 @@ export function convexDatabaseFiles(
       ? [
           file("convex/auth.config.ts", authConfigContent),
           file("convex/auth.ts", authTsContent),
-          file("convex/auth.adapter.ts", authAdapterContent),
           ...(hasEmail ? [file("convex/authEmail.ts", convexAuthEmailContent(hasI18n))] : []),
           file("convex/lib/auth.ts", libAuthContent),
           file("convex/users.ts", usersContent),

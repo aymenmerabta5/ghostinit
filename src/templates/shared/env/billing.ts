@@ -31,11 +31,12 @@ export function billingEnvLines(
       ...billingPublicVarLines(
         audience,
         "STRIPE_PUBLISHABLE_KEY",
-        ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE,
+        ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE_KEY,
       ).map((line) => `# ${line}`),
     );
     out.push(`# CHARGILY_API_KEY=${ENV_PLACEHOLDERS.CHARGILY_API_KEY}`);
-    out.push(`# CHARGILY_SECRET_KEY=${ENV_PLACEHOLDERS.CHARGILY_SECRET}`);
+    out.push(`# CHARGILY_SECRET_KEY=${ENV_PLACEHOLDERS.CHARGILY_SECRET_KEY}`);
+    out.push(`# CHARGILY_WEBHOOK_SECRET=${ENV_PLACEHOLDERS.CHARGILY_WEBHOOK_SECRET}`);
     out.push(`# BILLING_CHARGILY_PRO_PRICE_ID=${ENV_PLACEHOLDERS.BILLING_CHARGILY_PRO_PRICE_ID}`);
     out.push(`# PADDLE_API_KEY=${ENV_PLACEHOLDERS.PADDLE_API_KEY}`);
     out.push(`# BILLING_PADDLE_PRO_PRICE_ID=${ENV_PLACEHOLDERS.BILLING_PADDLE_PRO_PRICE_ID}`);
@@ -59,7 +60,7 @@ export function billingEnvLines(
       ...billingPublicVarLines(
         audience,
         "STRIPE_PUBLISHABLE_KEY",
-        ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE,
+        ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE_KEY,
       ),
     );
     out.push("");
@@ -67,7 +68,8 @@ export function billingEnvLines(
   if (has("chargily")) {
     out.push("# Chargily Algeria EDAHABIA/CIB");
     out.push(`CHARGILY_API_KEY=${ENV_PLACEHOLDERS.CHARGILY_API_KEY}`);
-    out.push(`CHARGILY_SECRET_KEY=${ENV_PLACEHOLDERS.CHARGILY_SECRET}`);
+    out.push(`CHARGILY_SECRET_KEY=${ENV_PLACEHOLDERS.CHARGILY_SECRET_KEY}`);
+    out.push(`CHARGILY_WEBHOOK_SECRET=${ENV_PLACEHOLDERS.CHARGILY_WEBHOOK_SECRET}`);
     out.push(`BILLING_CHARGILY_PRO_PRICE_ID=${ENV_PLACEHOLDERS.BILLING_CHARGILY_PRO_PRICE_ID}`);
     out.push("CHARGILY_MODE=test");
     out.push("");
@@ -120,7 +122,7 @@ function providerLocalLines(
 ): string[] {
   switch (provider) {
     case "stripe": {
-      const pk = secrets.stripePublishableKey ?? ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE;
+      const pk = secrets.stripePublishableKey ?? ENV_PLACEHOLDERS.STRIPE_PUBLISHABLE_KEY;
       return [
         `STRIPE_SECRET_KEY=${secrets.stripeSecretKey ?? ENV_PLACEHOLDERS.STRIPE_SECRET_KEY}`,
         `STRIPE_WEBHOOK_SECRET=${secrets.stripeWebhookSecret ?? ENV_PLACEHOLDERS.STRIPE_WEBHOOK_SECRET}`,
@@ -132,7 +134,8 @@ function providerLocalLines(
     case "chargily":
       return [
         `CHARGILY_API_KEY=${secrets.chargilyApiKey ?? ENV_PLACEHOLDERS.CHARGILY_API_KEY}`,
-        `CHARGILY_SECRET_KEY=${secrets.chargilySecretKey ?? ENV_PLACEHOLDERS.CHARGILY_SECRET}`,
+        `CHARGILY_SECRET_KEY=${secrets.chargilySecretKey ?? ENV_PLACEHOLDERS.CHARGILY_SECRET_KEY}`,
+        `CHARGILY_WEBHOOK_SECRET=${ENV_PLACEHOLDERS.CHARGILY_WEBHOOK_SECRET}`,
         `BILLING_CHARGILY_PRO_PRICE_ID=${ENV_PLACEHOLDERS.BILLING_CHARGILY_PRO_PRICE_ID}`,
         "CHARGILY_MODE=test",
         "",

@@ -30,7 +30,7 @@ function plannedFile(args: {
       renderer: "baseline.next",
       source: "src/generation/baseline",
       capability: "transport",
-      acceptance: args.acceptance ?? ["transport.roundtrip"],
+      acceptance: args.acceptance ?? ["transport.roundtrip.v1"],
       contribution: args.contribution ?? ["baseline.core"],
     },
   };
@@ -42,7 +42,7 @@ describe("V2 generation plan", () => {
       logicalPath: "application/a.ts",
       physicalPath: "src/a.ts",
       content: "export const a = 1;\n",
-      acceptance: ["transport.roundtrip", "transport.health"],
+      acceptance: ["transport.roundtrip.v1", "transport.health.v1"],
       contribution: ["baseline.transport", "baseline.core"],
     });
     const secondFile = plannedFile({

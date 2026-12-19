@@ -20,7 +20,7 @@ import type {
   DependencySecurityCreateCompletion,
   DependencySecurityCreatePublication,
 } from "./runtime-types.js";
-import { invalid, parseJson, record } from "./validation.js";
+import { invalid, parseJson, record, sameFilesystemPath } from "./validation.js";
 import {
   SECURITY_JOURNAL_PATH,
   securityWorkspaceManifestPaths,
@@ -192,7 +192,7 @@ export async function createSecurityCreationController(
       .map(async (path) => {
         const expected = dirname(join(snapshot.root, path));
         const canonical = await realpath(expected);
-        if (canonical !== expected)
+        if (!sameFilesystemPath(canonical, expected))
           invalid("workspace location changed before project installation");
         return canonical;
       }),

@@ -267,11 +267,10 @@
     "iconLibrary": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["web", "electron", "native", "sizing", "buttonPositionAttribute"],
+      "required": ["web", "electron", "sizing", "buttonPositionAttribute"],
       "properties": {
         "web": { "const": "lucide-react" },
         "electron": { "const": "lucide-react" },
-        "native": { "const": "lucide-react-native" },
         "sizing": { "const": "component-owned" },
         "buttonPositionAttribute": { "const": "data-icon" }
       }

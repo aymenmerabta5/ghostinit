@@ -2,15 +2,11 @@ import { file, type TemplateFile } from "../../../shared.js";
 
 // Generic hooks — scaffolder starter, not domain copy. No Stagio skill/pipeline logic.
 export function hooksLibFiles(base = "apps/web/src"): TemplateFile[] {
-  const debounce = `import { useEffect, useState } from "react";
+  const debounce = `import { useDeferredValue } from "react";
 
-export function useDebounce<T>(value: T, delay = 300): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(id);
-  }, [value, delay]);
-  return debounced;
+/** Defers rendering of a rapidly changing value without owning a second copy of it. */
+export function useDebounce<T>(value: T): T {
+  return useDeferredValue(value);
 }
 `;
 
@@ -57,30 +53,10 @@ export function useGroupBy<T extends Record<string, unknown>>(items: T[], getKey
 }
 `;
 
-  const logout = `"use client";
-import { useCallback, useState } from "react";
-
-export function useLogout() {
-  const [loading, setLoading] = useState(false);
-  const logout = useCallback(async () => {
-    setLoading(true);
-    try {
-      await fetch("/api/auth/sign-out", { method: "POST" });
-      // Works for Next.js (next/navigation) and TanStack Start (window) — avoid framework-specific router import.
-      window.location.href = "/auth/sign-in";
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  return { logout, loading };
-}
-`;
-
   const files: TemplateFile[] = [
     file(`${base}/hooks/use-debounce.ts`, debounce),
     file(`${base}/hooks/use-infinite-scroll.ts`, infinite),
     file(`${base}/hooks/use-group-by.ts`, groupBy),
-    file(`${base}/hooks/use-logout.ts`, logout),
     file(
       `${base}/components/skeletons.tsx`,
       `"use client";
@@ -92,8 +68,5 @@ export function ListSkeleton({ count = 3 }: { count?: number }) { return <div cl
     ),
   ];
 
-  // Tanstack variant for use-logout (duplicate path but conditional — include both and dedupe by filter)
-  // We emit the next version as default; tanstack router will override via its own composer if needed.
-  // For safety, also emit tanstack alternative under same path but it will be deduped — so we keep next as primary.
   return files;
 }

@@ -27,7 +27,7 @@ ${isConvex ? "Deploy the Convex functions and configure CONVEX_SITE_URL for the 
 
 ## Submit and review
 
-A signed-in, active verified customer enters an amount and uploads a PNG, JPEG, or PDF receipt up to 5 MiB. Amounts are stored as integer minor units: 100 equals 1 DZD. The supported maximum per request is 1,000,000 DZD. Each account may have up to 10 pending submissions and 1,000 retained receipts.
+A signed-in, active verified customer enters an amount and uploads a PNG, JPEG, or PDF receipt up to 5 MiB. Amounts are stored as integer minor units: 100 equals 1 DZD. The supported maximum per request is 1,000,000 DZD. Each account may have up to 10 pending submissions and 1,000 retained receipts. An unfinished upload holds a 15-minute lease; if the process crashes, the next submission reclaims the reservation and deletes its stored receipt.
 
 Administrators review pending requests from Billing, inspect the private receipt, and approve or reject. Check the actual incoming transfer and reference against your account before approving; a receipt alone cannot establish that a transfer settled. Rejection requires a reason. Administrators cannot review their own submissions. Review history records the reviewer and decision time.
 

@@ -80,7 +80,7 @@ export function pageFiles(addonsOrHasHarness: FeatureInput = false): TemplateFil
     notFoundPage(),
     errorPage(),
     loadingPage(),
-    sitemap(hasBilling),
+    sitemap(hasBilling, hasAuth),
     robots(),
     manifest(),
     viewport(),
@@ -102,7 +102,7 @@ export function pageFiles(addonsOrHasHarness: FeatureInput = false): TemplateFil
           ...(hasEmail ? [twoFactorPage()] : []),
           dashboardPage(isConvex),
           ...nextDashboardFeatureFiles(hasBilling, hasAdminUi),
-          ...profileFeatureFiles("monorepo", "next"),
+          ...profileFeatureFiles("monorepo", "next", hasAdminUi),
           file("apps/web/src/app/profile/page.tsx", nextProfilePageContent(isConvex)),
           ...nextRouteLoadingFiles("apps/web/src", {
             auth: true,
@@ -187,8 +187,8 @@ function twoFactorPage(): TemplateFile {
 function dashboardPage(isConvex = false): TemplateFile {
   return file("apps/web/src/app/dashboard/page.tsx", nextDashboardPageContent(isConvex));
 }
-function sitemap(hasBilling = true): TemplateFile {
-  return file("apps/web/src/app/sitemap.ts", sitemapFileContent("next", hasBilling));
+function sitemap(hasBilling = true, hasAuth = true): TemplateFile {
+  return file("apps/web/src/app/sitemap.ts", sitemapFileContent("next", hasBilling, hasAuth));
 }
 function robots(): TemplateFile {
   return file("apps/web/src/app/robots.ts", robotsFileContent("next"));

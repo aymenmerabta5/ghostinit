@@ -2,7 +2,7 @@
 import type { HeaderNavigationCapabilities, RouterType } from "./shared.js";
 
 export function headerUserMenuContent(
-  router: RouterType,
+  _router: RouterType,
   hasBilling = true,
   hasAdminNavigation = true,
   hasMessaging = false,
@@ -16,13 +16,13 @@ export function headerUserMenuContent(
   const billingDestination = destination(hasBilling, "/billing", "billing");
   const messagingDestination = destination(hasMessaging, "/messages", "messages");
   const extraDestinations = [
-    destination(router === "next" && navigation.agent, "/agent", "agent"),
+    destination(navigation.agent, "/agent", "agent"),
     destination(navigation.notifications, "/notifications", "notifications"),
     destination(navigation.featureFlags, "/feature-flags", "featureFlags"),
     destination(navigation.jobs, "/jobs", "jobs"),
   ].join("");
   const adminNavigation = hasAdminNavigation
-    ? `          {user?.role === "admin" ? <DropdownMenuItem onClick={() => onNavigate("/admin/users")}>{t("users")}</DropdownMenuItem> : null}`
+    ? `          {user?.role === "admin" || user?.role === "superAdmin" ? <DropdownMenuItem onClick={() => onNavigate("/admin/users")}>{t("users")}</DropdownMenuItem> : null}`
     : "";
   const dropdownNav = `          <DropdownMenuItem onClick={() => onNavigate("/dashboard")}>{t("dashboard")}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onNavigate("/profile")}>{t("profile")}</DropdownMenuItem>
@@ -35,7 +35,7 @@ ${adminNavigation}`;
   return `"use client";
 
 import * as React from "react";
-import type { WorkspaceDestination } from "@/features/app-shell/navigation-model";
+import { type WorkspaceDestination } from "@/features/app-shell/navigation-model";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,17 +70,18 @@ export function HeaderUserMenu({ user, onNavigate, onSignOut }: {
   onSignOut(): Promise<void>;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("header");
+  const displayName = user?.name ?? t("fallbackUser");
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="rounded-full" aria-label={t("userMenu")} />}>
-        <Avatar className="size-8"><AvatarFallback className="text-xs">{getInitials(user)}</AvatarFallback></Avatar>
+        <Avatar className="size-8"><AvatarFallback className="text-[0.6875rem] font-medium">{getInitials(user)}</AvatarFallback></Avatar>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" sideOffset={6} className="w-60">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex flex-col gap-1">
-            <span className="truncate font-medium">{user?.name ?? t("fallbackUser")}</span>
-            <span className="truncate text-xs font-normal text-muted-foreground">{user?.email}</span>
+          <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 py-2.5">
+            <span className="truncate text-sm font-medium text-foreground" title={user?.name ?? undefined}>{displayName}</span>
+            {user?.email ? <span dir="ltr" className="truncate font-mono text-[0.6875rem] leading-4 text-muted-foreground">{user.email}</span> : null}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
 ${dropdownNav}

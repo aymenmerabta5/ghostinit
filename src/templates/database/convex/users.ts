@@ -4,15 +4,55 @@
  * Better Auth IDs are resolved to app-owned Convex users before authorization.
  */
 
-export function convexUsersContent(): string {
+export interface ConvexUsersFeatures {
+  /** Emit identity-session revocation; the identity adapter must be composed. */
+  identity?: boolean;
+}
+
+/**
+ * Ban must revoke provider sessions, not only patch the app mapping row.
+ * Postgres does this in the same transaction; a Convex ban that skipped it
+ * would leave direct Better Auth endpoints usable with a stolen cookie.
+ */
+function banSessionRevocationLines(hasIdentity: boolean): string[] {
+  return [
+    "    if (args.banned) {",
+    "      await ctx.runMutation(components.betterAuth.adapter.deleteMany, {",
+    "        input: {",
+    '          model: "session",',
+    '          where: [{ field: "userId", operator: "eq", value: target.authId }],',
+    "        },",
+    "      });",
+    ...(hasIdentity
+      ? [
+          "      // The app-owned session tombstone is the local authorization fence;",
+          "      // keep it in sync even if the component trigger does not run for the",
+          "      // raw adapter deletion above.",
+          "      const identitySessions = await ctx.db",
+          '        .query("identitySessions")',
+          '        .withIndex("by_user_created", (query) => query.eq("userId", target._id))',
+          "        .collect();",
+          "      for (const identitySession of identitySessions) {",
+          "        if (identitySession.revokedAt !== undefined) continue;",
+          "        await ctx.db.patch(identitySession._id, { revokedAt: now, updatedAt: now });",
+          "      }",
+        ]
+      : []),
+    "    }",
+  ];
+}
+
+export function convexUsersContent(features: ConvexUsersFeatures = {}): string {
+  const hasIdentity = features.identity ?? false;
   return [
     'import { paginationOptsValidator } from "convex/server";',
     'import { ConvexError, v } from "convex/values";',
     'import type { Doc } from "./_generated/dataModel";',
+    'import { components } from "./_generated/api";',
     'import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";',
-    'import { findCurrentActor, findUserByAuthId, isUserBanned, requireActor, requireAdminActor } from "./lib/auth";',
+    'import { ADMIN_ROLES, findCurrentActor, findUserByAuthId, isAdminRole, isUserBanned, requireActor, requireAdminActor } from "./lib/auth";',
     "",
-    'const userRole = v.union(v.literal("user"), v.literal("admin"));',
+    'const userRole = v.union(v.literal("user"), v.literal("admin"), v.literal("superAdmin"));',
     "",
     'async function requireTarget(ctx: MutationCtx, authId: string): Promise<Doc<"users">> {',
     '  if (authId.trim().length === 0) throw new ConvexError({ code: "VALIDATION_ERROR", message: "authId is required" });',
@@ -22,11 +62,14 @@ export function convexUsersContent(): string {
     "}",
     "",
     'async function requireAnotherActiveAdmin(ctx: MutationCtx, target: Doc<"users">): Promise<void> {',
-    '  if (target.role !== "admin" || isUserBanned(target)) return;',
-    "  const admins = await ctx.db",
-    '    .query("users")',
-    '    .withIndex("by_role", (query) => query.eq("role", "admin"))',
-    "    .collect();",
+    "  if (!isAdminRole(target.role) || isUserBanned(target)) return;",
+    "  const admins = (",
+    "    await Promise.all(",
+    "      ADMIN_ROLES.map((role) =>",
+    '        ctx.db.query("users").withIndex("by_role", (query) => query.eq("role", role)).collect(),',
+    "      ),",
+    "    )",
+    "  ).flat();",
     "  const hasOtherActiveAdmin = admins.some(",
     "    (candidate) => candidate._id !== target._id && !isUserBanned(candidate),",
     "  );",
@@ -64,16 +107,17 @@ export function convexUsersContent(): string {
     "    const actor = await requireAdminActor(ctx);",
     "    const target = await requireTarget(ctx, args.authId);",
     "    if (target.role === args.role) return target;",
-    '    if (target.role === "admin" && args.role !== "admin") {',
+    "    if (isAdminRole(target.role) && !isAdminRole(args.role)) {",
     "      await requireAnotherActiveAdmin(ctx, target);",
     "    }",
-    '    if (target._id === actor._id && args.role !== "admin") {',
+    "    if (target._id === actor._id && !isAdminRole(args.role)) {",
     '      throw new ConvexError({ code: "SELF_DEMOTION", message: "Admins cannot demote themselves" });',
     "    }",
     "    const now = Date.now();",
     "    await ctx.db.patch(target._id, { role: args.role, updatedAt: now });",
     '    await ctx.db.insert("admin_audit_events", {',
     '      actor: { kind: "user", userId: actor._id, authId: actor.authId },',
+    "      actorUserId: actor._id,",
     "      targetUserId: target._id,",
     "      targetAuthId: target.authId,",
     '      event: { type: "user.role.changed", previousRole: target.role, nextRole: args.role },',
@@ -89,7 +133,7 @@ export function convexUsersContent(): string {
     "    const actor = await requireAdminActor(ctx);",
     "    const target = await requireTarget(ctx, args.authId);",
     "    if (target.banned === args.banned) return target;",
-    '    if (args.banned && target.role === "admin") {',
+    "    if (args.banned && isAdminRole(target.role)) {",
     "      await requireAnotherActiveAdmin(ctx, target);",
     "    }",
     "    if (args.banned && target._id === actor._id) {",
@@ -107,8 +151,10 @@ export function convexUsersContent(): string {
     "      banExpires: undefined,",
     "      updatedAt: now,",
     "    });",
+    ...banSessionRevocationLines(hasIdentity),
     '    await ctx.db.insert("admin_audit_events", {',
     '      actor: { kind: "user", userId: actor._id, authId: actor.authId },',
+    "      actorUserId: actor._id,",
     "      targetUserId: target._id,",
     "      targetAuthId: target.authId,",
     "      event: {",
@@ -129,12 +175,14 @@ export function convexUsersContent(): string {
     "  args: { authId: v.string() },",
     "  handler: async (ctx, args) => {",
     "    const target = await requireTarget(ctx, args.authId);",
-    "    const existingAdmin = await ctx.db",
-    '      .query("users")',
-    '      .withIndex("by_role", (query) => query.eq("role", "admin"))',
-    "      .first();",
-    "    if (existingAdmin) {",
-    '      throw new ConvexError({ code: "BOOTSTRAP_CLOSED", message: "An admin already exists" });',
+    "    for (const role of ADMIN_ROLES) {",
+    "      const existingAdmin = await ctx.db",
+    '        .query("users")',
+    '        .withIndex("by_role", (query) => query.eq("role", role))',
+    "        .first();",
+    "      if (existingAdmin) {",
+    '        throw new ConvexError({ code: "BOOTSTRAP_CLOSED", message: "An admin already exists" });',
+    "      }",
     "    }",
     "    if (isUserBanned(target)) {",
     '      throw new ConvexError({ code: "USER_BANNED", message: "A banned user cannot be bootstrapped" });',
@@ -156,7 +204,7 @@ export function convexUsersContent(): string {
     '  args: { id: v.id("users") },',
     "  handler: async (ctx, args) => {",
     "    const actor = await requireActor(ctx);",
-    '    if (actor._id !== args.id && actor.role !== "admin") {',
+    "    if (actor._id !== args.id && !isAdminRole(actor.role)) {",
     '      throw new ConvexError({ code: "FORBIDDEN", message: "Forbidden" });',
     "    }",
     "    const user = await ctx.db.get(args.id);",

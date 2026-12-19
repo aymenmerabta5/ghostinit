@@ -297,5 +297,24 @@ describe("Harness Expo and Electron client parity", () => {
       "POST /api/agent/harness/v1/session/wrun_native",
       "GET /api/agent/harness/v1/session/wrun_native/stream?startIndex=2&includeTailIndex=1",
     ]);
+
+    const tailRequests: string[] = [];
+    const tailClient = protocol.createHarnessClient({
+      async request(path, input) {
+        tailRequests.push(`${input.method} ${path}`);
+        if (input.method === "POST") {
+          return Response.json({ sessionId: "wrun_native" }, { status: 202 });
+        }
+        return new Response(`${JSON.stringify({ type: "session.waiting", data: {} })}\n`, {
+          status: 200,
+          headers: { "x-eve-stream-tail-index": "7" },
+        });
+      },
+    });
+    const resumed = await tailClient.invoke("resume", { sessionId: "wrun_native", nextIndex: 3 });
+    expect(resumed.session).toEqual({ sessionId: "wrun_native", nextIndex: 8 });
+    expect(tailRequests[1]).toBe(
+      "GET /api/agent/harness/v1/session/wrun_native/stream?startIndex=3&includeTailIndex=1",
+    );
   });
 });

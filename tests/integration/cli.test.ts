@@ -408,7 +408,7 @@ describe("create-only flag gate", () => {
         const parsed = JSON.parse(result.stdout);
         expect(parsed.success).toBe(false);
         expect(parsed.error.message).toContain(flag);
-        expect(parsed.error.message).toContain("only be used with 'create'");
+        expect(parsed.error.message).toContain("can only be used with");
       });
     }
   }

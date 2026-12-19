@@ -16,13 +16,13 @@ import { normalizeDependencySecurityResolutions } from "../dependency-security/r
 import type { DependencySecurityResolutions } from "../dependency-security/types.js";
 import {
   EXECUTION_RUNTIMES,
-  isWindowsReservedDeviceName,
+  isPortableName,
   PACKAGE_MANAGERS,
   PORTABLE_NAME_MAX_UTF8_BYTES,
-  PROJECT_NAME_PATTERN,
-  portableNameUtf8Bytes,
+  SERVER_APP_TARGETS,
   type BillingProvider,
 } from "./choices.js";
+import { validateDesiredSelections } from "./selection-validation.js";
 import {
   RESOLVED_PROJECT_CONFIG_SCHEMA_URI,
   type DesiredProjectApp,
@@ -64,11 +64,7 @@ function validateProjectIdentity(
   issues: ResolutionIssueMap,
 ): string {
   const name = desired.name.trim();
-  if (
-    !PROJECT_NAME_PATTERN.test(name) ||
-    isWindowsReservedDeviceName(name) ||
-    portableNameUtf8Bytes(name) > PORTABLE_NAME_MAX_UTF8_BYTES
-  ) {
+  if (!isPortableName(name)) {
     addResolutionIssue(issues, {
       severity: "error",
       code: "invalid-project-name",
@@ -115,14 +111,14 @@ function normalizeAndValidateApps(
 
   const seenAppIds = new Set<string>();
   for (const app of apps) {
-    if (!PROJECT_NAME_PATTERN.test(app.id)) {
+    if (!isPortableName(app.id)) {
       addResolutionIssue(issues, {
         severity: "error",
         code: "invalid-app-id",
         path: "/apps",
         capability: null,
         message: `Application id ${JSON.stringify(app.id)} is invalid.`,
-        suggestion: "Use a lowercase identifier beginning with a letter.",
+        suggestion: `Use a portable lowercase identifier (Windows device names and ids longer than ${PORTABLE_NAME_MAX_UTF8_BYTES} UTF-8 bytes are rejected).`,
       });
     }
     if (seenAppIds.has(app.id)) {
@@ -156,14 +152,40 @@ function validateBindings(
   apps: readonly ResolvedProjectApp[],
   issues: ResolutionIssueMap,
 ): void {
+  const declaredRuntime = desired.runtime;
+  const backendRuntime = desired.backend === false ? undefined : desired.backend.executionRuntime;
+  if (backendRuntime !== undefined && !EXECUTION_RUNTIMES.includes(backendRuntime)) {
+    addResolutionIssue(issues, {
+      severity: "error",
+      code: "unsupported-execution-runtime",
+      path: "/backend/executionRuntime",
+      capability: null,
+      message: `${backendRuntime} is not a supported execution runtime.`,
+      suggestion: `Select one of: ${EXECUTION_RUNTIMES.join(", ")}.`,
+    });
+  }
+  if (
+    declaredRuntime !== undefined &&
+    backendRuntime !== undefined &&
+    declaredRuntime !== backendRuntime
+  ) {
+    addResolutionIssue(issues, {
+      severity: "error",
+      code: "conflicting-execution-runtime",
+      path: "/runtime",
+      capability: null,
+      message: `Project runtime ${declaredRuntime} conflicts with backend runtime ${backendRuntime}.`,
+      suggestion: "Keep one runtime, or align project.runtime with backend.executionRuntime.",
+    });
+  }
   const executionRuntime =
-    desired.runtime ??
+    declaredRuntime ??
     (desired.backend === false ? EXECUTION_RUNTIMES[0] : desired.backend.executionRuntime);
   if (!EXECUTION_RUNTIMES.includes(executionRuntime)) {
     addResolutionIssue(issues, {
       severity: "error",
       code: "unsupported-execution-runtime",
-      path: "/backend/executionRuntime",
+      path: declaredRuntime === undefined ? "/backend/executionRuntime" : "/runtime",
       capability: null,
       message: `${executionRuntime} is not a supported execution runtime.`,
       suggestion: `Select one of: ${EXECUTION_RUNTIMES.join(", ")}.`,
@@ -271,12 +293,13 @@ function normalizeBilling(
   }
   if (normalized.length !== providers.length) {
     addResolutionIssue(issues, {
-      severity: "warning",
+      severity: "error",
       code: "duplicate-selection",
       path: "/capabilities/billing/providers",
       capability: "billing",
-      message: "Duplicate billing providers were removed during normalization.",
-      suggestion: "Keep each billing provider only once in desired state.",
+      message: "Duplicate billing providers are not valid desired state.",
+      suggestion:
+        "Keep each billing provider only once; the packaged schema requires unique items.",
     });
   }
   return normalized;
@@ -284,6 +307,17 @@ function normalizeBilling(
 
 export function resolveProjectConfig(desired: DesiredProjectConfig): ResolutionResult {
   const issueMap: ResolutionIssueMap = new Map();
+  if (desired === null || typeof desired !== "object") {
+    addResolutionIssue(issueMap, {
+      severity: "error",
+      code: "invalid-selection",
+      path: "/",
+      capability: null,
+      message: `Project configuration must be an object; received ${desired === null ? "null" : typeof desired}.`,
+      suggestion: "Provide a schemaVersion 2 desired project configuration.",
+    });
+    return deepFreeze({ ok: false, issues: sortedResolutionIssues(issueMap) });
+  }
   let dependencySecurity: DependencySecurityResolutions | undefined;
   if (desired.dependencySecurity !== undefined) {
     try {
@@ -299,6 +333,9 @@ export function resolveProjectConfig(desired: DesiredProjectConfig): ResolutionR
           "Use verified compatible resolutions produced by dependency security maintenance.",
       });
     }
+  }
+  if (validateDesiredSelections(desired, issueMap)) {
+    return deepFreeze({ ok: false, issues: sortedResolutionIssues(issueMap) });
   }
   const name = validateProjectIdentity(desired, issueMap);
   const apps = normalizeAndValidateApps(desired, issueMap);
@@ -344,58 +381,74 @@ export function resolveProjectConfig(desired: DesiredProjectConfig): ResolutionR
       }
     }
   } else {
-    const host = apps.find(({ id }) => id === backend.hostApp.trim());
-    const databaseDeploySupported =
-      host !== undefined &&
-      isDatabaseDeployBindingSupported({
-        database: backend.database,
-        deployTarget: host.deploy,
-      });
-    for (const capability of CAPABILITY_IDS) {
+    for (const app of apps) {
+      if (!(SERVER_APP_TARGETS as readonly string[]).includes(app.target)) continue;
       if (
-        !state[capability] ||
-        !host ||
-        !databaseDeploySupported ||
-        isCapabilityDeployBindingSupported({
-          capability,
+        !isDatabaseDeployBindingSupported({
           database: backend.database,
-          deployTarget: host.deploy,
+          deployTarget: app.deploy,
         })
       ) {
+        addResolutionIssue(issueMap, {
+          severity: "error",
+          code: "database-deploy-binding-unsupported",
+          path: `/apps/${app.id}/deploy`,
+          capability: null,
+          message:
+            backend.database === "postgres" && app.deploy === "cloudflare"
+              ? "Cloudflare Workers does not support the generated PostgreSQL adapter; a request-scoped Hyperdrive adapter is required."
+              : `${backend.database} is not supported on ${app.deploy}.`,
+          suggestion:
+            app.deploy === "cloudflare"
+              ? "Select Convex or database=none, or choose Fly/Docker until a Workers-native database adapter is generated."
+              : "Select a database/deployment binding listed in the support catalog.",
+        });
         continue;
       }
-      const isMessaging = capability === "messaging";
-      const isJobs = capability === "jobs";
-      const isStorage = capability === "storage";
-      const isPdf = capability === "pdf";
-      addResolutionIssue(issueMap, {
-        severity: "error",
-        code: "capability-deploy-binding-unsupported",
-        path: `/apps/${host.id}/deploy`,
-        capability,
-        message: isMessaging
-          ? `Postgres messaging requires a persistent custom server and cannot run on ${host.deploy}.`
-          : isJobs
-            ? `Postgres jobs require persistent worker and scheduler processes and cannot run on ${host.deploy}.`
-            : isStorage
-              ? `Postgres storage requires durable shared object storage and a persistent cleanup worker and cannot use the generated local-disk adapter on ${host.deploy}.`
-              : isPdf
-                ? `PDF admission is process-local and cannot enforce global concurrency or per-actor limits on ${host.deploy}.`
-                : capability === "agent" && host.deploy === "cloudflare"
-                  ? "Agent requires a persistent Node.js sidecar and is not supported on Cloudflare Workers."
-                  : `${capability} is not supported on ${host.deploy} with ${backend.database}.`,
-        suggestion: isMessaging
-          ? "Use Fly or Docker, select Convex native realtime, or disable messaging."
-          : isJobs
-            ? "Use Fly or Docker, select Convex scheduled functions, or disable jobs."
-            : isStorage
-              ? "Use Fly or Docker, select Convex storage, or disable storage until an explicit external object-storage binding is configured."
-              : isPdf
-                ? "Use the generated single-replica Fly or Docker profile, keep local execution to one web process, or add a shared transactional PDF admission adapter before scaling."
-                : capability === "agent" && host.deploy === "cloudflare"
-                  ? "Use Fly or Docker, or disable Agent until a Workers-native runtime adapter is available."
-                  : "Select a deployment binding listed for this capability in the support catalog.",
-      });
+      for (const capability of CAPABILITY_IDS) {
+        if (
+          !state[capability] ||
+          isCapabilityDeployBindingSupported({
+            capability,
+            database: backend.database,
+            deployTarget: app.deploy,
+          })
+        ) {
+          continue;
+        }
+        const isMessaging = capability === "messaging";
+        const isJobs = capability === "jobs";
+        const isStorage = capability === "storage";
+        const isPdf = capability === "pdf";
+        addResolutionIssue(issueMap, {
+          severity: "error",
+          code: "capability-deploy-binding-unsupported",
+          path: `/apps/${app.id}/deploy`,
+          capability,
+          message: isMessaging
+            ? `Postgres messaging requires a persistent custom server and cannot run on ${app.deploy}.`
+            : isJobs
+              ? `Postgres jobs require persistent worker and scheduler processes and cannot run on ${app.deploy}.`
+              : isStorage
+                ? `Postgres storage requires durable shared object storage and a persistent cleanup worker and cannot use the generated local-disk adapter on ${app.deploy}.`
+                : isPdf
+                  ? `PDF admission is process-local and cannot enforce global concurrency or per-actor limits on ${app.deploy}.`
+                  : capability === "agent" && app.deploy === "cloudflare"
+                    ? "Agent requires a persistent Node.js sidecar and is not supported on Cloudflare Workers."
+                    : `${capability} is not supported on ${app.deploy} with ${backend.database}.`,
+          suggestion: isMessaging
+            ? "Use Fly or Docker, select Convex native realtime, or disable messaging."
+            : isJobs
+              ? "Use Fly or Docker, select Convex scheduled functions, or disable jobs."
+              : isStorage
+                ? "Use Fly or Docker, select Convex storage, or disable storage until an explicit external object-storage binding is configured."
+                : isPdf
+                  ? "Use the generated single-replica Fly or Docker profile, keep local execution to one web process, or add a shared transactional PDF admission adapter before scaling."
+                  : capability === "agent" && app.deploy === "cloudflare"
+                    ? "Use Fly or Docker, or disable Agent until a Workers-native runtime adapter is available."
+                    : "Select a deployment binding listed for this capability in the support catalog.",
+        });
+      }
     }
   }
 

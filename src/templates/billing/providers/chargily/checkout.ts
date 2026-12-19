@@ -1,7 +1,13 @@
 /**
  * Chargily checkout creation — product->price->checkout.
  */
-import { ensureServerOnly, getChargilyClient, type ChargilyProviderConfig } from "./client.js";
+import {
+  collectChargilyPages,
+  ensureServerOnly,
+  getChargilyClient,
+  resolveChargilyConfig,
+  type ChargilyProviderConfig,
+} from "./client.js";
 import type { CreateCheckoutInput, CreateCheckoutOutput } from "../interface.js";
 
 export async function createChargilyCheckout(
@@ -34,8 +40,12 @@ export async function createChargilyCheckout(
 
   if (input.requestKey) {
     // Chargily does not expose an idempotency-key argument. Reconcile by the
-    // stable application key before creating another remote checkout.
-    const existing = (await c.listCheckouts(100)).data.find(
+    // stable application key across every page before creating another remote
+    // checkout, or a retry can miss the earlier one and duplicate it.
+    const firstPage = await c.listCheckouts(100);
+    const existing = (
+      await collectChargilyPages(firstPage, resolveChargilyConfig(config).apiKey, "checkouts")
+    ).find(
       (candidate) =>
         candidate.metadata?.userId === input.userId &&
         candidate.metadata?.requestKey === input.requestKey,

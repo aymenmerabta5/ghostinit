@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, readFile, rm, symlink } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { acquireLock } from "../../src/lib/lock.js";
 import { Logger } from "../../src/lib/logger.js";
 import { FsTransaction } from "../../src/lib/fs.js";
@@ -51,6 +51,9 @@ describe("dependency security input ownership", () => {
       await expect(
         securityLeaseContent(root, { ...lease.owner, token: "foreign-token" }),
       ).rejects.toThrow("owns");
+      await expect(
+        securityLeaseContent(root, { ...lease.owner, host: "foreign-host" }),
+      ).rejects.toThrow("owns");
       const fixture = securityProcessFixture();
       const result = await runDependencySecurityWithDependencies(
         { cwd: root, mode: "fix", policy: securityTestPolicy, leaseOwner: lease.owner },
@@ -63,6 +66,13 @@ describe("dependency security input ownership", () => {
     } finally {
       await lease.release();
     }
+  });
+
+  it("accepts a Windows root whose supplied casing differs from the canonical path", async () => {
+    if (process.platform !== "win32") return;
+    const differentlyCased = root.toUpperCase();
+    const snapshot = await snapshotSecurityWorkspace(differentlyCased, securityTestPolicy);
+    expect(snapshot.root).toBe(resolve(differentlyCased));
   });
 
   it("detects newly declared workspace members before publication", async () => {

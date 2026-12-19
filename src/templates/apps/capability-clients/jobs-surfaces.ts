@@ -129,7 +129,7 @@ function presentationContent(options: CapabilityClientOptions, target: ClientTar
   const mobile = target === "mobile";
   return `"use client";
 import type * as React from "react";
-${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";'}
+${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";\nimport { Spinner } from "@/components/ui/spinner";'}
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -149,14 +149,14 @@ ${
     {result !== null ? <Card><CardHeader><CardTitle>${i18n.child("result", "Job result")}</CardTitle></CardHeader><CardContent><Text selectable>{JSON.stringify(result, null, 2)}</Text></CardContent></Card> : null}
   </View></ScrollView>;`
     : `  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-    <header className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">${i18n.child("title", "Background jobs")}</h1><p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">${i18n.child("description", "Run background work and check its progress.")}</p></header>
-    {isPending ? <p role="status">${i18n.child("pending", "Working…")}</p> : null}
-    <div className="grid items-start gap-6 xl:grid-cols-2">
+    <header className="flex flex-col gap-2"><h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Background jobs")}</h1><p className="max-w-[60ch] text-base leading-7 text-muted-foreground">${i18n.child("description", "Run background work and check its progress.")}</p><div aria-hidden="true" className="ui-rule mt-1" /></header>
+    {isPending ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /><span>${i18n.child("pending", "Working…")}</span></div> : null}
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <Card><CardHeader><CardTitle as="h2">${i18n.child("runTitle", "Start a sample job")}</CardTitle></CardHeader><CardContent className="flex flex-col gap-4"><Field><FieldLabel htmlFor="job-echo-payload">${i18n.child("echoPayload", "Message")}</FieldLabel><Input disabled={isPending} id="job-echo-payload" value={message} onChange={(event) => setMessage(event.target.value)} /></Field><Button disabled={isPending} aria-busy={isPending} className="w-fit" onClick={enqueue}>${i18n.child("enqueue", "Run sample job")}</Button></CardContent></Card>
       <Card><CardHeader><CardTitle as="h2">${i18n.child("statusTitle", "Job status")}</CardTitle></CardHeader><CardContent className="flex flex-col gap-4"><Field><FieldLabel htmlFor="job-run-id">${i18n.child("runId", "Run ID")}</FieldLabel><Input disabled={isPending} id="job-run-id" value={runId} onChange={(event) => setRunId(event.target.value)} /></Field><div className="flex flex-wrap gap-2"><Button disabled={isPending} aria-busy={isPending} variant="outline" onClick={refresh}>${i18n.child("refresh", "Refresh")}</Button><Button disabled={isPending} aria-busy={isPending} variant="destructive" onClick={cancel}>${i18n.child("cancel", "Cancel")}</Button></div></CardContent></Card>
     </div>
     {error ? <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : null}
-    {result !== null ? <Card><CardHeader><CardTitle as="h2">${i18n.child("result", "Job result")}</CardTitle></CardHeader><CardContent><pre className="max-h-96 overflow-auto rounded-lg bg-muted/50 p-4 text-xs leading-6">{JSON.stringify(result, null, 2)}</pre></CardContent></Card> : null}
+    {result !== null ? <section className="flex flex-col gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold leading-snug tracking-[-0.02em]">${i18n.child("result", "Job result")}</h2><div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.6875rem] leading-4 tracking-[0.02em] text-muted-foreground"><span>{result.state}</span><span className="tabular-nums">{result.attempt} / {result.maxAttempts}</span>{result.createdAt ? <time dateTime={result.createdAt} className="tabular-nums">{result.createdAt.slice(0, 10)}</time> : null}</div></div><pre dir="ltr" className="max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs leading-6">{JSON.stringify(result, null, 2)}</pre></section> : null}
   </main>;`
 }
 }

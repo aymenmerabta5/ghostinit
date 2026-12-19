@@ -27,6 +27,7 @@ export function databaseComposerFiles(
   const hasMessaging = Boolean(addons && hasAddon(addons, "messaging"));
 
   if (isConvex) {
+    const hasApi = Boolean(addons && hasAddon(addons, "api"));
     const base = [
       ...convexDatabaseFiles(projectName, runtime, "monorepo", {
         auth: hasAuth,
@@ -36,82 +37,15 @@ export function databaseComposerFiles(
         i18n: hasI18n,
         mobile: hasMobile,
         posts: hasAuth,
+        // The identity adapter is composed for auth+api, so its lifecycle
+        // module exists exactly when both are selected.
+        identity: hasAuth && hasApi,
+        messaging: hasMessaging,
       }),
-      ...convexStartDatabaseFiles(projectName),
+      ...convexStartDatabaseFiles(projectName, { email: hasEmail }),
     ];
     if (!hasMessaging) return base;
-    const extra = convexMessagingFiles();
-    const schemaIdx = base.findIndex((f) => f.path === "convex/schema.ts");
-    if (schemaIdx !== -1) {
-      const orig = base[schemaIdx].content;
-      const patch = [
-        "  conversations: defineTable({",
-        '    createdBy: v.id("users"),',
-        "    directKey: v.string(),",
-        "    createdAt: v.number(),",
-        "    updatedAt: v.number(),",
-        '  }).index("by_createdBy", ["createdBy"]).index("by_directKey", ["directKey"]),',
-        "",
-        "  conversationParticipants: defineTable({",
-        '    conversationId: v.id("conversations"),',
-        '    userId: v.id("users"),',
-        "    joinedAt: v.number(),",
-        "    lastReadAt: v.optional(v.number()),",
-        '  }).index("by_conversationId", ["conversationId"]).index("by_userId", ["userId"]).index("by_conversation_user", ["conversationId", "userId"]),',
-        "",
-        "  messages: defineTable({",
-        '    conversationId: v.id("conversations"),',
-        '    senderId: v.id("users"),',
-        "    body: v.optional(v.string()),",
-        '    attachmentIds: v.optional(v.array(v.id("messageAttachments"))),',
-        '    replyToId: v.optional(v.id("messages")),',
-        "    createdAt: v.number(),",
-        '  }).index("by_conversation_created", ["conversationId", "createdAt"]),',
-        "",
-        "  messageAttachments: defineTable({",
-        '    conversationId: v.id("conversations"),',
-        '    ownerId: v.id("users"),',
-        '    messageId: v.optional(v.id("messages")),',
-        "    mimeType: v.string(),",
-        "    byteSize: v.number(),",
-        "    originalName: v.string(),",
-        "    createdAt: v.number(),",
-        "    expiresAt: v.number(),",
-        '  }).index("by_messageId", ["messageId"]).index("by_owner", ["ownerId"]).index("by_pending_owner", ["ownerId", "conversationId", "expiresAt"]),',
-        "",
-        "  attachmentUploadIntents: defineTable({",
-        '    conversationId: v.id("conversations"),',
-        '    ownerId: v.id("users"),',
-        "    expectedByteSize: v.number(),",
-        '    status: v.union(v.literal("pending"), v.literal("committed")),',
-        "    expiresAt: v.number(),",
-        '    storageId: v.optional(v.id("_storage")),',
-        '  }).index("by_owner", ["ownerId"]).index("by_owner_status", ["ownerId", "status"]).index("by_owner_expiry", ["ownerId", "expiresAt"]).index("by_expiry", ["expiresAt"]).index("by_storageId", ["storageId"]),',
-        "",
-        "  attachmentStorage: defineTable({",
-        '    attachmentId: v.id("messageAttachments"),',
-        '    storageId: v.id("_storage"),',
-        '  }).index("by_attachmentId", ["attachmentId"]).index("by_storageId", ["storageId"]),',
-        "",
-        "  typingIndicators: defineTable({",
-        '    conversationId: v.id("conversations"),',
-        '    userId: v.id("users"),',
-        "    isTyping: v.boolean(),",
-        "    updatedAt: v.number(),",
-        '  }).index("by_conversation", ["conversationId"]).index("by_conversation_user", ["conversationId", "userId"]),',
-        "",
-      ].join("\n");
-      let newContent: string;
-      if (orig.includes("  posts: defineTable")) {
-        newContent = orig.replace("  posts: defineTable", `${patch}  posts: defineTable`);
-      } else if (orig.includes("});")) {
-        newContent = orig.replace("});", `${patch}});`);
-      } else {
-        newContent = orig;
-      }
-      base[schemaIdx] = { ...base[schemaIdx], content: newContent };
-    }
-    return [...base, ...extra];
+    return [...base, ...convexMessagingFiles()];
   }
 
   if (database === "none") {
@@ -382,7 +316,6 @@ export {
   sessions,
   teamMembers,
   teams,
-  twoFactor,
   twoFactors,
   users,
   verifications,
@@ -391,6 +324,7 @@ export {
   invoices,
   license_keys,
   products,
+  prices,
   subscriptions,
   usage_events,
   webhook_events,
@@ -401,6 +335,13 @@ export {
   recurringIntervalEnum,
   subscriptionStatusEnum,
   posts,
+  customerRelations,
+  productRelations,
+  priceRelations,
+  subscriptionRelations,
+  checkoutRelations,
+  invoiceRelations,
+  licenseKeyRelations,
 } from "./schema/index.js";
 `,
     ),
@@ -416,7 +357,6 @@ export const verifications = disabledDatabaseValue("verifications");
 export const passkeys = disabledDatabaseValue("passkeys");
 export const rateLimits = disabledDatabaseValue("rateLimits");
 export const twoFactors = disabledDatabaseValue("twoFactors");
-export const twoFactor = twoFactors;
 export const organizations = disabledDatabaseValue("organizations");
 export const members = disabledDatabaseValue("members");
 export const invitations = disabledDatabaseValue("invitations");
@@ -427,11 +367,19 @@ export const adminAuditEvents = disabledDatabaseValue("adminAuditEvents");
 export const identityAuditEvents = disabledDatabaseValue("identityAuditEvents");
 export const posts = disabledDatabaseValue("posts");
 export const products = disabledDatabaseValue("products");
+export const prices = disabledDatabaseValue("prices");
+export const productRelations = disabledDatabaseValue("productRelations");
+export const priceRelations = disabledDatabaseValue("priceRelations");
 export const customers = disabledDatabaseValue("customers");
+export const customerRelations = disabledDatabaseValue("customerRelations");
 export const subscriptions = disabledDatabaseValue("subscriptions");
+export const subscriptionRelations = disabledDatabaseValue("subscriptionRelations");
 export const checkouts = disabledDatabaseValue("checkouts");
+export const checkoutRelations = disabledDatabaseValue("checkoutRelations");
 export const invoices = disabledDatabaseValue("invoices");
+export const invoiceRelations = disabledDatabaseValue("invoiceRelations");
 export const license_keys = disabledDatabaseValue("license_keys");
+export const licenseKeyRelations = disabledDatabaseValue("licenseKeyRelations");
 export const usage_events = disabledDatabaseValue("usage_events");
 export const webhook_events = disabledDatabaseValue("webhook_events");
 export const billingProviderEnum = disabledDatabaseValue("billingProviderEnum");
@@ -453,7 +401,6 @@ export const verifications = disabledDatabaseValue("verifications");
 export const passkeys = disabledDatabaseValue("passkeys");
 export const rateLimits = disabledDatabaseValue("rateLimits");
 export const twoFactors = disabledDatabaseValue("twoFactors");
-export const twoFactor = twoFactors;
 export const organizations = disabledDatabaseValue("organizations");
 export const members = disabledDatabaseValue("members");
 export const invitations = disabledDatabaseValue("invitations");
@@ -476,11 +423,19 @@ export const posts = disabledDatabaseValue("posts");
       `import { disabledDatabaseValue } from "../disabled.js";
 
 export const products = disabledDatabaseValue("products");
+export const prices = disabledDatabaseValue("prices");
+export const productRelations = disabledDatabaseValue("productRelations");
+export const priceRelations = disabledDatabaseValue("priceRelations");
 export const customers = disabledDatabaseValue("customers");
+export const customerRelations = disabledDatabaseValue("customerRelations");
 export const subscriptions = disabledDatabaseValue("subscriptions");
+export const subscriptionRelations = disabledDatabaseValue("subscriptionRelations");
 export const checkouts = disabledDatabaseValue("checkouts");
+export const checkoutRelations = disabledDatabaseValue("checkoutRelations");
 export const invoices = disabledDatabaseValue("invoices");
+export const invoiceRelations = disabledDatabaseValue("invoiceRelations");
 export const license_keys = disabledDatabaseValue("license_keys");
+export const licenseKeyRelations = disabledDatabaseValue("licenseKeyRelations");
 export const usage_events = disabledDatabaseValue("usage_events");
 export const webhook_events = disabledDatabaseValue("webhook_events");
 `,

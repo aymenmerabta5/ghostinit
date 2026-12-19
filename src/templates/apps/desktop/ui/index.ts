@@ -16,5 +16,6 @@ export {
   desktopUiEmptyContent,
   desktopUiSeparatorContent,
   desktopUiSkeletonContent,
+  desktopUiSpinnerContent,
 } from "./feedback.js";
 export { desktopUiChatContent } from "./chat.js";

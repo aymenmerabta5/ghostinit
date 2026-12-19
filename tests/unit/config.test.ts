@@ -1,6 +1,13 @@
 import { describe, it, expect } from "bun:test";
-import { projectConfigSchema, stateSchema } from "../../src/lib/config";
+import {
+  PROJECT_CONFIG_SCHEMA_URI,
+  projectConfigSchema,
+  projectDesiredConfigSchema,
+  stateSchema,
+} from "../../src/lib/config";
 import { availableModes, billingProviders, availableDatabases } from "../../src/lib/addons";
+import { APP_TARGETS } from "../../src/domain/project/choices";
+import { runtime } from "../../packages/versions/src/index";
 
 describe("projectConfigSchema", () => {
   it("accepts a valid Bun project config", () => {
@@ -212,5 +219,57 @@ describe("stateSchema backward compat", () => {
     };
     const result = stateSchema.safeParse(newState);
     expect(result.success).toBe(true);
+  });
+});
+
+describe("projectDesiredConfigSchema", () => {
+  const base = {
+    $schema: PROJECT_CONFIG_SCHEMA_URI,
+    schemaVersion: 2 as const,
+    name: "my-app",
+    mode: "monorepo" as const,
+    packageManager: { name: "bun" as const, version: runtime.bun },
+    apps: [{ id: "web", target: "nextjs" as const, deploy: "none" as const }],
+    backend: false,
+    capabilities: {},
+  };
+
+  it("accepts a package-manager version persisted by an older CLI and migrates it", () => {
+    // The version is persisted in ghostinit.config.json. Requiring the running
+    // Bun literal made every project created under an older CLI unloadable
+    // (IncompatibleSchemaError "does not match schemaVersion 2") after upgrade.
+    for (const version of ["1.0.0", "1.4.0", "1.4.5-canary.1"]) {
+      const parsed = projectDesiredConfigSchema.parse({
+        ...base,
+        packageManager: { name: "bun", version },
+      });
+      expect(parsed.packageManager).toEqual({ name: "bun", version: runtime.bun });
+    }
+  });
+
+  it("rejects a non-semver package-manager version", () => {
+    for (const version of ["latest", "1.4", "", "bun"]) {
+      const result = projectDesiredConfigSchema.safeParse({
+        ...base,
+        packageManager: { name: "bun", version },
+      });
+      expect(result.success, version).toBe(false);
+    }
+  });
+
+  it("keeps the app target enum aligned with the domain APP_TARGETS", () => {
+    for (const target of APP_TARGETS) {
+      const result = projectDesiredConfigSchema.safeParse({
+        ...base,
+        apps: [{ id: "web", target, deploy: "none" }],
+      });
+      expect(result.success, target).toBe(true);
+    }
+    expect(
+      projectDesiredConfigSchema.safeParse({
+        ...base,
+        apps: [{ id: "web", target: "not-a-target", deploy: "none" }],
+      }).success,
+    ).toBe(false);
   });
 });

@@ -132,6 +132,13 @@ function refersTo(context: FrontendContext, expression: unknown, binding: Bindin
   return found;
 }
 
+/** `URL.createObjectURL` allocates a resource handle; its input is not copied state. */
+function objectUrlAllocation(context: FrontendContext, item: FrontendNode): boolean {
+  if (item.type !== "CallExpression") return false;
+  const origin = context.bindings.origin(item.callee);
+  return origin?.module === "global" && origin.path.join(".") === "URL.createObjectURL";
+}
+
 function reactiveDerivation(
   context: FrontendContext,
   expression: unknown,
@@ -139,8 +146,16 @@ function reactiveDerivation(
 ): boolean {
   const item = unwrap(expression);
   if (!item || item.type === "Literal") return false;
+  // The handle allocated from a remote blob is an independent resource, so an
+  // effect that publishes it is not copying derived data into state. Identifiers
+  // inside the allocation are ignored; the shadowed non-global URL case remains.
+  const allocated = new Set<FrontendNode>();
+  walk(item, (child) => {
+    if (objectUrlAllocation(context, child)) walk(child, (descendant) => allocated.add(descendant));
+  });
   let reactive = false;
   walk(item, (child, parent) => {
+    if (allocated.has(child)) return;
     if (child.type !== "Identifier") return;
     if (parent?.type === "MemberExpression" && parent.property === child && !parent.computed)
       return;

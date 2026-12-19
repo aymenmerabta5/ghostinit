@@ -62,7 +62,7 @@ function runnableEnv(content: { schema: string; runtime: string }): string {
   return z.object({ ...(options.server ?? {}), ...(options.client ?? {}) }).parse(options.runtimeEnv);
 }`,
     )
-    .replace(/^import \{ serverSchema \} from ["'].+server-schema(?:\.js)?["'];$/m, "");
+    .replace(/^import \{[^}]*\} from ["'].+server-schema(?:\.js)?["'];$/m, "");
   return `${schema}\n${runtime}`;
 }
 

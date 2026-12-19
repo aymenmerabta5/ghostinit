@@ -30,9 +30,11 @@ fresh guarded process per file. More frequent garbage collection reduces heap
 retention; process isolation also releases module-level fixtures. Preserve the
 complete test manifest and report interrupted files as failed verification.
 CI retains the full workload without a local machine's memory limits.
-The PostgreSQL E2E fixture runs PGlite in a directly owned Node.js child (the
-repository's Node engine requirement applies). Include that child in memory and
-process accounting, and preserve its SQL, owner-loss and cleanup controls.
+The PostgreSQL E2E fixture runs PGlite in a directly owned Node.js child. The
+repository declares `engines.node >=22.12.0`, but the workflows pin Node
+24.19.0, so that floor is a declared compatibility target, not an exercised
+gate. Include that child in memory and process accounting, and preserve its SQL,
+owner-loss and cleanup controls.
 
 Generated Next builds use two static-generation workers locally through
 `experimental.cpus`; a non-empty `CI` leaves Next's default parallelism intact.
@@ -144,12 +146,12 @@ See the [dependency security workflow](./skills/ghostinit-use/references/depende
 
 **Tooling:**
 
-- Host `bunfig.toml`: `isolated` + `hoist=false` (hermetic). Generated: `hoist=true` for the supported Next.js 16 TS resolution path. Both enforce the typed seven-day `supplyChain.minimumReleaseAgeSeconds` policy with an empty exclusion list; fixtures and temporary install probes must do the same.
+- Host `bunfig.toml`: `isolated` + `hoist=false` (hermetic). Generated: `hoist=true` for the supported Next.js 16 TS resolution path. Both enforce the typed seven-day `supplyChain.minimumReleaseAgeSeconds` policy. `minimumReleaseAgeExcludes` is empty by default; a package name appears only for an exact reviewed `package@version` exception with an expiry in the typed policy. Fixtures and temporary install probes must not add unreviewed exclusions.
 - Generated dependency SSOT is `packages/versions/src/index.ts`; host and generated compiler policies are verified independently.
 - Next development/build commands use Turbopack by default; only Cloudflare Worker output keeps the Webpack profile required by OpenNext. PDF-enabled Bun launchers preload their declared `@react-pdf/renderer` dependency before Next installs its require hook; React module conditions remain unchanged.
 - Custom Next servers bundle workspace source while leaving vendor packages external. Their web manifest must include the selected workspace graph's runtime dependencies, derived by `customNextRuntimeDependencies` before plan compilation. Do not rely on hoisting or a manually copied dependency list.
 - Generated apps and shared tooling use the same `typescript` catalog pin
-  (TypeScript 7). Next 16.3 uses its default project-local `tsc` CLI; never set
+  (TypeScript 7). Next 16 uses its default project-local `tsc` CLI; never set
   `experimental.useTypeScriptCli` to `false`. TypeScript 7 does not provide the
   classic JavaScript compiler API. Changes to compiler consumers require real
   installed build/runtime gates; source inspection alone is not compatibility proof.
@@ -221,7 +223,7 @@ turns a clear setup error into an opaque signature failure.
 
 ## Project Structure
 
-- `src/cli.ts` + `src/cli/index.ts` — arg registry, did-you-mean levenshtein, JSON envelope `{success, exitCode, data|error, command, durationMs}`
+- `src/cli.ts` + `src/cli/index.ts` — arg registry, did-you-mean levenshtein, JSON envelope `{$schema, schemaVersion, success, exitCode, data|error, meta:{command, durationMs}}` (V2; `schemas/json-envelope.schema.json` is the contract)
 - `src/commands/` — `create.ts` (main orchestration), `add.ts`, `sync.ts`, `status.ts`, `check.ts`, `doctor.ts`, `security.ts`, `types.ts` + subfolders `create/`, `doctor/`
 - `src/lib/` — `errors.ts` (ExitCode, GhostinitError), `fs.ts` (FsTransaction atomic + staging `.ghostinit-staging` TTL 1h), `logger.ts` (secret-safe `SECRET_SUBSTRINGS`), `architecture/` (enforcer), `addons.ts` (parsers + `availableModes/Frameworks/Features/Databases`), `constants.ts` (BILLING_PROVIDERS, SECRET_SUBSTRINGS, RESERVED_WORKSPACE_PACKAGES, STAGING_*), `config.ts`, `interactive.ts`, `reserved.ts`, `json.ts`
 - `src/generators/` — `module.ts`, `use-case.ts`, `procedure.ts`, `action.ts`, `shared.ts` (AST extraction)
@@ -240,7 +242,7 @@ turns a clear setup error into an opaque signature failure.
 - **Typed errors + JSON envelope** — use `ValidationError`, `ExitCode`, `envelope()`.
 - **Package versions** — never hardcode `^x.y.z` in templates; import `* as v` from `./versions.js` (re-export of `@repo/versions`). Internal deps use `workspace:*`.
 - **Billing selection** — select at most one global provider (`stripe`, `paddle`, or `polar`), with optional `chargily` and `manual`. Each option also works alone; `none` disables billing. `all` and multiple global providers are rejected by parsing, config schemas, and project resolution. `both` remains the `stripe,chargily` alias. Manual payments are a separate DZD top-up workflow, not an SDK or webhook provider. They require storage, private PNG/JPEG/PDF receipts up to 5 MiB, active authenticated users, and administrator approval; immutable ledger entries credit an approved payment once. Configure the generated `manual-payment-config.ts` (PostgreSQL) or `convex/manualPaymentConfig.ts` (Convex) before accepting transfers; see the generated `docs/manual-payments.md`. Existing database, host, and storage deployment restrictions still apply. Online providers retain their modular adapters, webhook factory, env wiring, and UI panel.
-- **Modes/frameworks** — `availableModes=[monorepo,single]`, `availableFrameworks=[nextjs,tanstack-start]`, `availableDatabases=[postgres,convex,none]`, `availableFeatures=[agent,i18n]` (deprecated alias for `--with-agent/--with-i18n`; preferred flags `--with-agent --with-i18n`), `availableApps=[web,mobile,desktop]`, `availablePresets=[saas,frontend,custom]`, `availableDeployTargets=[vercel,fly,docker,cloudflare,none]`. Docker emits `Dockerfile`, `.dockerignore`, `compose.production.yml`, and lifecycle guidance; Fly adds `fly.toml`; Vercel adds `vercel.json`. Cloudflare emits a framework-aware Worker profile: Next.js through OpenNext and TanStack Start through `@cloudflare/vite-plugin`, supported in monorepo/single web modes with Convex or no database. PostgreSQL, Agent, and server-side PDF are rejected until request-scoped/Workers-native adapters exist. Vercel manages patches within valid `bunVersion: "1.4.x"`, while generated install/build commands invoke exact Bun `1.4.0`; Docker/Fly use the exact image tag. All deployment targets require a verified regular root `bun.lock` and reuse `scripts/require-bun-lock.mjs`. After `--no-install`, run `bun run install:bootstrap` with Bun `1.4.0` first. Container builds receive `.env.local` only through an ephemeral BuildKit secret, never `COPY`; Cloudflare local development instead uses gitignored `.dev.vars`, rejects runtime `.env*` files during Worker builds, separates build-time variables from runtime secrets, and scans output for server-only values. Parsers throw `ValidationError` on invalid (no silent fallback) except billing/features allow partial unknown for forward-compat but fully unknown throws.
+- **Modes/frameworks** — `availableModes=[monorepo,single]`, `availableFrameworks=[nextjs,tanstack-start]`, `availableDatabases=[postgres,convex,none]`, `availableFeatures=[agent,i18n]` (deprecated alias for `--with-agent/--with-i18n`; preferred flags `--with-agent --with-i18n`), `availableApps=[web,mobile,desktop]`, `availablePresets=[saas,frontend,custom]`, `availableDeployTargets=[vercel,fly,docker,cloudflare,none]`. Docker emits `Dockerfile`, `.dockerignore`, `compose.production.yml`, and lifecycle guidance; Fly adds `fly.toml`; Vercel adds `vercel.json`. Cloudflare emits a framework-aware Worker profile: Next.js through OpenNext and TanStack Start through `@cloudflare/vite-plugin`, supported in monorepo/single web modes with Convex or no database. PostgreSQL, Agent, and server-side PDF are rejected until request-scoped/Workers-native adapters exist. Vercel manages patches within valid `bunVersion: "1.4.x"`, while generated install/build commands invoke exact Bun `1.4.5`; Docker/Fly use the exact image tag. All deployment targets require a verified regular root `bun.lock` and reuse `scripts/require-bun-lock.mjs`. After `--no-install`, run `bun run install:bootstrap` with Bun `1.4.5` first. Container builds receive `.env.local` only through an ephemeral BuildKit secret, never `COPY`; Cloudflare local development instead uses gitignored `.dev.vars`, rejects runtime `.env*` files during Worker builds, separates build-time variables from runtime secrets, and scans output for server-only values. Parsers throw `ValidationError` on invalid (no silent fallback) except billing/features allow partial unknown for forward-compat but fully unknown throws.
 - **Single native support boundary** — single Expo/Electron is frontend-only and permits client-local analytics/i18n. It has no generated backend or external host-selection contract; use monorepo `web,mobile` or `web,desktop` for server-backed capabilities.
 
 ## Version Sync Gotcha
@@ -305,7 +307,7 @@ those was invisible to 399 passing unit tests.
 - Default local corners are `next-monorepo` and `single-next`; CI passes `--all`.
 - `--all` runs all 38 configured corners, including installed Node, TanStack + Convex,
   TanStack messaging, Redis, web+mobile+desktop, notifications, remote feature
-  flags, jobs, standalone-storage slices, and eight Cloudflare Worker profiles
+  flags, jobs, standalone-storage slices, and eight Cloudflare Worker corners
   (slow: each is a full verified dependency bootstrap). `--workers` selects the Cloudflare
   Next/TanStack x monorepo/single subset; `bun run test:workers` is its package
   alias. Worker corners additionally build and independently secret-scan the
@@ -343,9 +345,9 @@ manifests, or anything under `apps/`.
 `tests/unit/generation-matrix.test.ts` is the guard against variant drift. Every
 other billing/app test drives only the DEFAULT config (monorepo + Next.js +
 Drizzle), so bugs used to ship freely in the TanStack and Convex variants while
-the suite stayed green. The matrix test generates 12 representative corners
-across mode, framework, database, app, and billing choices in memory and asserts
-structural invariants:
+the suite stayed green. The matrix test generates 48 representative corners
+(8 maximal, 24 provider-split, 16 manual) across mode, framework, database,
+app, and billing choices in memory and asserts structural invariants:
 
 - **every emitted `.ts`/`.tsx` parses** (via oxc-parser). Templates are assembled
   as string arrays, so nothing else typechecks the OUTPUT — this catches

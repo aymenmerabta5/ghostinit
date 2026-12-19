@@ -21,9 +21,9 @@ export const ExitCode = {
   INVALID_STATE: 23,
 } as const;
 
-export type ExitCode = number;
+export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
-export function exitCodeName(code: ExitCode): string {
+export function exitCodeName(code: number): string {
   const labels: Record<number, string> = {
     [ExitCode.OK]: "OK",
     [ExitCode.GENERAL_ERROR]: "GENERAL_ERROR",

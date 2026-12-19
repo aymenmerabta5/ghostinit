@@ -9,13 +9,18 @@ import { useSurfaceTranslations } from "@/lib/translations";
 
 export function AgentHeader(): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
-  return <div className="flex flex-col gap-3">
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-3xl font-semibold tracking-tight">{t("title")}</h1>
-      <Badge variant="secondary">{t("durableBadge")}</Badge>
+  return <header className="flex flex-col gap-4">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("title")}</h1>
+      <Badge variant="outline" className="rounded-full font-mono text-[0.6875rem] leading-4 tracking-[0.02em]">{t("durableBadge")}</Badge>
     </div>
-    <p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">{t("webDescription")}</p>
-  </div>;
+    <p className="max-w-[60ch] text-base leading-7 text-muted-foreground">{t("webDescription")}</p>
+    <div aria-hidden className="flex h-0.5 w-16 overflow-hidden rounded-full">
+      <span className="h-full flex-[3] bg-primary" />
+      <span className="h-full flex-[2] bg-primary/60" />
+      <span className="h-full flex-[1] bg-primary/30" />
+    </div>
+  </header>;
 }
 `;
 }
@@ -36,7 +41,7 @@ const plugins = { code };
  */
 export function AgentMarkdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }): React.JSX.Element {
   return <Streamdown
-    className={cn("agent-markdown whitespace-normal text-[0.95rem] leading-7 text-foreground/90", className)}
+    className={cn("agent-markdown max-w-none whitespace-normal text-[0.95rem] leading-7 text-foreground/90 [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_blockquote]:my-3 [&_blockquote]:border-s-2 [&_blockquote]:border-border [&_blockquote]:ps-3 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:ps-5 [&_p]:my-3 [&_pre]:my-3 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-border [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_th]:text-start [&_ul]:my-3 [&_ul]:list-disc [&_ul]:ps-5", className)}
     plugins={plugins}
     dir="auto"
     mode={streaming ? "streaming" : "static"}
@@ -68,11 +73,11 @@ interface AgentMessage {
 
 export function AgentTranscript({ messages, streaming }: { messages: readonly AgentMessage[]; streaming: boolean }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
-  return <MessageScrollerProvider autoScroll><MessageScroller className="min-h-64 max-h-[52svh]"><MessageScrollerViewport><MessageScrollerContent role="log" aria-live="polite" aria-label={t("conversationLabel")}>
-    {messages.length === 0 ? <Empty><EmptyHeader><EmptyTitle>{t("empty")}</EmptyTitle><EmptyDescription>{t("conversationDescription")}</EmptyDescription></EmptyHeader></Empty> : messages.map((message) => (
-      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === "user"}><Message align={message.role === "user" ? "end" : "start"}><MessageContent><MessageHeader>{message.role}</MessageHeader><Bubble align={message.role === "user" ? "end" : "start"} variant={message.role === "user" ? "default" : "muted"}><BubbleContent>{message.parts.map((part, index) => part.type === "text" ? <AgentMarkdown key={message.id + "-text-" + String(index)} text={part.text ?? ""} streaming={streaming && message.role !== "user"} /> : null)}</BubbleContent></Bubble></MessageContent></Message></MessageScrollerItem>
+  return <MessageScrollerProvider autoScroll><MessageScroller className="min-h-64 max-h-[52svh] rounded-lg border border-border bg-card"><MessageScrollerViewport><MessageScrollerContent role="log" aria-live="polite" aria-label={t("conversationLabel")} className="gap-6 p-4 sm:p-6">
+    {messages.length === 0 ? <Empty className="border-0 bg-transparent px-4 py-10"><EmptyHeader><EmptyTitle className="text-balance">{t("empty")}</EmptyTitle><EmptyDescription className="max-w-[48ch] text-balance">{t("conversationDescription")}</EmptyDescription></EmptyHeader></Empty> : messages.map((message) => (
+      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === "user"}><Message align={message.role === "user" ? "end" : "start"}><MessageContent className={message.role === "user" ? "max-w-[85%]" : "max-w-[92%]"}><MessageHeader className={message.role === "user" ? "text-end font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground" : "font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground"}>{message.role}</MessageHeader><Bubble align={message.role === "user" ? "end" : "start"} variant={message.role === "user" ? "secondary" : "ghost"} className={message.role === "user" ? "" : "px-0 py-0"}><BubbleContent>{message.parts.map((part, index) => part.type === "text" ? <AgentMarkdown key={message.id + "-text-" + String(index)} text={part.text ?? ""} streaming={streaming && message.role !== "user"} /> : null)}</BubbleContent></Bubble></MessageContent></Message></MessageScrollerItem>
     ))}
-    {streaming ? <MessageScrollerItem messageId="streaming"><Marker><MarkerContent className="shimmer">{t("streaming")}</MarkerContent></Marker></MessageScrollerItem> : null}
+    {streaming ? <MessageScrollerItem messageId="streaming"><Marker variant="separator"><MarkerContent className="motion-safe:animate-pulse">{t("streaming")}</MarkerContent></Marker></MessageScrollerItem> : null}
   </MessageScrollerContent></MessageScrollerViewport><MessageScrollerButton /></MessageScroller></MessageScrollerProvider>;
 }
 `;
@@ -90,7 +95,10 @@ export function AgentPrompt({ busy, input, onInputChange, onSend }: { busy: bool
   const t = useSurfaceTranslations("agent");
   return <form onSubmit={(event) => { event.preventDefault(); onSend(); }}>
     <FieldGroup><Field><FieldLabel htmlFor="agent-message">{t("messageLabel")}</FieldLabel>
-      <div className="flex gap-3"><Input id="agent-message" value={input} onChange={(event) => onInputChange(event.target.value)} placeholder={busy ? t("workingPlaceholder") : t("messagePlaceholder")} disabled={busy} className="min-w-0 flex-1" /><Button className="shrink-0" type="submit" disabled={busy || !input.trim()}>{busy ? t("working") : t("send")}</Button></div>
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 sm:flex-row sm:items-center">
+        <Input id="agent-message" value={input} onChange={(event) => onInputChange(event.target.value)} placeholder={busy ? t("workingPlaceholder") : t("messagePlaceholder")} disabled={busy} className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0" />
+        <Button className="shrink-0" type="submit" disabled={busy || !input.trim()}>{busy ? t("working") : t("send")}</Button>
+      </div>
     </Field></FieldGroup>
   </form>;
 }
@@ -110,7 +118,9 @@ export function agentComponentFiles(mode: "single" | "monorepo"): TemplateFile[]
       `${root}/features/agent/queries.ts`,
       `import { useEveAgent } from "eve/react";
 
-// Keep streaming state, subscriptions and cancellation owned by the Agent SDK.
+// eve appends its fixed /eve/v1 route prefix to host. Keep host at the
+// /api/agent facade prefix; the facade serves it alongside the canonical
+// /harness/v1 base and owns authentication, admission, and session ownership.
 export function useAgentSession() { return useEveAgent({ host: "/api/agent" }); }
 `,
     ),

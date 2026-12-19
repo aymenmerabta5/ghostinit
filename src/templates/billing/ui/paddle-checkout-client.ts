@@ -145,14 +145,35 @@ import type { PaddleCheckoutState } from "../paddle-types";
 
 export function PaddleCheckoutView({ state }: { state: PaddleCheckoutState }): React.JSX.Element {
   const t = useSurfaceTranslations("billing");
-  return <main data-paddle-checkout-state={state.viewState} className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14"><Card className="w-full"><CardHeader><CardTitle as="h1" className="text-3xl tracking-tight">{t("paddleTitle")}</CardTitle><CardDescription role="status">{t(state.description)}</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-3">
-    {state.configured && state.status === "error" ? <Button onClick={state.retry}>{t("retryCheckout")}</Button> : null}
-    <Button variant="outline" render={<a href="/billing" />} nativeButton={false}>{t("backToBilling")}</Button>
-  </CardContent></Card></main>;
+  return (
+    <main data-paddle-checkout-state={state.viewState} className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14">
+      <Card className="w-full">
+        <CardHeader className="gap-2">
+          <div aria-hidden className="ui-spectral h-px w-12" />
+          <CardTitle as="h1" className="text-[1.75rem] leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("paddleTitle")}</CardTitle>
+          <CardDescription role="status" className="max-w-[52ch] text-sm leading-6">{t(state.description)}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div aria-hidden className="ui-rule" />
+          <div className="flex flex-wrap gap-3">
+            {state.configured && state.status === "error" ? <Button onClick={state.retry}>{t("retryCheckout")}</Button> : null}
+            <Button variant="outline" render={<a href="/billing" />} nativeButton={false}>{t("backToBilling")}</Button>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
+  );
 }
 export function PaddleCheckoutLoadingView(): React.JSX.Element {
   const t = useSurfaceTranslations("billing");
-  return <main className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14" role="status" aria-busy="true">{t("paddleCheckoutLoading")}</main>;
+  return (
+    <main className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-xl items-start px-5 py-10 sm:px-8 sm:py-14" role="status" aria-busy="true">
+      <div className="flex w-full flex-col gap-3">
+        <div aria-hidden className="ui-shimmer h-8 w-48 rounded-md bg-muted/80" />
+        <p className="max-w-[52ch] text-sm leading-6 text-muted-foreground">{t("paddleCheckoutLoading")}</p>
+      </div>
+    </main>
+  );
 }
 `;
 }

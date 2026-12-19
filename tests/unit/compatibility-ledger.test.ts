@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import { CLI_OPTIONS } from "../../src/cli/args.js";
-import { COMMANDS } from "../../src/cli/registry.js";
+import { COMMANDS, COMMAND_REGISTRY } from "../../src/cli/registry.js";
 import { COMMAND_SPECS } from "../../src/cli/spec.js";
 import { ExitCode } from "../../src/lib/errors.js";
 
@@ -146,7 +146,10 @@ describe("V1-to-V2 compatibility ledger", () => {
   });
 
   test("declares option applicability for every executable V2 command", () => {
-    expect(Object.keys(COMMAND_SPECS).toSorted()).toEqual([...COMMANDS].toSorted());
+    // Compare the spec surface with the independently populated registry:
+    // COMMANDS is derived from COMMAND_SPECS, so comparing them proves nothing.
+    const executable = COMMANDS.filter((name) => name !== "version" && name !== "help");
+    expect([...COMMAND_REGISTRY.keys()].toSorted()).toEqual(executable.toSorted());
     for (const spec of Object.values(COMMAND_SPECS)) {
       expect(new Set(spec.options).size).toBe(spec.options.length);
       for (const option of spec.options) expect(Object.hasOwn(CLI_OPTIONS, option)).toBe(true);

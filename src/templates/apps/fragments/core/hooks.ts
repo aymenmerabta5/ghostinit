@@ -47,6 +47,7 @@ export function useBillingHookContent(): string {
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "../lib/orpc.js";
+import { authScopedQueryKey, currentQueryAuthScope } from "../lib/query-client.js";
 import type { BillingSubscription, UseBillingReturn } from "@repo/kernel";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,21 +76,28 @@ function toBillingSubscription(value: unknown): BillingSubscription | undefined 
 
 export function useBilling(): UseBillingReturn {
   const queryClient = useQueryClient();
-  const query = useQuery(
-    orpc.billing.subscriptions.queryOptions({
-      select: (data) =>
-        data.subscriptions.flatMap((value) => {
-          const subscription = toBillingSubscription(value);
-          return subscription ? [subscription] : [];
-        }),
-    }),
-  );
+  const scope = currentQueryAuthScope(queryClient);
+  const options = orpc.billing.subscriptions.queryOptions({
+    select: (data) =>
+      data.subscriptions.flatMap((value) => {
+        const subscription = toBillingSubscription(value);
+        return subscription ? [subscription] : [];
+      }),
+  });
+  const query = useQuery({
+    ...options,
+    queryKey: scope
+      ? authScopedQueryKey(scope, options.queryKey)
+      : ["auth", "anonymous", "billing-subscriptions"],
+    enabled: Boolean(scope) && typeof window !== "undefined",
+  });
 
   const refresh = React.useCallback(async (): Promise<void> => {
+    if (!scope) return;
     await queryClient.invalidateQueries({
-      queryKey: orpc.billing.subscriptions.key({ type: "query" }),
+      queryKey: authScopedQueryKey(scope, orpc.billing.subscriptions.key({ type: "query" })),
     });
-  }, [queryClient]);
+  }, [queryClient, scope]);
 
   const hasActiveSubscription = React.useMemo(() => {
     const list = query.data ?? [];
@@ -169,45 +177,8 @@ export function useCopy(): UseCopyReturn {
 }
 
 export function tanstackUseBillingHookContent(): string {
-  return useBillingHookContent()
-    .replace(
-      'import { orpc } from "../lib/orpc.js";',
-      `import { orpc } from "../lib/orpc.js";
-import { authScopedQueryKey, currentQueryAuthScope } from "../lib/query-client.js";`,
-    )
-    .replace(
-      /  const query = useQuery\([\s\S]*?\n  \);\n\n  const refresh/,
-      `  const scope = currentQueryAuthScope(queryClient);
-  const options = orpc.billing.subscriptions.queryOptions({
-    select: (data) =>
-      data.subscriptions.flatMap((value) => {
-        const subscription = toBillingSubscription(value);
-        return subscription ? [subscription] : [];
-      }),
-  });
-  const query = useQuery({
-    ...options,
-    queryKey: scope
-      ? authScopedQueryKey(scope, options.queryKey)
-      : ["auth", "anonymous", "billing-subscriptions"],
-    enabled: Boolean(scope) && typeof window !== "undefined",
-  });
-
-  const refresh`,
-    )
-    .replace(
-      `    await queryClient.invalidateQueries({
-      queryKey: orpc.billing.subscriptions.key({ type: "query" }),
-    });`,
-      `    if (!scope) return;
-    await queryClient.invalidateQueries({
-      queryKey: authScopedQueryKey(
-        scope,
-        orpc.billing.subscriptions.key({ type: "query" }),
-      ),
-    });`,
-    )
-    .replace("  }, [queryClient]);", "  }, [queryClient, scope]);");
+  // Both routers share the same auth-scoped cache contract.
+  return useBillingHookContent();
 }
 
 export function tanstackUseAuthHookContent(): string {

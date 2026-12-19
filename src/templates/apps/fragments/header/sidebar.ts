@@ -18,11 +18,14 @@ export function WorkspaceSidebar({ pathname, identity }: {
       <p className="mb-3 px-3 text-xs font-medium text-muted-foreground">{t("workspace")}</p>
       <WorkspaceNavigation pathname={pathname} identity={identity} />
     </div>
-    {identity.status === "pending" || identity.status === "authenticated" ? <div className="border-t px-6 py-5">
-      {identity.status === "pending" ? <div aria-hidden className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-36" /></div> : <>
-        <p className="truncate text-sm font-medium">{identity.user.name ?? t("fallbackUser")}</p>
-        <p className="mt-1 truncate text-xs text-muted-foreground">{identity.user.email}</p>
-      </>}
+    {identity.status === "pending" || identity.status === "authenticated" ? <div className="border-t border-sidebar-border px-4 py-4">
+      {identity.status === "pending" ? <div aria-hidden className="flex items-center gap-3"><Skeleton className="size-9 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-36" /></div></div> : <div className="flex items-center gap-3">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{(identity.user.name || identity.user.email || "?").charAt(0).toUpperCase()}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{identity.user.name ?? t("fallbackUser")}</p>
+          <p className="truncate text-xs text-muted-foreground">{identity.user.email}</p>
+        </div>
+      </div>}
     </div> : null}
   </aside>;
 }

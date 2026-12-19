@@ -80,14 +80,12 @@ describe("generators", () => {
 
   it("generateModule creates a module and returns false on first call", async () => {
     const options = quietOptions(root);
-    const noop = await generateModule(root, "billing", options);
+    const noop = await generateModule(root, "orders", options);
     expect(noop).toBe(false);
     expect(
-      existsSync(join(root, "packages", "modules", "src", "billing", "domain", "types.ts")),
+      existsSync(join(root, "packages", "modules", "src", "orders", "domain", "types.ts")),
     ).toBe(true);
-    expect(existsSync(join(root, "packages", "database", "src", "schema", "billing.ts"))).toBe(
-      true,
-    );
+    expect(existsSync(join(root, "packages", "database", "src", "schema", "orders.ts"))).toBe(true);
     expect(
       existsSync(
         join(
@@ -95,7 +93,7 @@ describe("generators", () => {
           "packages",
           "modules",
           "src",
-          "billing",
+          "orders",
           "infrastructure",
           "database",
           "schema.ts",
@@ -106,29 +104,21 @@ describe("generators", () => {
 
   it("generateModule is idempotent and preserves existing files", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    const domainFile = join(root, "packages", "modules", "src", "billing", "domain", "types.ts");
+    await generateModule(root, "orders", options);
+    const domainFile = join(root, "packages", "modules", "src", "orders", "domain", "types.ts");
     const original = readFileSync(domainFile, "utf-8");
     writeFileSync(domainFile, "// user edit\n" + original, "utf-8");
-    const noop = await generateModule(root, "billing", options);
+    const noop = await generateModule(root, "orders", options);
     expect(noop).toBe(true);
     expect(readFileSync(domainFile, "utf-8")).toContain("// user edit");
   });
 
   it("generateUseCase creates a use-case, updates the index, and is idempotent", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    const first = await generateUseCase(root, "billing", "create-invoice", "command", options);
+    await generateModule(root, "orders", options);
+    const first = await generateUseCase(root, "orders", "create-invoice", "command", options);
     expect(first).toBe(false);
-    const indexPath = join(
-      root,
-      "packages",
-      "modules",
-      "src",
-      "billing",
-      "application",
-      "index.ts",
-    );
+    const indexPath = join(root, "packages", "modules", "src", "orders", "application", "index.ts");
     expect(readFileSync(indexPath, "utf-8")).toContain("CreateInvoiceCommandUseCase");
 
     writeFileSync(
@@ -137,14 +127,14 @@ describe("generators", () => {
         "packages",
         "modules",
         "src",
-        "billing",
+        "orders",
         "application",
         "create-invoice.command.ts",
       ),
       "// modified\n",
       "utf-8",
     );
-    const second = await generateUseCase(root, "billing", "create-invoice", "command", options);
+    const second = await generateUseCase(root, "orders", "create-invoice", "command", options);
     expect(second).toBe(true);
     const index = readFileSync(indexPath, "utf-8");
     expect((index.match(/CreateInvoiceCommandUseCase/g) ?? []).length).toBe(1);
@@ -152,9 +142,9 @@ describe("generators", () => {
 
   it("generateProcedure invokes the module use-case and maps errors", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    await generateUseCase(root, "billing", "create-invoice", "command", options);
-    const noop = await generateProcedure(root, "billing", "create-invoice", options);
+    await generateModule(root, "orders", options);
+    await generateUseCase(root, "orders", "create-invoice", "command", options);
+    const noop = await generateProcedure(root, "orders", "create-invoice", options);
     expect(noop).toBe(false);
     const file = join(root, "packages", "api", "src", "procedures", "create-invoice.ts");
     const content = readFileSync(file, "utf-8");
@@ -168,23 +158,23 @@ describe("generators", () => {
 
   it("generateProcedure is idempotent", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    await generateUseCase(root, "billing", "create-invoice", "command", options);
-    await generateProcedure(root, "billing", "create-invoice", options);
+    await generateModule(root, "orders", options);
+    await generateUseCase(root, "orders", "create-invoice", "command", options);
+    await generateProcedure(root, "orders", "create-invoice", options);
     const path = join(root, "packages", "api", "src", "procedures", "create-invoice.ts");
     writeFileSync(path, "// edited\n" + readFileSync(path, "utf-8"), "utf-8");
-    const noop = await generateProcedure(root, "billing", "create-invoice", options);
+    const noop = await generateProcedure(root, "orders", "create-invoice", options);
     expect(noop).toBe(true);
     expect(readFileSync(path, "utf-8")).toContain("// edited");
   });
 
   it("generateAction validates input, invokes the use-case, and maps errors", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    await generateUseCase(root, "billing", "create-invoice", "command", options);
-    const noop = await generateAction(root, "billing", "create-invoice", options);
+    await generateModule(root, "orders", options);
+    await generateUseCase(root, "orders", "create-invoice", "command", options);
+    const noop = await generateAction(root, "orders", "create-invoice", options);
     expect(noop).toBe(false);
-    const file = join(root, "apps", "web", "src", "actions", "billing", "create-invoice.ts");
+    const file = join(root, "apps", "web", "src", "actions", "orders", "create-invoice.ts");
     const content = readFileSync(file, "utf-8");
     expect(content).toContain('"use server"');
     expect(content).toContain("CreateInvoiceCommandUseCase");
@@ -197,12 +187,12 @@ describe("generators", () => {
 
   it("generateAction is idempotent", async () => {
     const options = quietOptions(root);
-    await generateModule(root, "billing", options);
-    await generateUseCase(root, "billing", "create-invoice", "command", options);
-    await generateAction(root, "billing", "create-invoice", options);
-    const path = join(root, "apps", "web", "src", "actions", "billing", "create-invoice.ts");
+    await generateModule(root, "orders", options);
+    await generateUseCase(root, "orders", "create-invoice", "command", options);
+    await generateAction(root, "orders", "create-invoice", options);
+    const path = join(root, "apps", "web", "src", "actions", "orders", "create-invoice.ts");
     writeFileSync(path, "// edited\n" + readFileSync(path, "utf-8"), "utf-8");
-    const noop = await generateAction(root, "billing", "create-invoice", options);
+    const noop = await generateAction(root, "orders", "create-invoice", options);
     expect(noop).toBe(true);
     expect(readFileSync(path, "utf-8")).toContain("// edited");
   });

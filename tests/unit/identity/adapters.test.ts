@@ -38,6 +38,7 @@ describe("identity adapter renderers", () => {
     const sharedPaths = [
       "convex/schema/identity.ts",
       "convex/identity/shared.ts",
+      "convex/identity/lifecycle.ts",
       "convex/identity/sessions.ts",
       "convex/identity/organizations.ts",
       "convex/identity/invitations.ts",

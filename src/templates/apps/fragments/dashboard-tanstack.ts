@@ -21,10 +21,13 @@ import { useSurfaceTranslations } from "@/lib/translations";
 
 export function DashboardHeader(): React.JSX.Element {
   const t = useSurfaceTranslations("dashboard");
-  return <div className="flex flex-wrap items-end justify-between gap-4">
-    <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight">{t("header.title")}</h1><p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">{t("single.description")}</p></div>
-    <a href="#project-guide" className="rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("header.setupGuide")}</a>
-  </div>;
+  return <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b pb-6">
+    <div className="min-w-0 space-y-2">
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">{t("header.title")}</h1>
+      <p className="max-w-[60ch] text-sm leading-6 text-muted-foreground">{t("header.description")}</p>
+    </div>
+    <a href="#project-guide" className="inline-flex min-h-10 items-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">{t("header.setupGuide")}</a>
+  </header>;
 }
 `;
 }
@@ -36,7 +39,7 @@ import { ChecksCard } from "./checks-card";
 import type { DashboardUser } from "../types";
 
 export function ArchitectureStatus({ user }: { user: DashboardUser | null | undefined }): React.JSX.Element {
-  return <div className="grid grid-cols-1 gap-8 lg:grid-cols-12"><ArchitectureCard /><ChecksCard user={user} /></div>;
+  return <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10"><ArchitectureCard /><ChecksCard user={user} /></div>;
 }
 `;
 }
@@ -48,7 +51,7 @@ import { IdentityCard } from "./identity-card";
 import type { DashboardIdentityState } from "../types";
 
 export function IdentityActions({ identity }: { identity: DashboardIdentityState }): React.JSX.Element {
-  return <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"><IdentityCard {...identity} /><ActionsCard /></div>;
+  return <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"><IdentityCard {...identity} /><ActionsCard /></div>;
 }
 `;
 }
@@ -71,11 +74,11 @@ export function DashboardView({ user }: { user: DashboardUser }): React.JSX.Elem
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
     <DashboardHeader />
     <IdentityActions identity={identity} />
-    <details id="project-guide" className="group scroll-mt-24 rounded-lg border bg-card shadow-surface">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg p-6 text-base font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        {t("header.setupGuide")}<ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+    <details id="project-guide" className="ui-frame group scroll-mt-24 rounded-lg border bg-card shadow-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-6 py-5 text-base font-semibold tracking-[-0.015em] outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden sm:px-8">
+        <h2 className="min-w-0 text-base font-semibold tracking-[-0.015em]">{t("header.setupGuide")}</h2><ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
       </summary>
-      <div className="space-y-7 border-t p-6 sm:p-8"><ArchitectureStatus user={identity.user} /><ModulesCard /></div>
+      <div className="flex flex-col gap-8 border-t p-6 sm:p-8"><ArchitectureStatus user={identity.user} /><ModulesCard /></div>
     </details>
   </div>;
 }
@@ -133,7 +136,17 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardPage(): React.JSX.Element {
   const { session } = Route.useRouteContext();
-  return <main className="min-h-[calc(100dvh-4rem)] bg-background text-foreground"><React.Suspense fallback={<div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 lg:px-10 lg:py-10"><Skeleton className="h-8 w-48" /><Skeleton className="h-64 w-full" /></div>}><DashboardView user={session.user} /></React.Suspense></main>;
+  return <main className="min-h-[calc(100dvh-4rem)] bg-background text-foreground">
+    <React.Suspense fallback={<DashboardSkeleton />}><DashboardView user={session.user} /></React.Suspense>
+  </main>;
+}
+
+function DashboardSkeleton(): React.JSX.Element {
+  return <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+    <div className="space-y-3 border-b pb-6"><Skeleton className="h-9 w-56 max-w-full" /><Skeleton className="h-4 w-80 max-w-full" /></div>
+    <div className="grid gap-6 lg:grid-cols-12"><Skeleton className="h-44 rounded-lg lg:col-span-7" /><Skeleton className="h-44 rounded-lg lg:col-span-5" /></div>
+    <Skeleton className="h-16 rounded-lg" />
+  </div>;
 }
 `;
 }

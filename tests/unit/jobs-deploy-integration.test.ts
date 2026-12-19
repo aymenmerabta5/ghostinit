@@ -342,7 +342,7 @@ describe("jobs and messaging deployment integration", () => {
 
   test("Vercel output remains Bun-managed and uses the selected project layout", () => {
     const monorepo = JSON.parse(
-      content(deployFiles("demo", "vercel", "node", postgresJobsMessaging), "vercel.json"),
+      content(deployFiles("demo", "vercel", "node", postgresJobsMessaging), "apps/web/vercel.json"),
     ) as Record<string, string | null>;
     const single = JSON.parse(
       content(
@@ -361,7 +361,7 @@ describe("jobs and messaging deployment integration", () => {
           messaging: false,
           jobs: false,
         }),
-        "vercel.json",
+        "apps/web/vercel.json",
       ),
     ) as Record<string, string | null>;
     const tanstackSingle = JSON.parse(
@@ -378,13 +378,13 @@ describe("jobs and messaging deployment integration", () => {
     ) as Record<string, string | null>;
 
     expect(monorepo.installCommand).toBe(
-      `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run audit:lock && bunx bun@${toolchainRuntime.bun} install --frozen-lockfile`,
+      `cd ../.. && bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run audit:lock && bunx bun@${toolchainRuntime.bun} install --frozen-lockfile`,
     );
     expect(monorepo.buildCommand).toBe(
-      `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} scripts/build-deployment.mjs`,
+      `cd ../.. && bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} scripts/build-deployment.mjs`,
     );
     expect(monorepo.bunVersion).toBeUndefined();
-    expect(monorepo.outputDirectory).toBe("apps/web/.next");
+    expect(monorepo.outputDirectory).toBe(".next");
     expect(single.bunVersion).toBeUndefined();
     expect(single.buildCommand).toBe(
       `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run build`,
@@ -392,10 +392,10 @@ describe("jobs and messaging deployment integration", () => {
     expect(single.outputDirectory).toBe(".next");
     expect(tanstackMonorepo.bunVersion).toBe(vercelBunSelector);
     expect(tanstackMonorepo.buildCommand).toBe(
-      `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} scripts/build-deployment.mjs`,
+      `cd ../.. && bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} scripts/build-deployment.mjs`,
     );
     expect(tanstackMonorepo.framework).toBeNull();
-    expect(tanstackMonorepo.outputDirectory).toBe("apps/web/.vercel/output");
+    expect(tanstackMonorepo.outputDirectory).toBe(".vercel/output");
     expect(tanstackSingle.bunVersion).toBe(vercelBunSelector);
     expect(tanstackSingle.buildCommand).toBe(
       `bunx bun@${toolchainRuntime.bun} scripts/require-bun-lock.mjs && bunx bun@${toolchainRuntime.bun} run build`,
@@ -426,6 +426,8 @@ describe("jobs and messaging deployment integration", () => {
     for (const protectedPath of [
       ".env*",
       "**/.env*",
+      ".dev.vars*",
+      "**/.dev.vars*",
       ".ghostinit-staging",
       ".ghostinit.lock",
       ".npmrc",
@@ -501,14 +503,17 @@ describe("jobs and messaging deployment integration", () => {
           desiredConfig: vercelResolution.desiredConfig,
         });
         expect(plannedContent(vercelPlan.files, nitroPath)).toContain("preset: 'vercel'");
-        const vercel = JSON.parse(plannedContent(vercelPlan.files, "vercel.json")) as {
+        const vercel = JSON.parse(
+          plannedContent(
+            vercelPlan.files,
+            mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json",
+          ),
+        ) as {
           bunVersion?: string;
           outputDirectory: string;
         };
         expect(vercel.bunVersion).toBe(runtime === "bun" ? vercelBunSelector : undefined);
-        expect(vercel.outputDirectory).toBe(
-          mode === "monorepo" ? "apps/web/.vercel/output" : ".vercel/output",
-        );
+        expect(vercel.outputDirectory).toBe(".vercel/output");
 
         if (mode === "monorepo") {
           const turbo = JSON.parse(plannedContent(dockerPlan.files, "turbo.json")) as {

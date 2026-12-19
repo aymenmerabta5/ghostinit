@@ -142,7 +142,18 @@ export function billingApplicationsFiles(mode: ProjectMode = "monorepo"): Templa
   return [
     ...(mode === "single"
       ? [
-          file(`${base}/billing/index.ts`, `export * from "./application/index.js";\n`),
+          file(
+            `${base}/billing/index.ts`,
+            `export {
+  createCheckoutUseCase,
+  type CreateCheckoutUseCaseInput,
+  listSubscriptionsUseCase,
+  createPortalSessionUseCase,
+  type CreatePortalSessionUseCaseInput,
+  type PortalSessionRecord,
+} from "./application/index.js";
+`,
+          ),
           file(
             `${base}/billing/application/index.ts`,
             `export { createCheckoutUseCase, type CreateCheckoutUseCaseInput } from "./create-checkout.usecase.js";

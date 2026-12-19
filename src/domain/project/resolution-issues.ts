@@ -3,6 +3,7 @@ import type { ResolvedProjectConfig } from "./config.js";
 
 export const RESOLUTION_ISSUE_CODES = [
   "invalid-project-name",
+  "invalid-selection",
   "unsupported-package-manager",
   "app-required",
   "invalid-app-id",
@@ -12,6 +13,7 @@ export const RESOLUTION_ISSUE_CODES = [
   "backend-host-app-missing",
   "backend-host-target-unsupported",
   "unsupported-execution-runtime",
+  "conflicting-execution-runtime",
   "billing-provider-required",
   "billing-provider-conflict",
   "duplicate-selection",

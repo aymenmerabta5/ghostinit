@@ -51,7 +51,7 @@ function verifyTempRoot(root: string): void {
 }
 
 // Contract stub for Convex codegen surfaces; registration tags below verify the generated definition.
-const generatedApiRuntime = `export const components = { betterAuth: {} };
+const generatedApiRuntime = `export const components = { betterAuth: { adapter: { deleteMany: {} } } };
 export const internal = { auth: {}, users: { seedFirstAdmin: {} } };
 export const api = {
   users: {
@@ -99,6 +99,7 @@ interface AuthUser {
 interface MappingContext {
   db: MemoryDb;
   auth: { getUserIdentity: () => Promise<TokenIdentity | null> };
+  runMutation: (reference: unknown, args: unknown) => Promise<unknown>;
 }
 
 interface UserTriggers {
@@ -133,10 +134,32 @@ const indexFields = new Map<string, readonly string[]>([
   ["posts:by_userId_createdAt", ["userId", "createdAt"]],
   ["admin_audit_events:by_targetUserId", ["targetUserId"]],
   ["admin_audit_events:by_targetAuthId", ["targetAuthId"]],
+  ["admin_audit_events:by_actorUserId", ["actorUserId"]],
   ["identitySessions:by_auth_session", ["authSessionId"]],
+  ["identitySessions:by_user_created", ["userId", "createdAt"]],
+  ["identityOrganizations:by_creator", ["createdByUserId"]],
+  ["identityMemberships:by_user_organization", ["userId", "organizationId"]],
+  ["identityMemberships:by_organization_user", ["organizationId", "userId"]],
+  ["identityTeamMemberships:by_user_team", ["userId", "teamId"]],
+  ["identityTeamMemberships:by_team_user", ["teamId", "userId"]],
+  ["identityInvitations:by_organization_status", ["organizationId", "status"]],
+  ["identityInvitations:by_inviter", ["inviterUserId"]],
+  ["identityInvitations:by_accepted_by", ["acceptedByUserId"]],
+  ["identityAuditEvents:by_actor_occurred", ["actorId", "occurredAt"]],
+  ["identityAuditEvents:by_organization_occurred", ["organizationId", "occurredAt"]],
 ]);
 
-${convexMemoryClassesSource(["users", "posts", "admin_audit_events", "identitySessions"])}
+${convexMemoryClassesSource([
+  "users",
+  "posts",
+  "admin_audit_events",
+  "identitySessions",
+  "identityOrganizations",
+  "identityMemberships",
+  "identityTeamMemberships",
+  "identityInvitations",
+  "identityAuditEvents",
+])}
 
 let currentAuthUser: AuthUser | null = null;
 let currentTokenIdentity: TokenIdentity | null = null;
@@ -306,7 +329,17 @@ async function authenticate(user: AuthUser | null, db: MemoryDb): Promise<void> 
     .query("identitySessions")
     .withIndex("by_auth_session", (query) => query.eq("authSessionId", currentTokenIdentity!.sessionId))
     .unique();
-  if (existing) return;
+  if (existing) {
+    // A ban revokes the tombstone; signing back in during this fixture must
+    // create an active session rather than reusing the revoked one.
+    if (existing.revokedAt === undefined) return;
+    await db.patch(existing._id, {
+      revokedAt: undefined,
+      expiresAt: Date.now() + 60_000,
+      updatedAt: Date.now(),
+    });
+    return;
+  }
   await db.insert("identitySessions", {
     authSessionId: currentTokenIdentity.sessionId,
     userId: mapped._id,
@@ -318,7 +351,11 @@ async function authenticate(user: AuthUser | null, db: MemoryDb): Promise<void> 
 }
 
 function mappingContext(db: MemoryDb): MappingContext {
-  return { db, auth: { getUserIdentity: async () => currentTokenIdentity } };
+  return {
+    db,
+    auth: { getUserIdentity: async () => currentTokenIdentity },
+    runMutation: async () => undefined,
+  };
 }
 
 process.env.SITE_URL = "http://localhost:3000";
@@ -388,6 +425,7 @@ test("app-owned Convex users enforce authorization, auditing, and local IDs", as
   expect(readProperty(auditTable, "indexes")).toEqual([
     { name: "by_targetUserId", fields: ["targetUserId"] },
     { name: "by_targetAuthId", fields: ["targetAuthId"] },
+    { name: "by_actorUserId", fields: ["actorUserId"] },
     { name: "by_createdAt", fields: ["createdAt"] },
   ]);
   const postsTable = readProperty(schema, "posts");
@@ -725,11 +763,27 @@ test("app-owned Convex users enforce authorization, auditing, and local IDs", as
     }),
   ]);
 
-  await triggers.onDelete(ctx, updatedTargetIdentity);
-  expect(findMappedUser(db, targetIdentity._id)).toBeUndefined();
-  expect(db.rows("users")).toHaveLength(2);
-  await authenticate(updatedTargetIdentity, db);
-  await expectConvexError(callFunctionHandler(users.me, ctx), "AUTH_MAPPING_MISSING");
+  // superAdmin is a first-class application role: it is representable in the
+  // validator and receives the same administrative gates as admin.
+  await callFunctionHandler(users.setRoleByAuthId, ctx, {
+    authId: adminIdentity._id,
+    role: "superAdmin",
+  });
+  expect(requireMappedUser(db, adminIdentity._id).role).toBe("superAdmin");
+  await authenticate(adminIdentity, db);
+  const superAdminUsers = await callFunctionHandler(users.list, ctx, {
+    paginationOpts: { numItems: 20, cursor: null },
+  });
+  expect(readProperty(superAdminUsers, "page")).toHaveLength(3);
+  await callFunctionHandler(users.setRoleByAuthId, ctx, {
+    authId: adminIdentity._id,
+    role: "admin",
+  });
+
+  // Admin audit rows retain the target identity, so the blueprint restricts
+  // deletion instead of leaving a dangling targetUserId.
+  await expectConvexError(triggers.onDelete(ctx, updatedTargetIdentity), "ACCOUNT_DELETION_RESTRICTED");
+  expect(findMappedUser(db, targetIdentity._id)).toBeDefined();
   const retainedTargetAudits = await db
     .query("admin_audit_events")
     .withIndex("by_targetAuthId", (query) => query.eq("targetAuthId", targetIdentity._id))
@@ -741,6 +795,23 @@ test("app-owned Convex users enforce authorization, auditing, and local IDs", as
     expect(audit.actor).toMatchObject({ authId: adminIdentity._id });
   }
   expect(await db.get(postId)).toMatchObject({ userId: memberId });
+
+  // A user without retained audit references is deleted, and app-owned rows cascade.
+  const deletableIdentity = makeAuthUser("auth-deletable", "deletable@example.com");
+  await triggers.onCreate(ctx, deletableIdentity);
+  await authenticate(deletableIdentity, db);
+  const cascadePostId = requireString(
+    await callFunctionHandler(posts.create, ctx, {
+      title: "Cascade",
+      content: "Deleted with its owner",
+    }),
+    "cascade post ID",
+  );
+  await triggers.onDelete(ctx, deletableIdentity);
+  expect(findMappedUser(db, deletableIdentity._id)).toBeUndefined();
+  expect(await db.get(cascadePostId)).toBeNull();
+  await authenticate(deletableIdentity, db);
+  await expectConvexError(callFunctionHandler(users.me, ctx), "AUTH_MAPPING_MISSING");
 });
 `;
 
@@ -776,6 +847,7 @@ describe("generated Convex app-owned user mapping", () => {
         "convex/schema/identity.ts",
         "convex/identity/sessions.ts",
         "convex/identity/shared.ts",
+        "convex/identity/lifecycle.ts",
       ]) {
         const content = files.find((file) => file.path === path)?.content ?? "";
         expect(content, path).not.toBe("");

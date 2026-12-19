@@ -102,7 +102,7 @@ function presentationContent(options: CapabilityClientOptions, target: ClientTar
   const mobile = target === "mobile";
   return `"use client";
 import type * as React from "react";
-${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";'}
+${mobile ? 'import { ScrollView, View } from "react-native";\nimport { Text } from "@/components/ui/text";' : 'import { Alert, AlertDescription } from "@/components/ui/alert";\nimport { Field, FieldLabel } from "@/components/ui/field";\nimport { Spinner } from "@/components/ui/spinner";'}
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -130,9 +130,9 @@ ${
     {downloaded ? <Card><CardHeader><CardTitle>${i18n.child("downloaded", "Downloaded")}</CardTitle></CardHeader><CardContent><Text selectable>{downloaded}</Text></CardContent></Card> : null}
   </View></ScrollView>;`
     : `  return <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-    <header className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">${i18n.child("title", "Storage")}</h1><p className="max-w-[65ch] text-sm leading-6 text-muted-foreground">${i18n.child("description", "Upload, download, and manage your files.")}</p></header>
-    {isPending ? <p role="status">${i18n.child("pending", "Working…")}</p> : null}
-    <div className="grid items-start gap-6 xl:grid-cols-2">
+    <header className="flex flex-col gap-2"><h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("title", "Storage")}</h1><p className="max-w-[60ch] text-base leading-7 text-muted-foreground">${i18n.child("description", "Upload, download, and manage your files.")}</p><div aria-hidden="true" className="ui-rule mt-1" /></header>
+    {isPending ? <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /><span>${i18n.child("pending", "Working…")}</span></div> : null}
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card><CardHeader><CardTitle as="h2">${i18n.child("upload", "Upload")}</CardTitle></CardHeader><CardContent className="flex flex-col gap-4">
         <Field><FieldLabel htmlFor="storage-file-name">${i18n.child("fileName", "File name")}</FieldLabel><Input disabled={isPending} id="storage-file-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={255} /></Field>
         <Field><FieldLabel htmlFor="storage-text-content">${i18n.child("textContent", "Text content")}</FieldLabel><Textarea disabled={isPending} id="storage-text-content" value={text} onChange={(event) => setText(event.target.value)} /></Field>
@@ -144,7 +144,7 @@ ${
       </CardContent></Card>
     </div>
     {status ? <Alert><AlertDescription>{status}</AlertDescription></Alert> : null}
-    {downloaded ? <Card><CardHeader><CardTitle as="h2">${i18n.child("downloaded", "Downloaded")}</CardTitle></CardHeader><CardContent><pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-4 text-sm">{downloaded}</pre></CardContent></Card> : null}
+    {downloaded ? <section className="flex flex-col gap-3"><h2 className="text-lg font-semibold leading-snug tracking-[-0.02em]">${i18n.child("downloaded", "Downloaded")}</h2><pre dir="auto" className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs leading-6">{downloaded}</pre></section> : null}
   </main>;`
 }
 }

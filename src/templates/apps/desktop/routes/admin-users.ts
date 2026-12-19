@@ -18,7 +18,7 @@ import type { AdminUser } from "${desktopKernelSpecifier(mode)}";`;
   const usersQuery = useQuery(
     orpc.adminUsers.list.queryOptions({
       input: { page: 1, limit: 100 },
-      enabled: role === "admin",
+      enabled: role === "admin" || role === "superAdmin",
       select: (result) => ({
         users: result.users.map(
           (listedUser): AdminUser => ({ ...listedUser, authId: listedUser.id }),
@@ -47,7 +47,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 ${i18n.importLine}
 
@@ -71,7 +70,7 @@ ${i18n.hookLine}
     changeRole.reset();
     changeBan.reset();
     try {
-      if (operation === "role") await changeRole.mutateAsync({ userId: user.authId, role: user.role === "admin" ? "user" : "admin" });
+      if (operation === "role") await changeRole.mutateAsync({ userId: user.authId, role: user.role === "admin" || user.role === "superAdmin" ? "user" : "admin" });
       else await changeBan.mutateAsync({ userId: user.authId, banned: !user.banned });
       await queryClient.invalidateQueries({ queryKey: orpc.adminUsers.list.key({ type: "query" }) });
     } catch {
@@ -82,9 +81,9 @@ ${i18n.hookLine}
     }
   }
 
-  return <div className="flex flex-col gap-2 md:items-end">
-    <div className="flex items-center gap-2">
-      <Button type="button" size="sm" variant="outline" disabled={!user.authId || pending !== null} aria-busy={pending === "role"} onClick={() => void run("role")}>{pending === "role" ? ${i18n.value("actions.updating", "Updating…")} : user.role === "admin" ? ${i18n.value("actions.demote", "Demote")} : ${i18n.value("actions.promote", "Make admin")}}</Button>
+  return <div className="flex flex-col gap-2 md:min-w-[12rem] md:items-end">
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" variant="outline" disabled={!user.authId || pending !== null} aria-busy={pending === "role"} onClick={() => void run("role")}>{pending === "role" ? ${i18n.value("actions.updating", "Updating…")} : user.role === "admin" || user.role === "superAdmin" ? ${i18n.value("actions.demote", "Demote")} : ${i18n.value("actions.promote", "Make admin")}}</Button>
       <Button type="button" size="sm" variant={user.banned ? "default" : "destructive"} disabled={!user.authId || pending !== null} aria-busy={pending === "ban"} onClick={() => void run("ban")}>{pending === "ban" ? ${i18n.value("actions.updating", "Updating…")} : user.banned ? ${i18n.value("actions.restore", "Unban")} : ${i18n.value("actions.suspend", "Ban")}}</Button>
     </div>
     {operationError ? <Alert variant="destructive" role="alert"><AlertTitle>${i18n.child("list.saveErrorTitle", "We couldn't save this change")}</AlertTitle><AlertDescription>${i18n.child("errors.requestFailed", "The request failed. Try again.")}</AlertDescription></Alert> : null}
@@ -96,9 +95,9 @@ ${i18n.hookLine}
 ${dataState}
 
   if (authPending) return <main className="mx-auto flex max-w-5xl flex-col gap-3 p-6" aria-label={${i18n.value("table.loading", "Loading…")}}><Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /></main>;
-  if (role !== "admin") {
+  if (role !== "admin" && role !== "superAdmin") {
     return (
-      <Alert className="mx-auto max-w-2xl" variant="destructive">
+      <Alert className="mx-auto my-8 max-w-2xl" variant="destructive">
         <AlertTitle>${i18n.child("native.accessRequired", "Forbidden")}</AlertTitle>
         <AlertDescription>${i18n.child("native.accessDescription", "Admin only.")}</AlertDescription>
       </Alert>
@@ -106,22 +105,26 @@ ${dataState}
   }
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">${i18n.child("native.users", "Users")}</h1>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
+      <header className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("native.users", "Users")}</h1>
+          <p className="max-w-[60ch] text-sm text-muted-foreground">${i18n.child("list.description", "Manage accounts, roles, and bans.")} {data ? <span className="tabular-nums">{${hasI18n ? '(data.total) === 1 ? t("counts.accountOne", { count: data.total }) : t("counts.accountMany", { count: data.total })' : "`Total ${data.total} users.`"}}</span> : null}</p>
+        </div>
         <Button render={<Link to="/admin/users/create" />} nativeButton={false} size="sm">${i18n.child("list.create", "Create user")}</Button>
-      </div>
-      <p className="text-sm text-muted-foreground max-w-[65ch]">${i18n.child("list.description", "Manage accounts, roles, and bans.")} {data ? <span>{${hasI18n ? '(data.total) === 1 ? t("counts.accountOne", { count: data.total }) : t("counts.accountMany", { count: data.total })' : "`Total ${data.total} users.`"}}</span> : null}</p>
-      <Separator />
+      </header>
       {error ? <Alert variant="destructive"><AlertTitle>${i18n.child("list.loadErrorTitle", "Failed to load")}</AlertTitle><AlertDescription>{${hasI18n ? 't("errors.requestFailed")' : "error"}}</AlertDescription></Alert> : null}
-      <Card>
-        <CardHeader><CardTitle>${i18n.child("list.title", "All users")}</CardTitle>{data ? <CardDescription>{data.users.length === 0 && !loading && !error ? ${i18n.value("list.emptyTitle", "No users found.")} : ${hasI18n ? '(data.users.length) === 1 ? t("counts.accountOne", { count: data.users.length }) : t("counts.accountMany", { count: data.users.length })' : "`" + "${data.users.length} users" + "`"}}</CardDescription> : null}</CardHeader>
-        <CardContent className="flex flex-col divide-y divide-border">
-          {loading ? <div className="flex flex-col gap-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div> : data && data.users.length === 0 && !error ? <Empty><EmptyHeader><EmptyTitle>${i18n.child("list.emptyTitle", "No users found.")}</EmptyTitle><EmptyDescription>${i18n.child("list.description", "Manage accounts, roles, and bans.")}</EmptyDescription></EmptyHeader></Empty> : data ? data.users.map((u) => (
-            <div key={u.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-col gap-1 min-w-0">
-                <div className="flex items-center gap-2"><p className="font-medium truncate">{u.name ?? u.email}</p><Badge variant="secondary">{${hasI18n ? 'u.role === "admin" ? t("roles.admin") : t("roles.user")' : "u.role"}}</Badge>{u.banned ? <Badge variant="destructive">${i18n.child("status.suspended", "banned")}</Badge> : null}</div>
-                <p className="text-sm text-muted-foreground truncate">{u.email}</p>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b"><CardTitle as="h2">${i18n.child("list.title", "All users")}</CardTitle>{data ? <CardDescription>{data.users.length === 0 && !loading && !error ? ${i18n.value("list.emptyTitle", "No users found.")} : ${hasI18n ? '(data.users.length) === 1 ? t("counts.accountOne", { count: data.users.length }) : t("counts.accountMany", { count: data.users.length })' : "`" + "${data.users.length} users" + "`"}}</CardDescription> : null}</CardHeader>
+        <CardContent className="flex flex-col divide-y divide-border p-0">
+          {loading ? <div className="flex flex-col gap-3 p-5"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div> : data && data.users.length === 0 && !error ? <Empty className="m-5 border-0 bg-transparent"><EmptyHeader><EmptyTitle>${i18n.child("list.emptyTitle", "No users found.")}</EmptyTitle><EmptyDescription>${i18n.child("list.description", "Manage accounts, roles, and bans.")}</EmptyDescription></EmptyHeader></Empty> : data ? data.users.map((u) => (
+            <div key={u.id} className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{(u.name ?? u.email ?? "?").charAt(0).toUpperCase()}</span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2"><p className="truncate font-medium">{u.name ?? u.email}</p><Badge variant="secondary">{${hasI18n ? 'u.role === "admin" || u.role === "superAdmin" ? t("roles.admin") : t("roles.user")' : "u.role"}}</Badge>{u.banned ? <Badge variant="destructive">${i18n.child("status.suspended", "banned")}</Badge> : null}</div>
+                  <p className="truncate text-sm text-muted-foreground">{u.email}</p>
+                </div>
               </div>
               <AdminUserActions user={u} />
             </div>
@@ -152,7 +155,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 ${i18n.importLine}
 
@@ -186,10 +188,10 @@ ${i18n.hookLine}
     },
   });
 
-  if (authPending) return <main className="mx-auto flex max-w-xl flex-col gap-3 p-6" aria-label={${i18n.value("table.loading", "Loading…")}}><Skeleton className="h-8 w-48" /><Skeleton className="h-72 w-full" /></main>;
-  if (userRole !== "admin") {
+  if (authPending) return <main className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-6 py-8" aria-label={${i18n.value("table.loading", "Loading…")}}><Skeleton className="h-8 w-48" /><Skeleton className="h-72 w-full" /></main>;
+  if (userRole !== "admin" && userRole !== "superAdmin") {
     return (
-      <Alert className="mx-auto max-w-2xl" variant="destructive">
+      <Alert className="mx-auto my-8 max-w-2xl" variant="destructive">
         <AlertTitle>${i18n.child("native.accessRequired", "Forbidden")}</AlertTitle>
         <AlertDescription>${i18n.child("native.accessDescription", "Admin only.")}</AlertDescription>
       </Alert>
@@ -197,10 +199,14 @@ ${i18n.hookLine}
   }
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-6 p-6">
-      <div className="flex items-center justify-between gap-4"><h1 className="text-2xl font-semibold tracking-tight">${i18n.child("create.shellTitle", "Create user")}</h1><Button render={<Link to="/admin/users" />} nativeButton={false} size="sm" variant="outline">${i18n.child("create.back", "Back to users")}</Button></div>
-      <p className="text-sm text-muted-foreground max-w-[65ch]">${i18n.child("create.shellDescription", "Add a new account. Admins can manage all users.")}</p>
-      <Separator />
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8">
+      <header className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("create.shellTitle", "Create user")}</h1>
+          <p className="max-w-[60ch] text-sm text-muted-foreground">${i18n.child("create.shellDescription", "Add a new account. Admins can manage all users.")}</p>
+        </div>
+        <Button render={<Link to="/admin/users" />} nativeButton={false} size="sm" variant="outline">${i18n.child("create.back", "Back to users")}</Button>
+      </header>
       <Card><CardHeader><CardTitle>${i18n.child("create.cardTitle", "User details")}</CardTitle><CardDescription>${i18n.child("create.cardDescription", "Password must be at least 8 characters.")}</CardDescription></CardHeader><CardContent>
         <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }} className="flex flex-col gap-4">
           {error ? <Alert variant="destructive" aria-live="assertive"><AlertTitle>${i18n.child("create.errorTitle", "Failed to create")}</AlertTitle><AlertDescription>{${hasI18n ? 't("errors.createFailed")' : "error"}}</AlertDescription></Alert> : null}

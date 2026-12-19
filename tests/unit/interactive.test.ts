@@ -7,6 +7,7 @@ import {
   validateProjectName,
   PROJECT_NAME_RE,
 } from "../../src/lib/interactive";
+import { parseBillingInput } from "../../src/lib/addons";
 
 describe("isInteractiveMode", () => {
   it("returns false when json flag set even with TTY", () => {
@@ -94,9 +95,10 @@ describe("parseCreateArgs billing", () => {
     expect(result.billing.sort()).toEqual(["chargily", "stripe"]);
   });
 
-  it("deduplicates and trims case-insensitive", () => {
-    const result = parseCreateArgs({ billing: "stripe, stripe , Stripe" });
-    expect(result.billing).toEqual(["stripe"]);
+  it("rejects duplicates after trimming and case folding", () => {
+    expect(() => parseCreateArgs({ billing: "stripe, stripe , Stripe" })).toThrow(
+      "Duplicate billing providers",
+    );
   });
 
   it("handles repeat plus comma", () => {
@@ -171,7 +173,7 @@ describe("normalizeBillingSelection (multiselect checkbox result)", () => {
     expect(() => normalizeBillingSelection(["stripe", "polar", "none"])).toThrow(
       "at most one global",
     );
-    expect(() => normalizeBillingSelection(["none", "all"])).toThrow("at most one global");
+    expect(() => normalizeBillingSelection(["none", "all"])).toThrow(/all is not supported/);
     expect(() => parseCreateArgs({ billing: ["stripe", "polar"] })).toThrow("at most one global");
   });
 
@@ -179,9 +181,17 @@ describe("normalizeBillingSelection (multiselect checkbox result)", () => {
     expect(normalizeBillingSelection([])).toEqual([]);
   });
 
-  it("returns [] when none selected even alongside others (none takes precedence)", () => {
+  it("drops the multiselect's none sentinel while raw input stays strict", () => {
     expect(normalizeBillingSelection(["none"])).toEqual([]);
-    expect(normalizeBillingSelection(["stripe", "none"])).toEqual([]);
+    // The checkbox can leave "none" ticked beside a provider; the normalizer
+    // treats it as "no billing" only when nothing else is selected.
+    expect(normalizeBillingSelection(["stripe", "none"])).toEqual(["stripe"]);
+    expect(normalizeBillingSelection(["none", "stripe"])).toEqual(["stripe"]);
+    // The parser itself still rejects mixing none with a provider.
+    expect(() => parseBillingInput("none,stripe")).toThrow("none cannot be combined");
+    expect(() => normalizeBillingSelection(["stripe", "polar", "none"])).toThrow(
+      "at most one global",
+    );
   });
 
   it("parses single provider", () => {

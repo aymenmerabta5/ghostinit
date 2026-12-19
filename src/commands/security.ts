@@ -4,6 +4,7 @@ import { ExitCode, ValidationError, exitCodeName } from "../lib/errors.js";
 import { envelope, printJson } from "../lib/json.js";
 import { loadDesiredProjectConfig } from "../lib/project-config.js";
 import { runDependencySecurity } from "../lib/dependency-security/runtime.js";
+import { InstallerInterruptedError } from "../lib/process-supervisor.js";
 import { dependencySecurityPolicy } from "../templates/tooling/dependency-security-policy.js";
 import type { GlobalOptions } from "./types.js";
 
@@ -35,14 +36,35 @@ export async function securityCommand(
     hasElectronApp,
     resolved.apps.some((app) => app.deploy === "cloudflare"),
   );
-  const result = await (dependencies.run ?? runDependencySecurity)({
-    cwd,
-    mode: action,
-    dryRun: options.dryRun,
-    policy,
-    logger: options.logger,
-    verifyProject: action === "fix",
-  });
+  let result: Awaited<ReturnType<typeof runDependencySecurity>>;
+  try {
+    result = await (dependencies.run ?? runDependencySecurity)({
+      cwd,
+      mode: action,
+      dryRun: options.dryRun,
+      policy,
+      logger: options.logger,
+      verifyProject: action === "fix",
+    });
+  } catch (error) {
+    if (!(error instanceof InstallerInterruptedError)) throw error;
+    const exitCode = ExitCode.CANCELLED;
+    const message = `Dependency security ${action} interrupted by ${error.signal}`;
+    if (options.json) {
+      (dependencies.print ?? printJson)(
+        envelope({
+          success: false,
+          exitCode,
+          error: { message, code: exitCodeName(exitCode) },
+          command: "security",
+          durationMs: Date.now() - startedAt,
+        }),
+      );
+    } else {
+      options.logger.warn(message);
+    }
+    return exitCode;
+  }
   const exitCode =
     result.status === "failed"
       ? ExitCode.GENERAL_ERROR

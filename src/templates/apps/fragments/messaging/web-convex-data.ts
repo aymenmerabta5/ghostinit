@@ -4,12 +4,12 @@ import type { Id } from "${generated}/dataModel";
 export type ConversationId = Id<"conversations">;
 export type AttachmentId = Id<"messageAttachments">;
 export interface InitialConversation { id: string }
-export interface ConversationItem { key: string; liveId: ConversationId | null }
+export interface ConversationItem { key: string; liveId: ConversationId | null; updatedAt?: number }
 const conversationId = z.custom<ConversationId>((value) => typeof value === "string" && value.length > 0, "Invalid conversation id");
-export const convexConversationSchema = z.object({ _id: conversationId });
+export const convexConversationSchema = z.object({ _id: conversationId, updatedAt: z.number().optional() });
 export const convexConversationListSchema = z.array(convexConversationSchema);
 export const convexMessagePageSchema = z.object({
-  messages: z.array(z.object({ _id: z.string().min(1), body: z.string().optional(), attachments: z.array(z.object({ id: z.string().min(1), url: z.string().url(), originalName: z.string() })) })),
+  messages: z.array(z.object({ _id: z.string().min(1), body: z.string().optional(), senderId: z.string().optional(), createdAt: z.number().optional(), attachments: z.array(z.object({ id: z.string().min(1), url: z.string().url(), originalName: z.string() })) })),
   nextCursor: z.string().nullable(),
 });
 export const convexTypingListSchema = z.array(z.object({ userId: z.string().min(1) }));
@@ -52,7 +52,7 @@ ${
     : `  const snapshot = useSnapshotQuery<{ conversations: InitialConversation[] }>({ queryKey: owner.scope ? messagingConversationsQueryKey(owner.scope) : ["auth", "anonymous", "messaging-conversations"], enabled: false });
   const initial = snapshot.data?.conversations ?? initialConversations;`
 }
-  const items = live ? live.map((conversation) => ({ key: String(conversation._id), liveId: conversation._id })) : initial.map((conversation) => ({ key: conversation.id, liveId: null }));
+  const items = live ? live.map((conversation) => ({ key: String(conversation._id), liveId: conversation._id, ...(conversation.updatedAt !== undefined ? { updatedAt: conversation.updatedAt } : {}) })) : initial.map((conversation) => ({ key: conversation.id, liveId: null }));
   return { items, generation: owner.generation };
 }
 export function useConvexMessages(conversationId: ConversationId) {

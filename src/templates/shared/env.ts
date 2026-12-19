@@ -1,5 +1,6 @@
 // Explicit re-exports only — no `export *`
 export {
+  audienceCapabilities,
   billingEnvLines,
   billingEnvLocalLines,
   billingEnvLocalLinesFiltered,
@@ -12,6 +13,8 @@ export {
   envLocalContent,
   filteredEnvExample,
   filteredEnvLocal,
+  filteredEnvLocalPublic,
+  stripClientAnalyticsEnv,
   Placeholders,
   ENV_PLACEHOLDERS,
   PlaceholdersCompat,

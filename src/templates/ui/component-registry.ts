@@ -126,7 +126,7 @@ export function componentRegistry(): Record<string, unknown> {
     schemaVersion: 1,
     registryVersion: "1.0.0",
     componentBase: "base-ui",
-    iconLibraries: { web: "lucide-react", electron: "lucide-react", native: "lucide-react-native" },
+    iconLibraries: { web: "lucide-react", electron: "lucide-react" },
     components: components.sort((left, right) => String(left.id).localeCompare(String(right.id))),
   };
 }

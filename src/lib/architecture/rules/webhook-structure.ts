@@ -98,6 +98,13 @@ export function checkWebhookStructure(
     const subject = facts.name === "anonymous" ? "webhook function" : facts.name;
     const firstVerifier = facts.verifierCalls[0];
     const finalSuccess = facts.successReturns.at(-1)?.position;
+    // Verification dominance is a property of entry handlers and verifier
+    // helpers, not of every response/formatting helper in the same file.
+    const verifierLike =
+      facts.routeHandler ||
+      /verify|validate|unmarshal/i.test(facts.name) ||
+      facts.verifierCalls.length > 0 ||
+      facts.invalidVerifierCalls.length > 0;
 
     if (
       facts.routeHandler &&
@@ -136,7 +143,7 @@ export function checkWebhookStructure(
         `${subject} invokes a signature verifier without the original raw-body lineage`,
       );
     }
-    if (firstVerifier === undefined && facts.successReturns.length > 0) {
+    if (verifierLike && firstVerifier === undefined && facts.successReturns.length > 0) {
       finding(
         findings,
         file,
@@ -145,6 +152,7 @@ export function checkWebhookStructure(
       );
     }
     if (
+      verifierLike &&
       firstVerifier !== undefined &&
       facts.bodyParses.some((position) => position < firstVerifier)
     ) {
@@ -156,6 +164,7 @@ export function checkWebhookStructure(
       );
     }
     if (
+      verifierLike &&
       firstVerifier !== undefined &&
       facts.successReturns.some(
         ({ position, duplicateGuard }) => position < firstVerifier && !duplicateGuard,

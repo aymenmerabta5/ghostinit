@@ -166,10 +166,13 @@ export function rootPackageJson(
         }
       : {},
     overrides:
-      hasPdf || isCloudflare
+      hasPdf || isCloudflare || hasHarness
         ? {
             ...(hasPdf ? { pdfkit: v.pdf.pdfkit } : {}),
             ...(isCloudflare ? { sharp: v.cloudflare.sharp } : {}),
+            // Workspace-level overrides are ignored by Bun/npm; the single-`ai`
+            // guarantee must be declared by the root manifest.
+            ...(hasHarness ? { ai: v.eve.ai } : {}),
           }
         : undefined,
     patchedDependencies:
@@ -197,13 +200,16 @@ export function bunfig(
   releaseAgeExceptions: readonly { readonly package: string }[] = [],
 ): TemplateFile {
   const excludes = [...new Set(releaseAgeExceptions.map((exception) => exception.package))].sort();
+  // oxfmt normalizes TOML arrays with a space after each comma; emitting the
+  // compact JSON form made every generated project fail its own format check.
+  const excludesLiteral = `[${excludes.map((name) => JSON.stringify(name)).join(", ")}]`;
   return file(
     "bunfig.toml",
     `[install]
 hoist = true
 registry = "https://registry.npmjs.org/"
 minimumReleaseAge = ${v.supplyChain.minimumReleaseAgeSeconds}
-minimumReleaseAgeExcludes = ${JSON.stringify(excludes)}
+minimumReleaseAgeExcludes = ${excludesLiteral}
 
 [install.lockfile]
 path = "bun.lock"

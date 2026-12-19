@@ -33,8 +33,8 @@ interface NotificationComposerProps {
 }
 
 export function NotificationComposer({ title, body, pending, onTitleChange, onBodyChange, onSubmit }: NotificationComposerProps): React.JSX.Element {
-${i18nState}  return <Card><CardHeader><CardTitle as="h2">${label("create", "Create notification")}</CardTitle></CardHeader><CardContent>
-    <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}><FieldGroup>
+${i18nState}  return <Card className="self-start"><CardHeader><CardTitle as="h2">${label("create", "Create notification")}</CardTitle></CardHeader><CardContent>
+    <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}><FieldGroup className="gap-4">
       <Field><FieldLabel htmlFor="notification-title">${label("titleLabel", "Title")}</FieldLabel><Input id="notification-title" value={title} onChange={(event) => onTitleChange(event.target.value)} maxLength={160} required /></Field>
       <Field><FieldLabel htmlFor="notification-body">${label("bodyLabel", "Body")}</FieldLabel><Textarea id="notification-body" value={body} onChange={(event) => onBodyChange(event.target.value)} maxLength={2000} /></Field>
       <Button className="w-fit" type="submit" disabled={pending} aria-busy={pending}>${label("create", "Create notification")}{pending ? "…" : ""}</Button>

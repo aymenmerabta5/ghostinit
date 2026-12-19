@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 import { Text } from "./text";
 
 const alertVariants = tv({
-  base: "relative flex w-full rounded-lg border p-4",
+  base: "relative flex w-full flex-col gap-1 rounded-xl border border-border/70 bg-card p-4",
   variants: {
     variant: {
-      default: "bg-card text-card-foreground",
-      destructive: "border-destructive/50 text-destructive dark:border-destructive bg-destructive/10",
+      default: "text-card-foreground",
+      destructive: "border-destructive/40 bg-destructive/10 text-destructive",
     },
   },
   defaultVariants: { variant: "default" },
@@ -25,11 +25,11 @@ export function Alert({ className, variant, ...props }: AlertProps): React.JSX.E
 }
 
 export function AlertTitle({ className, ...props }: React.ComponentProps<typeof Text> & { className?: string }): React.JSX.Element {
-  return <Text className={cn("mb-1 font-medium leading-none tracking-tight", className)} {...props} />;
+  return <Text className={cn("text-sm font-semibold leading-5 tracking-tight", className)} {...props} />;
 }
 
 export function AlertDescription({ className, ...props }: React.ComponentProps<typeof Text> & { className?: string }): React.JSX.Element {
-  return <Text className={cn("text-sm [&_p]:leading-relaxed", className)} {...props} />;
+  return <Text className={cn("text-sm leading-5 text-muted-foreground", className)} {...props} />;
 }
 
 export { alertVariants };

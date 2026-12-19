@@ -3,7 +3,7 @@ export function convexManualPaymentsContent(): string {
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { requireActor, requireAdminActor } from "./lib/auth";
+import { isAdminRole, requireActor, requireAdminActor } from "./lib/auth";
 import { manualPaymentConfig } from "./manualPaymentConfig";
 
 const MAX_AMOUNT = 100_000_000;
@@ -141,7 +141,7 @@ export const receipt = internalQuery({
   handler: async (ctx, input) => {
     const actor = await requireManualActor(ctx);
     const row = await ctx.db.get(input.id);
-    if (!row || (row.ownerId !== actor._id && actor.role !== "admin")) {
+    if (!row || (row.ownerId !== actor._id && !isAdminRole(actor.role))) {
       throw new ConvexError({ code: "NOT_FOUND", message: "Receipt not found" });
     }
     return { storageId: row.receiptStorageId, mimeType: row.receiptMimeType, originalName: row.receiptOriginalName };

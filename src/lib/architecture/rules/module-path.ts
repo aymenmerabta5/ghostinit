@@ -1,10 +1,14 @@
+import { classificationPath } from "../utils.js";
+
 export interface ModulePath {
   name: string;
   relativePath: string;
 }
 
 export function moduleFromPath(path: string): ModulePath | null {
-  const normalized = path.replace(/\\/g, "/");
+  // Module directories are matched case-insensitively because the resolver can
+  // reach them through differently-cased imports on Windows.
+  const normalized = classificationPath(path);
   const match =
     /(?:^|\/)(?:packages\/modules\/src|src\/server\/modules)\/([a-z0-9-]+)(?:\/(.*))?$/.exec(
       normalized,
@@ -16,7 +20,7 @@ export function moduleFromPath(path: string): ModulePath | null {
 export function moduleFromImport(specifier: string): string | null {
   return (
     /^@(?:repo\/modules|\/server\/modules)\/([a-z0-9-]+)(?:\/|$)/.exec(
-      specifier.replace(/\\/g, "/"),
+      classificationPath(specifier),
     )?.[1] ?? null
   );
 }

@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { MAX_VISITED_ENTRIES, MAX_WALK_DEPTH } from "../constants.js";
 import { ProjectPathResolver, normalizePath } from "./paths.js";
 import type {
   PackageManifest,
@@ -45,9 +46,10 @@ export async function discoverWorkspacePackages(
     : (rootRaw?.workspaces?.packages ?? []);
   const patterns = configured.length > 0 ? configured : ["apps/*", "packages/*", "tooling/*"];
   const candidates = new Set<string>();
+  const walkBudget = { entries: 0 };
 
   for (const scanRoot of scanRoots(paths.root, patterns)) {
-    await collectManifestDirectories(scanRoot, paths.root, candidates);
+    await collectManifestDirectories(scanRoot, paths.root, candidates, 0, walkBudget);
   }
 
   const manifests: PackageManifest[] = [];
@@ -231,7 +233,10 @@ async function collectManifestDirectories(
   dir: string,
   root: string,
   result: Set<string>,
+  depth = 0,
+  budget: { entries: number } = { entries: 0 },
 ): Promise<void> {
+  if (depth > MAX_WALK_DEPTH || budget.entries >= MAX_VISITED_ENTRIES) return;
   if (!normalizePath(relative(root, dir)).startsWith("..") && basename(dir) === "node_modules")
     return;
   let entries;
@@ -240,10 +245,17 @@ async function collectManifestDirectories(
   } catch {
     return;
   }
-  if (entries.some((entry) => entry.isFile() && entry.name === "package.json")) result.add(dir);
+  // Workspace manifests may be symlinked aliases of one canonical manifest; the
+  // collector accepts them, so discovery must not silently drop the package.
+  const hasManifest = entries.some(
+    (entry) => (entry.isFile() || entry.isSymbolicLink()) && entry.name === "package.json",
+  );
+  if (hasManifest) result.add(dir);
   for (const entry of entries) {
     if (!entry.isDirectory() || SKIPPED_DIRECTORIES.has(entry.name)) continue;
-    await collectManifestDirectories(join(dir, entry.name), root, result);
+    budget.entries += 1;
+    if (budget.entries >= MAX_VISITED_ENTRIES) return;
+    await collectManifestDirectories(join(dir, entry.name), root, result, depth + 1, budget);
   }
 }
 

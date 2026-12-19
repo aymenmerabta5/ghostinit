@@ -3,13 +3,14 @@
  *
  * SSOT chain:
  *   src/lib/constants.ts ONLINE_BILLING_PROVIDERS  <- CLI canonical
- *   src/templates/billing/providers/interface/types.ts BILLING_PROVIDER_NAMES <- template mirror
+ *   src/templates/billing/domain/model.ts BILLING_PROVIDER_NAMES <- template SSOT
+ *   src/templates/billing/providers/interface/types.ts <- re-export only
  *   src/templates/billing/index.ts ALL_BILLING_PROVIDERS <- re-export of BILLING_PROVIDER_NAMES
  *
  * Adding 5th provider (e.g. lemonsqueezy):
  *   - create src/templates/billing/providers/<name>/ with core files
  *     (client, checkout, customer, portal?, webhook, subscriptions, mappers?)
- *   - update BILLING_PROVIDER_NAMES in interface/types.ts
+ *   - update BILLING_PROVIDER_NAMES in domain/model.ts
  *   - register the factory export in billing-generator.ts
  *   - add webhook fragments in billing/webhooks/providers/<name>.ts
  *   - add env vars in shared/env/billing.ts billingEnvLines() (same loop pattern via
@@ -134,6 +135,14 @@ describe("billing barrel — SSOT and filesystem safety net", () => {
         if ((err as any).code === "ENOENT") continue;
         throw err;
       }
+    }
+  });
+
+  it("billing barrels re-export the payment-link port types", () => {
+    for (const rel of ["src/templates/billing/index.ts", "src/templates/billing/convex-index.ts"]) {
+      const content = readFileSync(join(repoRoot, rel), "utf-8");
+      expect(content).toContain("CreatePaymentLinkInput");
+      expect(content).toContain("CreatePaymentLinkOutput");
     }
   });
 

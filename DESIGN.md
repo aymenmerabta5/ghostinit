@@ -15,6 +15,13 @@ appropriate to forms, lists, and tables. Product dials are DESIGN_VARIANCE 5,
 MOTION_INTENSITY 3, and VISUAL_DENSITY 3. Marketing uses variance 6 with the same
 restrained motion. No new motion or component library is required.
 
+The 2026-12 Spectral Ink pass keeps that palette (owner-owned) and raises the
+craft instead: drafting hairlines, one prism gesture drawn from the chart
+spectrum, a single orchestrated entrance per surface, asymmetric editorial
+composition, and tactile controls. It applies `frontend-design`; the working
+brief is [docs/design/spectral-ui.md](./docs/design/spectral-ui.md). No new
+motion or component library is added.
+
 ## Color and elevation
 
 Design contract 1.1.0 records this visual overhaul; its schema and typed output

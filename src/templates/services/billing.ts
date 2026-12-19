@@ -503,6 +503,24 @@ export const billingCustomerRepository: BillingCustomerLookupPort = {
     return customer?.providerCustomerId ?? null;
   },
   async saveProviderCustomer({ actorId, provider, providerCustomerId, email }) {
+    // billing_customers is unique by (userId, provider) AND (provider,
+    // providerCustomerId): resolve the provider-owned row first so a collision
+    // is an explicit ownership conflict instead of a raw unique violation.
+    const providerOwned = await db.query.customers.findFirst({
+      where: and(
+        eq(customers.provider, provider),
+        eq(customers.providerCustomerId, providerCustomerId),
+      ),
+    });
+    if (providerOwned) {
+      if (providerOwned.userId !== actorId) {
+        throw new Error("CUSTOMER_OWNER_CONFLICT: provider customer is already bound to another actor");
+      }
+      if (email && providerOwned.email !== email) {
+        await db.update(customers).set({ email, updatedAt: new Date() }).where(eq(customers.id, providerOwned.id));
+      }
+      return providerOwned.providerCustomerId;
+    }
     const [created] = await db
       .insert(customers)
       .values({ userId: actorId, provider, providerCustomerId, email })
@@ -512,7 +530,7 @@ export const billingCustomerRepository: BillingCustomerLookupPort = {
     const existing = await db.query.customers.findFirst({
       where: and(eq(customers.userId, actorId), eq(customers.provider, provider)),
     });
-    if (!existing) throw new Error("Billing customer mapping belongs to another actor");
+    if (!existing) throw new Error("CUSTOMER_OWNER_CONFLICT: provider customer is already bound to another actor");
     if (email && existing.email !== email) {
       await db.update(customers).set({ email, updatedAt: new Date() }).where(eq(customers.id, existing.id));
     }

@@ -39,7 +39,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Vi
     <View
       {...props}
       accessibilityRole="tablist"
-      className={cn("inline-flex min-h-11 flex-row items-center justify-center rounded-lg bg-muted p-1", className)}
+      className={cn("inline-flex min-h-11 flex-row items-center justify-center gap-1 rounded-xl bg-muted p-1", className)}
     />
   );
 }

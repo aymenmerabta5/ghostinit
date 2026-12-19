@@ -1,6 +1,6 @@
 import type { BillingProviderName } from "../../../../lib/addons.js";
 import { file, type TemplateFile } from "../../../shared.js";
-import { expoBillingContent } from "../expo/billing.js";
+import { expoBillingContent, expoManualBillingScreenContent } from "../expo/billing.js";
 import { desktopRouteBillingContent } from "../../desktop/routes/billing.js";
 import { nativeI18nImportPath, nativeI18nTemplate } from "../native-i18n.js";
 import { nativeBillingModelContent } from "./native-model.js";
@@ -114,8 +114,16 @@ export function nativeBillingFeatureFiles(
     platform === "expo"
       ? expoBillingContent(mode, providers, hasI18n)
       : desktopRouteBillingContent(providers, hasI18n, mode);
-  if (providers.length > 0 && providers.every((provider) => provider === "manual"))
+  if (providers.length > 0 && providers.every((provider) => provider === "manual")) {
+    // Manual-only Expo still gets the route -> feature split: the route is a
+    // thin re-export and the manual composition lives in the billing feature.
+    if (platform === "expo")
+      return [
+        file(route, routeContent(platform, mode)),
+        file(`${featureRoot(platform, mode)}/screen.tsx`, expoManualBillingScreenContent(hasI18n)),
+      ];
     return [file(route, source)];
+  }
   const alias = nativeBillingAlias(platform, mode);
   return [
     file(route, routeContent(platform, mode)),
@@ -135,10 +143,24 @@ export function nativeBillingFeatureFiles(
     ),
     file(
       `${root}/queries.ts`,
-      `import { useQuery } from "@tanstack/react-query";
+      `import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "${alias}/lib/orpc";
-export function useBillingIdentityQuery(enabled: boolean) { return useQuery(orpc.me.queryOptions({ enabled })); }
-export function useBillingSnapshotQuery(enabled: boolean) { return useQuery(orpc.billing.subscriptions.queryOptions({ enabled })); }
+import { authScopedQueryKey, currentQueryAuthScope } from "${alias}/lib/query-client";
+// Remote reads are actor-owned: scope every cache entry to the authenticated
+// owner exactly like the web adapters, so a sign-out or account switch can
+// never reuse another actor's billing data.
+export function useBillingIdentityQuery(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const scope = currentQueryAuthScope(queryClient);
+  const options = orpc.me.queryOptions({ enabled: enabled && Boolean(scope) });
+  return useQuery({ ...options, queryKey: scope ? authScopedQueryKey(scope, options.queryKey) : ["auth", "anonymous", "billing-identity"] });
+}
+export function useBillingSnapshotQuery(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const scope = currentQueryAuthScope(queryClient);
+  const options = orpc.billing.subscriptions.queryOptions({ enabled: enabled && Boolean(scope) });
+  return useQuery({ ...options, queryKey: scope ? authScopedQueryKey(scope, options.queryKey) : ["auth", "anonymous", "billing-snapshot"] });
+}
 `,
     ),
     file(`${root}/mutations.ts`, nativeBillingMutationsContent(platform, mode, source)),

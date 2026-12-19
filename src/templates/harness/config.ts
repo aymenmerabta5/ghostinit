@@ -164,10 +164,21 @@ export function harnessReadme(projectName: string): TemplateFile {
     "apps/harness/README.md",
     `# ${projectName} — Harness Durable Agent
 Uses eve@${v.eve.eve} filesystem-first durable backend agents.
-Agent directory: agent/agent.ts + instructions.md + tools/ + skills/ + channels/ + schedules/ + subagents/
+Agent directory: agent/agent.ts + instructions.md + tools/ + skills/ + channels/ + schedules/ + hooks/ + subagents/
 Standalone diagnostic: from the repository root run bun run harness:dev
-Integrated Next.js projects use the root bun run dev/build/start lifecycle.
+Integrated Next.js projects use the root bun run dev/build/start lifecycle. TanStack Start projects run the web app and this private Harness backend as separate processes, so use bun run dev for web and bun run harness:dev (or harness:start) for Harness.
 Docs: node_modules/eve/docs/README.md
+
+## Configuration
+\`AI_GATEWAY_API_KEY\` is required before the agent can call a model. Set a real
+AI Gateway key through your host secret manager; on Vercel, OIDC credentials
+(\`VERCEL_OIDC_TOKEN\`) can replace the static key. The generated placeholder is
+rejected. The web application still boots without the key: the first agent
+session validates it (\`agent/hooks/require-ai-gateway.ts\`) and fails closed.
+
+\`HARNESS_INTERNAL_AUTH_SECRET\` must be a real 32+ character secret shared by the
+web facade, the lifecycle callback, and the Harness channel. \`.env.local\` mints
+one automatically; never deploy the \`.env.example\` placeholder.
 
 On hosted Vercel, agent/sandbox.ts retains Vercel Sandbox. Other hosts use the
 catalog-pinned just-bash interpreter, which provides a virtual filesystem and shell

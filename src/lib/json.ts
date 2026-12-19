@@ -5,7 +5,7 @@
  * top-level shape. Human-readable logs still go to stderr.
  */
 
-import { redact } from "./logger.js";
+import { redact, redactText } from "./logger.js";
 
 export const JSON_ENVELOPE_SCHEMA_URI =
   "https://ghostinit.dev/schemas/json-envelope.schema.json" as const;
@@ -58,7 +58,9 @@ export function envelope<T>(args: {
     success: args.success,
     exitCode: args.exitCode,
     meta: {
-      command: args.command,
+      // Command names come from user argv and can themselves carry a URL or
+      // credential; meta must be as safe as data.
+      command: redactText(args.command),
       durationMs: args.durationMs ?? 0,
     },
   };
@@ -68,9 +70,12 @@ export function envelope<T>(args: {
   }
 
   if (args.error) {
-    const { details, ...restError } = args.error;
+    const { details, message, ...restError } = args.error;
     out.error = {
       ...restError,
+      // Error messages interpolate connection strings and provider text, so
+      // they go through the same free-text redaction as logger messages.
+      message: redactText(message),
       ...(details ? { details: redact(details) as Record<string, unknown> } : {}),
     } as typeof args.error;
   }

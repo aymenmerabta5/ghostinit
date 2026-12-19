@@ -42,7 +42,7 @@ The project owner may change or remove GhostInit and its policies. Generated lin
 - **Host/template length guidance**: prefer <300 LOC and small composers; use documented `// @allow-long <LOC>: <reason>` only for a legitimate host/template responsibility. This is not an exemption from generated frontend role boundaries or checker budgets. `monorepo/index.ts` dedup+sort+`__PROJECT_NAME__` remains intentional composition.
 - **No `export *`**: explicit named only, check `billing/webhooks/index.ts`.
 - **Secret-safe**: `SECRET_SUBSTRINGS=[secret,password,token,auth,bearer,cookie,credential,key,otp,session,signature,private]` + `SECRET_PATTERN` + `URL_SECRET_PARAM_PATTERN`. Mirrored in generated `packages/observability/src/logger.ts`. Redact via `json.ts` before envelope. Never log raw env.
-- **Typed errors+envelope**: `ValidationError`, `ExitCode`, `envelope()` → `{success,exitCode,data|error,meta:{command,durationMs}}`. Codes `0,1,2,8,16,17,18,19,20,21,22,23,130`. `printJson()` stdout parseable, logs stderr.
+- **Typed errors+envelope**: `ValidationError`, `ExitCode`, `envelope()` → `{$schema,schemaVersion,success,exitCode,data|error,meta:{command,durationMs}}`. Codes `0,1,2,8,16,17,18,19,20,21,22,23,130`. `printJson()` stdout parseable, logs stderr.
 - **Versions SSOT**: never hardcode `^x.y.z`. Use `* as v from "./versions.js"` (`@repo/versions`). Internal deps `workspace:*`. Paths `@/* → src/*`, `@repo/* → packages/*/src`. Canonical `packages/versions/src/index.ts` `catalog` + `ghostinitVersion` synced x3: `packages/versions/` + `package.json` version + `src/templates/versions.ts` re-export.
 
 ## Dependency security maintenance

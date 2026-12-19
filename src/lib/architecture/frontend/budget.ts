@@ -25,8 +25,27 @@ function fields(
   const item = unwrap(expression);
   if (!item || seen.has(item)) return 0;
   seen.add(item);
-  if (item.type === "ObjectExpression")
-    return nodes(item.properties).filter((property) => property.type === "Property").length;
+  if (item.type === "ObjectExpression") {
+    let count = 0;
+    for (const property of nodes(item.properties)) {
+      if (property.type === "Property") count += 1;
+      // A spread contributes the fields of the value it expands; ignoring it
+      // would let a workflow exceed the budget by spreading large objects.
+      else if (property.type === "SpreadElement") count += fields(context, property.argument, seen);
+    }
+    return count;
+  }
+  if (item.type === "ArrayExpression") {
+    // Arrays expose their elements' fields too; ignoring them would let a
+    // workflow return unlimited records by wrapping them in a list.
+    let count = 0;
+    for (const element of nodes(item.elements))
+      count +=
+        element.type === "SpreadElement"
+          ? fields(context, element.argument, seen)
+          : fields(context, element, seen);
+    return count;
+  }
   if (item.type === "Identifier")
     return fields(context, context.bindings.lookup(item)?.initializer, seen);
   if (item.type === "ConditionalExpression")

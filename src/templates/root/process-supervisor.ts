@@ -1,5 +1,6 @@
 // @allow-long 624: OS containment and verified cross-platform shutdown must stay atomic in the generated supervisor
 import * as v from "../versions.js";
+import { ENV_PLACEHOLDERS } from "../../lib/env-manifest.js";
 import { posixProcessGroupHelpersContent } from "../shared/posix-process-groups.js";
 
 export interface ProcessSupervisorOptions {
@@ -45,7 +46,7 @@ const CONFIGURED_PROCESS_SCRIPTS = ${processScripts};
 const HARNESS_PROCESS_SCRIPT = ${JSON.stringify(harnessScript)};
 const WEB_PROCESS_SCRIPT = ${JSON.stringify(webScript)};
 const HARNESS_PORT_ENV = "EVE_NEXT_PRODUCTION_PORT";
-const DEFAULT_HARNESS_PORT = 4274;
+const DEFAULT_HARNESS_PORT = ${JSON.stringify(Number(ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT))};
 const DEFAULT_WEB_PORT = 3000;
 const LOOPBACK_HOST = "127.0.0.1";
 // Nested jobs supervision owns a 10s graceful + 5s forced shutdown budget.

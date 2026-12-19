@@ -36,6 +36,7 @@ export {
   desktopUiSelectContent,
   desktopUiSeparatorContent,
   desktopUiSkeletonContent,
+  desktopUiSpinnerContent,
   desktopUiTextareaContent,
 } from "./ui/index.js";
 export {

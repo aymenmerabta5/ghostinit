@@ -37,7 +37,6 @@ export function rootTsConfig(): TemplateFile {
           "packages/*/dist",
         ],
         references: [
-          { path: "packages/typescript-config" },
           { path: "packages/config" },
           { path: "packages/kernel" },
           { path: "packages/contracts" },
@@ -51,6 +50,7 @@ export function rootTsConfig(): TemplateFile {
           { path: "packages/ui" },
           { path: "apps/web" },
           { path: "apps/mobile" },
+          { path: "apps/desktop" },
         ],
       },
       null,
@@ -133,7 +133,10 @@ services:
       POSTGRES_PASSWORD: "\${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
       POSTGRES_DB: "\${POSTGRES_DB:?POSTGRES_DB is required}"
     ports:
-      - "127.0.0.1:\${POSTGRES_PORT:-5432}:5432"
+      # Loopback only by default. On Linux, host.docker.internal resolves to the
+      # daemon's host-gateway address, which cannot reach a loopback-only bind;
+      # set POSTGRES_BIND_ADDRESS to that gateway when the app runs in a container.
+      - "\${POSTGRES_BIND_ADDRESS:-127.0.0.1}:\${POSTGRES_PORT:-5432}:5432"
     volumes:
       # Postgres 18 stores versioned data below /var/lib/postgresql/18/docker.
       # Mount the parent so upgrades retain the image-managed directory layout.
@@ -152,7 +155,7 @@ export function readme(projectName: string, runtime: string): TemplateFile {
     `# ${projectName}
 Generated with ghostinit. Runtime: ${runtime}
 
-Dependency installs reject package versions published less than ${v.supplyChain.minimumReleaseAgeSeconds} seconds ago. The generated \`bunfig.toml\` has no minimum-release-age exclusions.
+Dependency installs reject package versions published less than ${v.supplyChain.minimumReleaseAgeSeconds} seconds ago. The generated \`bunfig.toml\` applies the same policy; its exclusion list stays empty unless an exact reviewed \`package@version\` exception with an expiry is required.
 
 For a committed clone, run \`bun run install:verified\`. For fresh output created
 with \`--no-install\`, run \`bun run install:bootstrap\` once to resolve without
@@ -173,70 +176,100 @@ export function githubWorkflow(
     cache?: boolean;
     apps?: readonly string[];
     messaging?: boolean;
+    agent?: boolean;
   },
 ): TemplateFile {
   void runtime;
-  const cloudflareFramework = profile?.framework ?? "nextjs";
-  const cloudflareDatabase = profile?.database ?? "none";
-  const cloudflareAuth = profile?.auth === true;
-  const cloudflareApps = new Set(profile?.apps ?? ["web"]);
+  const workflowFramework = profile?.framework ?? "nextjs";
+  const workflowDatabase = profile?.database ?? "none";
+  const workflowAuth = profile?.auth === true;
+  const workflowApps = new Set(profile?.apps ?? ["web"]);
   const siteUrl = "https://ghostinit-ci.example.test";
   const convexUrl = "https://fixture-worker.convex.cloud";
   const websocketUrl = "wss://ghostinit-ci.example.test/api/realtime";
-  const cloudflareEnvironment = new Map<string, string>([["SITE_URL", siteUrl]]);
-  cloudflareEnvironment.set(
-    cloudflareFramework === "tanstack-start" ? "VITE_APP_URL" : "NEXT_PUBLIC_APP_URL",
+  // The generated workflow never receives deployment secrets. These synthetic
+  // values exist only so `bun run build` exercises real compilation: auth and
+  // database modules validate their environment at import, packaged Electron
+  // requires an HTTPS API origin, and TanStack's exact Convex CSP needs a URL.
+  // Every value is public or an obvious non-production placeholder.
+  const buildEnvironment = new Map<string, string>([["SITE_URL", siteUrl]]);
+  buildEnvironment.set(
+    workflowFramework === "tanstack-start" ? "VITE_APP_URL" : "NEXT_PUBLIC_APP_URL",
     siteUrl,
   );
-  if (cloudflareDatabase === "convex") {
-    cloudflareEnvironment.set("CONVEX_DEPLOYMENT", "dev:fixture-worker");
-    cloudflareEnvironment.set("CONVEX_URL", convexUrl);
-    cloudflareEnvironment.set("CONVEX_SITE_URL", "https://fixture-worker.convex.site");
-    cloudflareEnvironment.set(
-      cloudflareFramework === "tanstack-start" ? "VITE_CONVEX_URL" : "NEXT_PUBLIC_CONVEX_URL",
+  if (workflowDatabase === "postgres") {
+    buildEnvironment.set(
+      "DATABASE_URL",
+      "postgresql://ghostinit:ghostinit@127.0.0.1:5432/ghostinit",
+    );
+  }
+  if (workflowDatabase === "convex") {
+    // The Worker wrapper selects a local deployment explicitly; ordinary builds
+    // must not inherit a selector that could reach a remote deployment.
+    if (deploy === "cloudflare") buildEnvironment.set("CONVEX_DEPLOYMENT", "dev:fixture-worker");
+    buildEnvironment.set("CONVEX_URL", convexUrl);
+    buildEnvironment.set("CONVEX_SITE_URL", "https://fixture-worker.convex.site");
+    buildEnvironment.set(
+      workflowFramework === "tanstack-start" ? "VITE_CONVEX_URL" : "NEXT_PUBLIC_CONVEX_URL",
       convexUrl,
     );
   }
-  if (cloudflareAuth) {
-    cloudflareEnvironment.set(
+  if (workflowAuth) {
+    buildEnvironment.set(
       "BETTER_AUTH_SECRET",
       "ghostinit-ci-only-not-a-production-secret-${{ github.run_id }}-${{ github.run_attempt }}",
     );
-    cloudflareEnvironment.set("BETTER_AUTH_URL", siteUrl);
+    buildEnvironment.set("BETTER_AUTH_URL", siteUrl);
+    // A non-local auth origin refuses to initialize without an explicit
+    // trusted-proxy policy. CI has no proxy, but the build only needs the
+    // module graph to initialize; runtime deployments set their real value.
+    buildEnvironment.set("TRUSTED_PROXY", "true");
   }
   if (profile?.notifications === true) {
-    cloudflareEnvironment.set(
+    buildEnvironment.set(
       "NOTIFICATION_TOKEN_ENCRYPTION_KEY",
       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     );
   }
   if (profile?.cache === true) {
-    cloudflareEnvironment.set("UPSTASH_REDIS_REST_URL", "https://redis.example.test");
-    cloudflareEnvironment.set(
+    buildEnvironment.set("UPSTASH_REDIS_REST_URL", "https://redis.example.test");
+    buildEnvironment.set(
       "UPSTASH_REDIS_REST_TOKEN",
       "ghostinit-ci-only-${{ github.run_id }}-${{ github.run_attempt }}",
     );
   }
-  if (cloudflareApps.has("mobile")) {
-    cloudflareEnvironment.set("EXPO_PUBLIC_APP_URL", siteUrl);
-    cloudflareEnvironment.set("EXPO_PUBLIC_API_URL", siteUrl);
-    if (cloudflareDatabase === "convex") {
-      cloudflareEnvironment.set("EXPO_PUBLIC_CONVEX_URL", convexUrl);
+  if (profile?.agent === true) {
+    buildEnvironment.set(
+      "HARNESS_INTERNAL_AUTH_SECRET",
+      "ghostinit-ci-only-harness-internal-auth-secret-${{ github.run_id }}",
+    );
+  }
+  if (workflowApps.has("mobile")) {
+    buildEnvironment.set("EXPO_PUBLIC_APP_URL", siteUrl);
+    buildEnvironment.set("EXPO_PUBLIC_API_URL", siteUrl);
+    if (workflowDatabase === "convex") {
+      buildEnvironment.set("EXPO_PUBLIC_CONVEX_URL", convexUrl);
     }
     if (profile?.messaging === true) {
-      cloudflareEnvironment.set("EXPO_PUBLIC_WS_URL", websocketUrl);
+      buildEnvironment.set("EXPO_PUBLIC_WS_URL", websocketUrl);
     }
   }
-  if (cloudflareApps.has("desktop")) {
-    cloudflareEnvironment.set("DESKTOP_API_URL", siteUrl);
-    cloudflareEnvironment.set("VITE_APP_URL", siteUrl);
-    cloudflareEnvironment.set("VITE_API_URL", siteUrl);
-    if (cloudflareDatabase === "convex") cloudflareEnvironment.set("VITE_CONVEX_URL", convexUrl);
-    if (profile?.messaging === true) cloudflareEnvironment.set("VITE_WS_URL", websocketUrl);
+  if (workflowApps.has("desktop")) {
+    buildEnvironment.set("DESKTOP_API_URL", siteUrl);
+    buildEnvironment.set("VITE_APP_URL", siteUrl);
+    buildEnvironment.set("VITE_API_URL", siteUrl);
+    if (workflowDatabase === "convex") buildEnvironment.set("VITE_CONVEX_URL", convexUrl);
+    if (profile?.messaging === true) buildEnvironment.set("VITE_WS_URL", websocketUrl);
   }
-  const cloudflareStepEnvironment = [...cloudflareEnvironment]
-    .map(([key, value]) => `          ${key}: ${value}`)
+  // JSON.stringify keeps every value a YAML string: an unquoted `true` would
+  // otherwise parse as a boolean instead of the environment value "true".
+  const buildStepEnvironment = [...buildEnvironment]
+    .map(([key, value]) => `          ${key}: ${JSON.stringify(value)}`)
     .join("\n");
+  const buildStepName =
+    deploy === "cloudflare"
+      ? "Build every app through the secret-scanned Worker path"
+      : "Build generated project";
   return file(
     ".github/workflows/ci.yml",
     `name: CI
@@ -272,17 +305,13 @@ jobs:
         run: bun run lint:all
       - name: Run generated project tests
         run: bun run test
-${
-  deploy === "cloudflare"
-    ? `      - name: Build every app through the secret-scanned Worker path
+      - name: ${buildStepName}
         run: bun run build
         env:
-${cloudflareStepEnvironment}
-`
-    : `      - name: Build generated project
-        run: bun run build
-`
-}      - name: Run pinned architecture checker
+          # Synthetic, non-secret CI values only. Real deployment secrets are
+          # configured per target (Vercel/Fly/Workers) and never committed.
+${buildStepEnvironment}
+      - name: Run pinned architecture checker
         shell: bash
         run: |
           report="$RUNNER_TEMP/ghostinit-architecture-check.json"

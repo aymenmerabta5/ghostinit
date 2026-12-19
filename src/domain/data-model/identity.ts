@@ -14,7 +14,7 @@ import {
 } from "../../../packages/versions/src/index.js";
 
 export const identityDataModelBlueprint = {
-  $schema: "../../../schemas/v1-data-model-blueprint.schema.json",
+  $schema: "https://ghostinit.dev/schemas/v1-data-model-blueprint.schema.json",
   schemaVersion: 1,
   id: "ghostinit.identity",
   revision: `v1-better-auth-${authVersions["better-auth"]}`,

@@ -6,11 +6,15 @@
 
 import { dirname, resolve } from "node:path";
 import type { ArchitectureFinding, CapabilityInfo } from "../types.js";
-import { isRequestApplicationCompositionRoot, normalizePath } from "../utils.js";
+import {
+  classificationPath,
+  isRequestApplicationCompositionRoot,
+  normalizePath,
+} from "../utils.js";
 import { moduleFromImport, moduleFromPath } from "./module-path.js";
 
 export function getCapabilityFromPath(p: string): CapabilityInfo | null {
-  const file = p.replace(/\\/g, "/");
+  const file = classificationPath(p);
 
   // Only the request-bound server and concrete composition subtree may bind
   // multiple capabilities. The facade remains an ordinary, pure application
@@ -93,7 +97,7 @@ export function getTargetCapabilityFromImport(
     if (cap) return cap;
   }
 
-  const normalized = imp.replace(/\\/g, "/");
+  const normalized = classificationPath(imp);
 
   let m = /@repo[/]services[/]([^/\s"']+)/.exec(normalized);
   if (m) {
@@ -166,13 +170,14 @@ export function checkCapabilityIsolation(
   const current = getCapabilityFromPath(file);
   if (!current) return;
 
+  const foldedFile = classificationPath(file);
   if (
-    file.endsWith("/services/src/index.ts") ||
-    file.endsWith("/server/services/index.ts") ||
-    file.endsWith("/services/index.ts") ||
-    file.endsWith("/modules/src/index.ts") ||
-    file.endsWith("packages/services/src/index.ts") ||
-    (file.endsWith("src/index.ts") && file.includes("packages/services"))
+    foldedFile.endsWith("/services/src/index.ts") ||
+    foldedFile.endsWith("/server/services/index.ts") ||
+    foldedFile.endsWith("/services/index.ts") ||
+    foldedFile.endsWith("/modules/src/index.ts") ||
+    foldedFile.endsWith("packages/services/src/index.ts") ||
+    (foldedFile.endsWith("src/index.ts") && foldedFile.includes("packages/services"))
   ) {
     return;
   }
@@ -189,14 +194,16 @@ export function checkCapabilityIsolation(
   }
 
   let target: CapabilityInfo | null = null;
-  let resolvedNormalized: string | undefined = resolvedTarget?.replace(/\\/g, "/");
+  let resolvedNormalized: string | undefined = resolvedTarget
+    ? classificationPath(resolvedTarget)
+    : undefined;
 
   if (resolvedNormalized) {
     target = getTargetCapabilityFromImport(imp, resolvedNormalized);
   } else if (imp.startsWith(".")) {
     try {
       const resolved = resolve(dirname(absFile), imp);
-      resolvedNormalized = normalizePath(resolved);
+      resolvedNormalized = classificationPath(normalizePath(resolved));
       target = getTargetCapabilityFromImport(imp, resolvedNormalized);
     } catch {
       target = getTargetCapabilityFromImport(imp);

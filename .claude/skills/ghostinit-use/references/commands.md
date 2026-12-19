@@ -71,7 +71,7 @@ Interactive when TTY and no --json/--yes/--ci: preset-first wizard. First prompt
 
 ```bash
 ghostinit create my-app --yes --cwd /tmp --mode monorepo --framework nextjs --apps web,mobile --database postgres --billing stripe,chargily --with-agent --with-i18n --no-install --json
-# stdout: {"success":true,"exitCode":0,"data":{"projectName":"my-app","projectRoot":"/tmp/my-app","filesWritten":216,...},"meta":{"command":"create","durationMs":1234}}
+# stdout: {"$schema":"https://ghostinit.dev/schemas/json-envelope.schema.json","schemaVersion":2,"success":true,"exitCode":0,"data":{"projectName":"my-app","projectRoot":"/tmp/my-app","filesWritten":216,...},"meta":{"command":"create","durationMs":1234}}
 # deprecated alias still works:
 ghostinit create my-app --preset saas --features agent,i18n --yes --no-install
 # frontend minimal:
@@ -215,7 +215,7 @@ ghostinit status
 # Lock active: false
 
 ghostinit status --json
-# {success:true, exitCode:0, data:{project:"my-app", runtime:"bun", version:"0.1.0", apps:["web","mobile"], modules:["orders"], generatedAt:"2026-..", lockActive:false}}
+# {$schema:"https://ghostinit.dev/schemas/json-envelope.schema.json", schemaVersion:2, success:true, exitCode:0, data:{project:"my-app", runtime:"bun", version:"0.1.0", apps:["web","mobile"], modules:["orders"], generatedAt:"2026-..", lockActive:false}, meta:{command:"status", durationMs:12}}
 ```
 
 Warns if no `.ghostinit/state.json`. Exits 0 if state present else 1.
@@ -282,7 +282,7 @@ Help text: `ghostinit` or `ghostinit help` or `ghostinit --help`. Version: `ghos
 
 ## JSON Envelope
 
-Shape: `{success: bool, exitCode: number, data?: any, error?: {message, code, details?}, meta: {command, durationMs}}`. Logs stderr so stdout parseable.
+Shape: `{$schema: string, schemaVersion: 2, success: bool, exitCode: number, data?: any, error?: {message, code, details?}, meta: {command, durationMs}}` (contract: `schemas/json-envelope.schema.json`). Logs stderr so stdout parseable.
 
 Exit codes: `0 OK, 1 GENERAL_ERROR, 2 INVALID_ARGUMENTS, 8 DRIFT, 16 MISSING_DEPENDENCY, 17 VALIDATION_ERROR, 18 CONFLICT_ERROR, 19 LOCK_ERROR, 20 GIT_DIRTY_ERROR, 21 INCOMPATIBLE_SCHEMA, 22 GENERATION_ERROR, 23 INVALID_STATE, 130 CANCELLED`.
 

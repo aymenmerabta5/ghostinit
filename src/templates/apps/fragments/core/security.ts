@@ -56,7 +56,11 @@ export function cacheComponentsConfigBlock(hasCloudflare = false): string {
   cacheComponents: true,`;
 }
 
-export function nextConfigHeadersFunction(hasConvex = false, hasPaddle = false): string {
+export function nextConfigHeadersFunction(
+  hasConvex = false,
+  hasPaddle = false,
+  hasAnalytics = true,
+): string {
   const convexSourceDeclaration = hasConvex
     ? `    const publicConvexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
     const convexSiteUrl = process.env.CONVEX_SITE_URL;
@@ -88,7 +92,9 @@ ${convexSourceDeclaration}
     const contentSecurityPolicy =
       "default-src 'self'; script-src 'self' 'unsafe-inline'" +
       (allowsDevelopmentDiagnostics ? " 'unsafe-eval'" : "") +
-      "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://us.i.posthog.com" + convexConnectSources + "; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
+      "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'" +
+      ${hasAnalytics ? '" https://us.i.posthog.com"' : '""'} +
+      convexConnectSources + "; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
     return [
       {
         source: "/:path*",
@@ -129,9 +135,43 @@ ${convexSourceDeclaration}
   },`;
 }
 
-export const transpilePackagesList = `  transpilePackages: ["@repo/analytics", "@repo/api", "@repo/auth", "@repo/billing", "@repo/config", "@repo/contracts", "@repo/database", "@repo/email", "@repo/kernel", "@repo/modules", "@repo/observability", "@repo/services", "@repo/ui"],`;
+export interface TranspilePackagesSelection {
+  analytics?: boolean;
+  api?: boolean;
+  auth?: boolean;
+  billing?: boolean;
+  email?: boolean;
+}
+
+/**
+ * Next only needs to transpile workspace packages the app actually depends
+ * on. Listing a package that capability filtering pruned makes Next resolve a
+ * package that is not installed, so each optional package follows selection.
+ */
+export function transpilePackagesBlock(selection: TranspilePackagesSelection = {}): string {
+  const packages = [
+    ...(selection.analytics !== false ? ["@repo/analytics"] : []),
+    ...(selection.api !== false ? ["@repo/api"] : []),
+    ...(selection.auth !== false ? ["@repo/auth"] : []),
+    ...(selection.billing !== false ? ["@repo/billing"] : []),
+    "@repo/config",
+    "@repo/contracts",
+    "@repo/database",
+    ...(selection.email !== false ? ["@repo/email"] : []),
+    "@repo/kernel",
+    "@repo/modules",
+    "@repo/observability",
+    "@repo/services",
+    "@repo/ui",
+  ];
+  return `  transpilePackages: [${packages.map((name) => `"${name}"`).join(", ")}],`;
+}
+
+export const transpilePackagesList = transpilePackagesBlock();
 
 export function posthogRewritesBlock(): string {
+  // `/ingest/:path*` already matches `/ingest/decide`, so a dedicated decide
+  // rewrite would be unreachable. Keep the two ordered rules only.
   return `  async rewrites() {
     return [
       {
@@ -141,10 +181,6 @@ export function posthogRewritesBlock(): string {
       {
         source: "/ingest/:path*",
         destination: "https://us.i.posthog.com/:path*",
-      },
-      {
-        source: "/ingest/decide",
-        destination: "https://us.i.posthog.com/decide",
       },
     ];
   },`;

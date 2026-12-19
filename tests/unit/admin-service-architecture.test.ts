@@ -28,6 +28,10 @@ describe("generated admin service architecture", () => {
     expect(facade).toContain("ADMIN_ATOMIC_CREATE_REQUIRED");
     expect(policy).toContain("ADMIN_SELF_ACTION");
     expect(policy).toContain("ADMIN_LAST_ADMIN");
+    // superAdmin is a first-class role, and only a superAdmin may change one.
+    expect(policy).toContain('target.role === "superAdmin" && actor.role !== "superAdmin"');
+    expect(policy).toContain('role === "superAdmin" && actor.role !== "superAdmin"');
+    expect(adapter).toContain('role === "admin" || role === "superAdmin" ? role : "user"');
     expect(errors).toContain("export class AdminServiceError");
     expect(`${facade}\n${policy}`).not.toContain("../errors.js");
     expect(adapter).toContain("createBetterAuthAdminIdentityPort");
@@ -54,6 +58,15 @@ describe("generated admin service architecture", () => {
   test("does not leak the Better Auth server adapter into Convex service output", () => {
     const paths = adminServiceFiles("monorepo", "convex").map((entry) => entry.path);
     expect(paths).not.toContain("packages/services/src/admin/better-auth-adapter.ts");
+  });
+
+  test("forwards the request client address to Convex admin user creation", () => {
+    const files = byPath(apiPackage(false, false, true, true, { auth: true }));
+    const composition = files.get("packages/services/src/application/composition/admin.ts") ?? "";
+
+    expect(composition).toContain("createAdminServiceForRequest(headers: Headers)");
+    expect(composition).toContain('headers.get("x-forwarded-for")');
+    expect(composition).toContain('requestHeaders.set("x-forwarded-for", forwardedFor)');
   });
 
   test("omits the admin capability package when no database can implement its port", () => {

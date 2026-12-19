@@ -37,6 +37,11 @@ function resolveEmbeddedDesktopApiUrl(mode: string): string {
   ).DESKTOP_API_URL;
 }
 
+function resolveEmbeddedPosthogHost(mode: string): string {
+  const loadedEnvironment = loadEnv(mode, environmentRoot, "VITE_POSTHOG_HOST");
+  return process.env.VITE_POSTHOG_HOST?.trim() || loadedEnvironment.VITE_POSTHOG_HOST?.trim() || "";
+}
+
 export default defineConfig(({ command, mode }) => {
   const embeddedApiUrl = command === "build" ? resolveEmbeddedDesktopApiUrl(mode) : "";
 ${
@@ -49,6 +54,7 @@ ${
     main: {
       define: {
         __GHOSTINIT_DESKTOP_EMBEDDED_API_URL__: JSON.stringify(embeddedApiUrl),
+        __GHOSTINIT_VITE_POSTHOG_HOST__: JSON.stringify(resolveEmbeddedPosthogHost(mode)),
 ${hasConvex ? "        __GHOSTINIT_DESKTOP_EMBEDDED_CONVEX_URL__: JSON.stringify(embeddedConvexUrl),\n" : ""}
       },
       build: {

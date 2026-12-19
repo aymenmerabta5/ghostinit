@@ -61,7 +61,7 @@ export async function initPostHogClient(options?: {
 
       posthog.init(cfg.key, {
         api_host: cfg.apiEndpoint,
-        ui_host: cfg.host,
+        ...(cfg.uiHost ? { ui_host: cfg.uiHost } : {}),
         autocapture: cfg.autocapture,
         capture_pageview: cfg.capturePageview,
         capture_pageleave: cfg.capturePageleave,

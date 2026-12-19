@@ -31,17 +31,21 @@ export function TwoFactorForm({ state }: { state: TwoFactorFormState }): React.J
   const t = useSurfaceTranslations("auth");
   const { form, error, useBackupCode, toggleMethod } = state;
   return (
-    <Card className="overflow-hidden border border-border/80 bg-card p-0 shadow-surface">
-      <CardHeader className="gap-3 px-6 pt-7 pb-6 sm:px-8 sm:pt-8">
-        <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">{t("twoFactor.badge")}</Badge><span className="text-xs leading-5 text-muted-foreground">{t("twoFactor.securitySummary")}</span></div>
-        <CardTitle as="h1" className="text-3xl font-semibold tracking-tight text-balance">{t("twoFactor.title")}</CardTitle>
-        <CardDescription className="max-w-[46ch] text-[0.9375rem]">{t(useBackupCode ? "twoFactor.backupCodeDescription" : "twoFactor.description")}</CardDescription>
+    <Card className="ui-frame border border-border/80 bg-card p-0 shadow-surface">
+      <CardHeader className="gap-2.5 px-6 pt-7 pb-5 sm:px-8 sm:pt-8 sm:pb-6">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Badge variant="secondary">{t("twoFactor.badge")}</Badge>
+          <span className="text-xs leading-5 text-muted-foreground">{t("twoFactor.securitySummary")}</span>
+        </div>
+        <CardTitle as="h1" className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t("twoFactor.title")}</CardTitle>
+        <CardDescription className="max-w-[46ch] text-sm leading-6">{t(useBackupCode ? "twoFactor.backupCodeDescription" : "twoFactor.description")}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5 px-6 pb-7 sm:px-8 sm:pb-8">
+      <div aria-hidden="true" className="ui-spectral mx-6 h-px sm:mx-8" />
+      <CardContent className="flex flex-col gap-5 px-6 pt-6 pb-7 sm:px-8 sm:pt-6 sm:pb-8">
         {error ? <Alert variant="destructive"><AlertTitle>{t("twoFactor.errorTitle")}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
         <form.AppForm>
           <Form form={form} className="flex flex-col gap-5">
-            <FieldGroup className="gap-4">
+            <FieldGroup className="gap-5">
               <form.AppField name="code">
                 {(field) => useBackupCode
                   ? <field.TextField label={t("twoFactor.backupCodeLabel")} description={t("twoFactor.backupCodeDescription")} autoComplete="one-time-code" required />
@@ -51,14 +55,14 @@ export function TwoFactorForm({ state }: { state: TwoFactorFormState }): React.J
                 {(field) => <field.CheckboxField label={t("twoFactor.trustDeviceLabel")} description={t("twoFactor.trustDeviceDescription")} />}
               </form.AppField>
             </FieldGroup>
-            <form.SubmitButton className="h-10 w-full" pendingLabel={t("twoFactor.verifying")}>{t("twoFactor.submit")}</form.SubmitButton>
+            <form.SubmitButton size="lg" className="w-full" pendingLabel={t("twoFactor.verifying")}>{t("twoFactor.submit")}</form.SubmitButton>
           </Form>
         </form.AppForm>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => <Button className="w-full" variant="ghost" disabled={isSubmitting} onClick={toggleMethod}>{t(useBackupCode ? "twoFactor.useAuthenticatorCode" : "twoFactor.useBackupCode")}</Button>}
         </form.Subscribe>
       </CardContent>
-      <CardFooter className="justify-center border-t border-border/70 bg-muted/40 px-6 py-4 text-sm sm:px-8">${footer}</CardFooter>
+      <CardFooter className="justify-center border-t border-border/70 px-6 py-4 text-sm sm:px-8 sm:py-4">${footer}</CardFooter>
     </Card>
   );
 }

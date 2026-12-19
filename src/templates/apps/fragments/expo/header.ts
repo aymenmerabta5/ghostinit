@@ -9,7 +9,8 @@ export function expoHeaderContent(hasI18n = false, hasHarness = false, _hasPdf =
   const label = (key: string, fallback: string): string => (hasI18n ? `{t("${key}")}` : fallback);
   return `import * as React from "react";
 import { ScrollView, View } from "react-native";
-import { useRouter, Link } from "expo-router";
+import { Link, usePathname } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { authClient } from "@/lib/auth-client";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -28,26 +29,27 @@ function getInitials(name?: string | null, email?: string | null): string {
 }
 
 export function Header(): React.JSX.Element {
-${i18nHook}  const router = useRouter();
+${i18nHook}  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const user = session?.user;
   const isAuthed = !!user;
   const initials = getInitials(user?.name, user?.email);
+  const isActive = (path: string): boolean => pathname === path || pathname.startsWith(path + "/");
 
   return (
-    <View className="border-b border-border bg-background">
-      <View className="min-h-14 flex-row items-center justify-between px-4">
-        <View className="flex-row items-center gap-3">
-          <Link href="/" asChild>
-            <Button variant="ghost" size="sm" accessibilityLabel={${hasI18n ? 't("home")' : '"GhostInit home"'}}><BrandWordmark /></Button>
-          </Link>
-        </View>
-        <View className="flex-row items-center gap-2">
+    <SafeAreaView edges={["top"]} className="border-b border-border/70 bg-background">
+      <View className="min-h-14 flex-row items-center justify-between gap-3 px-4">
+        <Link href="/" asChild>
+          <Button variant="ghost" size="sm" accessibilityLabel={${hasI18n ? 't("home")' : '"GhostInit home"'}}><BrandWordmark /></Button>
+        </Link>
+        <View className="shrink-0 flex-row items-center gap-2">
           ${hasI18n ? "<LocaleSwitcher />" : ""}
           {isPending ? (
-            <Skeleton accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Loading account"'}} className="size-11 rounded-full" />
+            <Skeleton accessible accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Loading account"'}} className="size-11 rounded-full" />
           ) : isAuthed ? (
-            <Button size="icon" variant="secondary" accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Open account settings"'}} onPress={() => router.push("/settings")}><Text className="text-[11px] font-bold">{initials}</Text></Button>
+            <Link href="/settings" asChild>
+              <Button size="icon" variant="secondary" accessibilityLabel={${hasI18n ? 't("userMenu")' : '"Open account settings"'}}><Text className="text-[11px] font-semibold">{initials}</Text></Button>
+            </Link>
           ) : (
             <View className="flex-row gap-2">
               <Link href="/auth/sign-in" asChild><Button variant="outline" size="sm"><Text>${label("signIn", "Sign in")}</Text></Button></Link>
@@ -58,13 +60,13 @@ ${i18nHook}  const router = useRouter();
       </View>
       {isAuthed ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-4 pb-2">
-          <Link href="/dashboard" asChild><Button variant="ghost" size="sm"><Text>${label("dashboard", "Dashboard")}</Text></Button></Link>
-          ${hasHarness ? `<Link href="/agent" asChild><Button variant="ghost" size="sm"><Text>${label("agent", "Agent")}</Text></Button></Link>` : ""}
+          <Link href="/dashboard" asChild><Button variant={isActive("/dashboard") ? "secondary" : "ghost"} size="sm" accessibilityState={{ selected: isActive("/dashboard") }}><Text>${label("dashboard", "Dashboard")}</Text></Button></Link>
+          ${hasHarness ? `<Link href="/agent" asChild><Button variant={isActive("/agent") ? "secondary" : "ghost"} size="sm" accessibilityState={{ selected: isActive("/agent") }}><Text>${label("agent", "Agent")}</Text></Button></Link>` : ""}
           <Link href="/billing" asChild><Button variant="ghost" size="sm"><Text>${label("billing", "Billing")}</Text></Button></Link>
-          <Link href="/settings" asChild><Button variant="ghost" size="sm"><Text>${label("settings", "Settings")}</Text></Button></Link>
+          <Link href="/settings" asChild><Button variant={isActive("/settings") ? "secondary" : "ghost"} size="sm" accessibilityState={{ selected: isActive("/settings") }}><Text>${label("settings", "Settings")}</Text></Button></Link>
         </ScrollView>
       ) : null}
-    </View>
+    </SafeAreaView>
   );
 }
 `;
@@ -81,28 +83,24 @@ export function expoShellFeatureFiles(
   const root = `${sourceRoot}/features/app-shell`;
   const modelStart = headerSource.indexOf("function getInitials(");
   const modelEnd = headerSource.indexOf("export function Header", modelStart);
+  if (modelStart < 0 || modelEnd < modelStart) {
+    throw new Error("Expo header model boundary is missing");
+  }
   const model = headerSource
     .slice(modelStart, modelEnd)
     .replace("function getInitials", "export function getInitials");
   const header = (headerSource.slice(0, modelStart) + headerSource.slice(modelEnd))
     .replace(
-      'import { useRouter, Link } from "expo-router";',
-      'import { Link } from "expo-router";',
-    )
-    .replace(
       'import { authClient } from "@/lib/auth-client";',
       'import { useHeaderIdentity } from "./queries";\nimport { getInitials } from "./model";',
     )
     .replace(
-      "  const router = useRouter();\n  const { data: session, isPending } = authClient.useSession();\n  const user = session?.user;",
+      "  const { data: session, isPending } = authClient.useSession();\n  const user = session?.user;",
       "  const { user, isPending } = useHeaderIdentity();",
-    )
-    .replace(
-      '<Button size="icon" variant="secondary"',
-      '<Link href="/settings" asChild><Button size="icon" variant="secondary"',
-    )
-    .replace(' onPress={() => router.push("/settings")}', "")
-    .replace("{initials}</Text></Button>", "{initials}</Text></Button></Link>");
+    );
+  if (header.includes("authClient.useSession()")) {
+    throw new Error("Expo header identity could not be moved to its query adapter");
+  }
   return [
     file(
       `${sourceRoot}/components/header.tsx`,

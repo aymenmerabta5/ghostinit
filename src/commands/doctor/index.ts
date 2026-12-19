@@ -14,7 +14,8 @@ import { envelope, printJson } from "../../lib/json.js";
 import { loadState } from "../../lib/state.js";
 import { ghostinitVersion } from "../../templates/versions.js";
 import type { GlobalOptions } from "../types.js";
-import { loadEnvMap } from "./env.js";
+import { loadEnvMap, type EnvLoadError } from "./env.js";
+import { describeCommandError } from "../error-detail.js";
 import { collectToolVersions } from "./versions.js";
 import { FsTransaction } from "../../lib/fs.js";
 import {
@@ -35,6 +36,22 @@ import {
 
 function mintSecret(): string {
   return randomBytes(48).toString("base64url");
+}
+
+/**
+ * Mint a value matching the key's runtime contract. Notification token
+ * protection decodes exactly 32 base64url bytes (43 characters), so the
+ * generic 48-byte secret would fail its schema.
+ */
+function mintSecretFor(label: string, minted: Map<string, string>): string {
+  const existing = minted.get(label);
+  if (existing !== undefined) return existing;
+  const value =
+    label === "NOTIFICATION_TOKEN_ENCRYPTION_KEY"
+      ? randomBytes(32).toString("base64url")
+      : mintSecret();
+  minted.set(label, value);
+  return value;
 }
 
 /** Unlike existsSync, lstat also reports a dangling symbolic-link entry. */
@@ -300,10 +317,11 @@ async function fixEnvSecrets(
     cloudflare?: boolean;
     environmentLease?: EnvironmentLifecycleLease;
   } = {},
-): Promise<{ fixed: string[]; wouldFix: string[]; messages: string[] }> {
+): Promise<{ fixed: string[]; wouldFix: string[]; messages: string[]; failed: boolean }> {
   const fixed: string[] = [];
   const wouldFix: string[] = [];
   const messages: string[] = [];
+  const result = (failed = false) => ({ fixed, wouldFix, messages, failed });
   const environmentFile = options.environmentFile ?? ".env.local";
   const envLocalPath = join(cwd, environmentFile);
   const envExamplePath = join(cwd, ".env.example");
@@ -314,13 +332,13 @@ async function fixEnvSecrets(
     const lifecycle = options.environmentLease ? [] : listEnvironmentLifecyclePaths(cwd);
     if (lifecycle.length > 0) {
       messages.push(environmentLifecycleGuidance(lifecycle));
-      return { fixed, wouldFix, messages };
+      return result();
     }
   } catch (error) {
     messages.push(
       `Refused to inspect environment lifecycle: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return { fixed, wouldFix, messages };
+    return result();
   }
   if (options.cloudflare) {
     try {
@@ -332,7 +350,7 @@ async function fixEnvSecrets(
         messages.push(
           `Refused to update ${environmentFile} while unsafe or oversized Cloudflare environment documentation files exist: ${unsafeDocumentation.join(", ")}. Replace them with regular files no larger than 1 MiB, then rerun doctor --fix. No local environment file was created or changed.`,
         );
-        return { fixed, wouldFix, messages };
+        return result();
       }
       const forbidden = cloudflareRuntimeEnvironmentPaths(cwd, Boolean(mirrorEnvironmentFile));
       const legacyPaths = new Set([".env.local", "apps/web/.env.local"]);
@@ -340,13 +358,13 @@ async function fixEnvSecrets(
         messages.push(
           `Refused to update ${environmentFile} while Cloudflare runtime dotenv files exist: ${forbidden.join(", ")}. Migrate every operator-owned value explicitly: local values to ${environmentFile}${mirrorEnvironmentFile ? ` and ${mirrorEnvironmentFile}` : ""}, production build variables to Workers Builds, and runtime values to Worker bindings or secrets. Remove the runtime dotenv files and rerun doctor --fix. No local environment file was created or changed.`,
         );
-        return { fixed, wouldFix, messages };
+        return result();
       }
     } catch (error) {
       messages.push(
         `Refused to inspect Cloudflare runtime environment files safely: ${error instanceof Error ? error.message : String(error)}`,
       );
-      return { fixed, wouldFix, messages };
+      return result();
     }
   }
   const alternateEnvironmentFile = environmentFile === ".dev.vars" ? ".env.local" : ".dev.vars";
@@ -360,7 +378,7 @@ async function fixEnvSecrets(
     messages.push(
       `Refused to update ${environmentFile} while alternate local environment files exist: ${ambiguousPaths.sort().join(", ")}. Move their values explicitly and remove the obsolete files first.`,
     );
-    return { fixed, wouldFix, messages };
+    return result();
   }
 
   const selectedFiles = [
@@ -384,11 +402,11 @@ async function fixEnvSecrets(
     messages.push(
       `Refused to inspect local environment files safely: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return { fixed, wouldFix, messages };
+    return result();
   }
   if (unsafe.length > 0) {
     messages.push(`Refused to update unsafe local environment files: ${unsafe.sort().join(", ")}`);
-    return { fixed, wouldFix, messages };
+    return result();
   }
 
   const environmentExists = hasFilesystemEntry(envLocalPath);
@@ -399,7 +417,7 @@ async function fixEnvSecrets(
     messages.push(
       `Refused to guess a missing environment mirror. Copy ${source} to ${destination} without changing any key/value, then rerun doctor --fix.`,
     );
-    return { fixed, wouldFix, messages };
+    return result();
   }
 
   let content: string | undefined;
@@ -418,14 +436,14 @@ async function fixEnvSecrets(
           messages.push(
             `Refused to update divergent ${environmentFile} and ${mirrorEnvironmentFile}`,
           );
-          return { fixed, wouldFix, messages };
+          return result();
         }
       }
     } catch (error) {
       messages.push(
         `Refused to read local environment files safely: ${error instanceof Error ? error.message : String(error)}`,
       );
-      return { fixed, wouldFix, messages };
+      return result();
     }
   } else if (hasFilesystemEntry(envExamplePath)) {
     try {
@@ -436,7 +454,7 @@ async function fixEnvSecrets(
         exampleMetadata.size > MAX_DOTENV_FILE_BYTES
       ) {
         messages.push("Refused to read an unsafe or oversized .env.example");
-        return { fixed, wouldFix, messages };
+        return result();
       }
       content = await readFile(envExamplePath, "utf-8");
       createsEnvironment = true;
@@ -447,49 +465,55 @@ async function fixEnvSecrets(
       messages.push(
         `Failed to create ${environmentFile}: ${err instanceof Error ? err.message : String(err)}`,
       );
+      return result(true);
     }
   }
 
-  if (content === undefined) return { fixed, wouldFix, messages };
+  if (content === undefined) return result();
 
   try {
     let changed = false;
     const repairedSecretLabels = new Set<string>();
+    const minted = new Map<string, string>();
     const replacements: Array<[RegExp, string]> = [
       [/REPLACE_WITH_A_STRONG_SECRET_AT_LEAST_32_CHARS/g, "BETTER_AUTH_SECRET"],
       [/REPLACE_WITH_A_STRONG_POSTGRES_PASSWORD/g, "POSTGRES_PASSWORD"],
       [/REPLACE_WITH_BETTER_AUTH_SECRET/g, "BETTER_AUTH_SECRET"],
+      [/REPLACE_WITH_32_BYTE_BASE64URL_KEY/g, "NOTIFICATION_TOKEN_ENCRYPTION_KEY"],
+      [/REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS/g, "HARNESS_INTERNAL_AUTH_SECRET"],
     ];
     for (const [pattern, label] of replacements) {
       if (pattern.test(content)) {
         if (!wouldFix.includes(label)) wouldFix.push(label);
         repairedSecretLabels.add(label);
-        if (!options.dryRun) content = content.replace(pattern, mintSecret());
+        if (!options.dryRun) {
+          content = content.replace(pattern, () => mintSecretFor(label, minted));
+        }
         changed = true;
       }
       // Reset lastIndex for global regex
       pattern.lastIndex = 0;
     }
-    // Also fix bare empty values: BETTER_AUTH_SECRET=  or POSTGRES_PASSWORD=
+    // Also fix bare empty values: BETTER_AUTH_SECRET= or POSTGRES_PASSWORD=
+    const emptyRequirements: Record<string, number> = {
+      BETTER_AUTH_SECRET: 32,
+      POSTGRES_PASSWORD: 8,
+      NOTIFICATION_TOKEN_ENCRYPTION_KEY: 43,
+      HARNESS_INTERNAL_AUTH_SECRET: 32,
+    };
     const emptySecretLines = content.split("\n");
     let emptyFixed = false;
     const updatedLines = emptySecretLines.map((line) => {
       const trimmed = line.trim();
-      if (trimmed.startsWith("BETTER_AUTH_SECRET=") && trimmed.split("=")[1].trim().length < 32) {
-        const val = trimmed.split("=")[1].trim();
-        if (val.length === 0 || val.startsWith("REPLACE_WITH")) {
-          emptyFixed = true;
-          repairedSecretLabels.add("BETTER_AUTH_SECRET");
-          return options.dryRun ? line : `BETTER_AUTH_SECRET=${mintSecret()}`;
-        }
-      }
-      if (trimmed.startsWith("POSTGRES_PASSWORD=") && trimmed.split("=")[1].trim().length < 8) {
-        const val = trimmed.split("=")[1].trim();
-        if (val.length === 0 || val.startsWith("REPLACE_WITH")) {
-          emptyFixed = true;
-          repairedSecretLabels.add("POSTGRES_PASSWORD");
-          return options.dryRun ? line : `POSTGRES_PASSWORD=${mintSecret()}`;
-        }
+      for (const [label, minimum] of Object.entries(emptyRequirements)) {
+        const prefix = `${label}=`;
+        if (!trimmed.startsWith(prefix)) continue;
+        const value = trimmed.slice(prefix.length).trim();
+        if (value.length >= minimum) return line;
+        if (value.length > 0 && !value.startsWith("REPLACE_WITH")) return line;
+        emptyFixed = true;
+        repairedSecretLabels.add(label);
+        return options.dryRun ? line : `${label}=${mintSecretFor(label, minted)}`;
       }
       return line;
     });
@@ -550,9 +574,10 @@ async function fixEnvSecrets(
       }
     }
   } catch (err) {
-    messages.push(`Failed to fix env secrets: ${err instanceof Error ? err.message : String(err)}`);
+    messages.push(`Failed to fix env secrets: ${describeCommandError(err)}`);
+    return result(true);
   }
-  return { fixed, wouldFix, messages };
+  return result();
 }
 
 export async function doctorCommand(_args: string[], options: GlobalOptions): Promise<number> {
@@ -578,10 +603,23 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
   });
   checks.push({ name: "ghostinit-version", ok: true, message: `ghostinit ${ghostinitVersion}` });
 
-  const state = await loadState(options.cwd);
-  const usesCloudflare =
+  let state = await loadState(options.cwd);
+  let usesCloudflare =
     state?.resolvedConfig.apps.some(({ deploy }) => deploy === "cloudflare") === true;
-  const envVars = await loadEnvMap(options.cwd, { cloudflare: usesCloudflare });
+  const initialEnvErrors: EnvLoadError[] = [];
+  const envVars = await loadEnvMap(options.cwd, {
+    cloudflare: usesCloudflare,
+    onError: (error) => initialEnvErrors.push(error),
+  });
+  if (initialEnvErrors.length > 0) {
+    checks.push({
+      name: "environment-files",
+      ok: false,
+      message: `Unreadable environment file(s): ${initialEnvErrors
+        .map(({ file, message }) => `${file} (${message})`)
+        .join("; ")}`,
+    });
+  }
   let environmentCheckStart = checks.length;
   let environmentCheckCount = 0;
 
@@ -619,6 +657,25 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
       : await acquireLock(options.cwd, options.logger, { force: options.force });
     let environmentLease: EnvironmentLifecycleLease | undefined;
     try {
+      if (!options.dryRun) {
+        // The pre-lock snapshot may be stale: another process could have changed
+        // the project while this command waited. Repairs and their refreshed
+        // checks must use the state observed under the lock (same rule as
+        // add/upgrade).
+        const lockedState = await loadState(options.cwd);
+        if (lockedState) {
+          // With no pre-lock state, environment checks were never inserted, so
+          // the refreshed set must be appended instead of replacing the
+          // ghostinit-state check.
+          if (!state) {
+            environmentCheckStart = checks.length;
+            environmentCheckCount = 0;
+          }
+          state = lockedState;
+        }
+        usesCloudflare =
+          state?.resolvedConfig.apps.some(({ deploy }) => deploy === "cloudflare") === true;
+      }
       if (!options.dryRun) environmentLease = acquireEnvironmentLifecycleLease(options.cwd);
       else {
         const lifecycle = listEnvironmentLifecyclePaths(options.cwd);
@@ -644,10 +701,20 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
         if (envFix.fixed.length > 0) fixed.push(...envFix.fixed);
         wouldFix.push(...envFix.wouldFix);
         fixMessages.push(...envFix.messages);
+        if (envFix.failed) {
+          // A swallowed repair error must not leave the exit code derived only
+          // from the pre-fix checks: that can report success after fixing nothing.
+          checks.push({
+            name: "environment-repair",
+            ok: false,
+            message: envFix.messages.at(-1) ?? "Environment repair failed",
+          });
+        }
       }
       environmentLease?.assertIdle();
       const turboFix = await fixTurboEnv(options.cwd, options.logger, {
         dryRun: options.dryRun,
+        state,
       });
       if (turboFix.fixed) {
         fixed.push("turbo.json");
@@ -655,7 +722,10 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
       } else if (turboFix.wouldFix) {
         wouldFix.push("turbo.json");
         fixMessages.push(turboFix.message);
-      } else if (turboFix.message) {
+      } else if (turboFix.failed) {
+        fixMessages.push(turboFix.message);
+        checks.push({ name: "turbo-env-repair", ok: false, message: turboFix.message });
+      } else if (turboFix.message && (!turboFix.skipped || turboFix.refused)) {
         fixMessages.push(turboFix.message);
       }
     } catch (error) {
@@ -670,13 +740,25 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
         fixMessages.push(message);
         checks.push({ name: "environment-lease-release", ok: false, message });
       }
-      await lock?.release();
+      try {
+        await lock?.release();
+      } catch (error) {
+        // Repairs may already be committed; downgrade a release failure to a
+        // warning instead of replacing the doctor result with a stale-lock error.
+        options.logger.warn(
+          `Project lock release failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
     // Re-load and rebuild every environment-dependent check after a fix. In
     // particular, a newly created pair of .dev.vars mirrors must not leave the
     // pre-fix missing-file result behind in the final doctor envelope.
     if (fixed.length > 0 && state) {
-      const reloaded = await loadEnvMap(options.cwd, { cloudflare: usesCloudflare });
+      const reloadedErrors: EnvLoadError[] = [];
+      const reloaded = await loadEnvMap(options.cwd, {
+        cloudflare: usesCloudflare,
+        onError: (error) => reloadedErrors.push(error),
+      });
       const refreshed = await resolvedProjectEnvironmentChecks(
         options.cwd,
         state,
@@ -684,6 +766,15 @@ export async function doctorCommand(_args: string[], options: GlobalOptions): Pr
         options.logger,
       );
       checks.splice(environmentCheckStart, environmentCheckCount, ...refreshed);
+      if (reloadedErrors.length > 0) {
+        checks.push({
+          name: "environment-files",
+          ok: false,
+          message: `Unreadable environment file(s): ${reloadedErrors
+            .map(({ file, message }) => `${file} (${message})`)
+            .join("; ")}`,
+        });
+      }
     }
   }
 

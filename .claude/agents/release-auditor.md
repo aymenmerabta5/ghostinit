@@ -19,7 +19,7 @@ Verify:
 - License, README, CHANGELOG present
 - packed tarball contents
 - clean-environment execution outside the repository
-- npm provenance-ready configuration
+- npm publish configuration without a provenance claim (Bun 1.4.5 has no provenance attestation; `publishConfig` must stay `{ "access": "public" }` and the SHA-256 sidecar is an integrity record, not registry provenance)
 
 Report issues as BLOCKER, HIGH, MEDIUM, LOW, INFORMATIONAL.
 

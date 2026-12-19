@@ -57,7 +57,7 @@ export function DialogTrigger({ children, accessibilityLabel, className, onPress
         context.openDialog();
         onPress?.(event);
       }}
-      className={cn("min-h-11 min-w-11 items-center justify-center rounded-md", className)}
+      className={cn("min-h-11 min-w-11 items-center justify-center rounded-lg ui-press active:bg-accent", className)}
     >
       {children}
     </Pressable>

@@ -22,19 +22,19 @@ Add forms:
   add action <module> <name>
   add --list | add list
 
-Global options:
+Options (each command accepts a subset; see its usage line):
   --cwd <path>           Working directory
   --json                 Emit stable JSON envelope
-  --yes                  Accept defaults without prompts
-  --ci                   CI / non-interactive mode (disables TTY prompts)
+  --yes                  Accept defaults without prompts (create prompts only)
+  --ci                   CI / non-interactive mode (create prompts only)
   --dry-run              Preview without project locks, changes, package installation, or secret minting
   --force                Use command-specific force behavior; managed-file conflicts still block writes
   --no-install           Skip installation during create/upgrade (security remains unverified)
   --runtime node|bun     Runtime preference
-  --quiet                Suppress stderr logs
+  --quiet                Suppress non-error stderr logs
   --debug                Verbose logging
   --fix                  Auto-fix fixable issues (check, doctor only)
-  --verbose              Verbose output (status, check, doctor only)
+  --verbose              Verbose output (status only)
   --list                 List mode (add, status only)
 
 Dependency security:

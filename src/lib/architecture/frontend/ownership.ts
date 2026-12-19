@@ -1,7 +1,7 @@
 import { isFunction, name, node, nodes, unwrap, walk } from "./ast.js";
 import { importedFeatureRole, isFormImport, isRemoteImport } from "./classify.js";
 import type { FrontendContext } from "./context.js";
-import type { FrontendNode } from "./types.js";
+import type { FrontendNode, FrontendRole } from "./types.js";
 import type { Origin } from "./bindings.js";
 
 const LIFETIME_HOOKS = new Set([
@@ -24,6 +24,55 @@ const FORM_HOOKS = new Set([
   "useFieldArray",
   "useWatch",
 ]);
+
+/**
+ * The reviewed shared form foundation is the one primitive that owns form
+ * lifecycles. It must sit directly under an app source root: a feature's own
+ * `components/ui/form-*.tsx` is a view, not the shared foundation.
+ */
+function isSharedFormFoundation(file: string): boolean {
+  const normalized = file.replace(/\\/g, "/");
+  return /^(?:apps\/[^/]+\/)?src\/(?:renderer\/)?(?:components\/(?:ui\/form(?:-[^/]+)?|form-fields\/[^/]+)|platform\/ui\/form(?:-[^/]+)?)\.[cm]?[jt]sx?$/.test(
+    normalized,
+  );
+}
+
+/**
+ * Target roles a source role must not import. Composition containers and
+ * focused views are feature-level ownership: lower roles receive typed props
+ * or semantic hooks, never the containers themselves.
+ */
+const FORBIDDEN_IMPORT_TARGETS: Partial<Record<FrontendRole, ReadonlySet<FrontendRole>>> = {
+  model: new Set(["composition", "view", "workflow", "adapter"]),
+  primitive: new Set(["composition", "view", "workflow", "adapter"]),
+  infrastructure: new Set(["composition", "view", "workflow", "adapter"]),
+  // Views render typed props. A composition container is a feature-level owner,
+  // and query/mutation adapters plus form/interaction workflows belong above
+  // presentation. Sibling views remain valid presentational composition.
+  view: new Set(["composition", "workflow", "adapter"]),
+  // Query/mutation adapters own remote state and cache coherence, never
+  // presentation or composition containers.
+  adapter: new Set(["composition", "view"]),
+};
+
+/** The feature (or shared app shell) that owns a file, for cross-feature checks. */
+function ownerRoot(file: string | undefined): string | undefined {
+  if (!file) return undefined;
+  const normalized = file.replace(/\\/g, "/");
+  const feature = /(?:^|\/)features\/([^/]+)(?:\/|$)/.exec(normalized)?.[1];
+  if (feature) return `feature:${feature}`;
+  const app = /^(apps\/[^/]+)\//.exec(normalized)?.[1];
+  return `${app ?? "root"}:shared`;
+}
+
+function isCompatibilityReexport(item: FrontendNode | undefined): boolean {
+  return item?.type === "ExportNamedDeclaration" || item?.type === "ExportAllDeclaration";
+}
+
+/** Feature-owned modules carry feature behavior; app-level providers are shared shell code. */
+function isFeatureTarget(target?: string): boolean {
+  return /(?:^|\/)features\/[^/]+\//.test(target?.replace(/\\/g, "/") ?? "");
+}
 
 function globalNetwork(origin: Origin): boolean {
   if (origin.module !== "global") return false;
@@ -90,6 +139,10 @@ export function checkFrontendOwnership(context: FrontendContext): void {
   const composition = role === "route" || role === "composition";
   const pure = role === "model";
   const view = role === "view";
+  // Shared primitives and infrastructure are not a hiding place for feature
+  // adapters/workflows. Infrastructure providers may still own remote clients.
+  const shared = role === "primitive" || role === "infrastructure";
+  const formFoundation = isSharedFormFoundation(context.file);
   for (const reference of context.imports ?? []) {
     if (reference.typeOnly) continue;
     const source = importNode(context.program, reference.specifier);
@@ -98,17 +151,41 @@ export function checkFrontendOwnership(context: FrontendContext): void {
       isRemoteImport(reference.specifier) ||
       (reference.target && isRemoteImport(reference.target))
     ) {
-      if (role !== "adapter")
+      if (role !== "adapter" && role !== "infrastructure")
         context.add(
           "frontend-remote-owner",
           "Remote clients and query/mutation libraries belong in feature-root queries.ts or mutations.ts.",
           source,
         );
     }
-    if ((view || pure) && (targetRole === "adapter" || targetRole === "workflow")) {
+    const forbiddenTargets = FORBIDDEN_IMPORT_TARGETS[role];
+    // App-level providers are shared presentation infrastructure; feature views
+    // remain off-limits to it.
+    const allowedProviderView =
+      role === "infrastructure" && targetRole === "view" && !isFeatureTarget(reference.target);
+    // A view may render a controller owned by its own feature, and public
+    // compatibility barrels may re-export a feature container.
+    const allowedViewComposition =
+      role === "view" &&
+      targetRole === "composition" &&
+      (isCompatibilityReexport(source) || ownerRoot(context.file) === ownerRoot(reference.target));
+    if (
+      forbiddenTargets &&
+      targetRole &&
+      forbiddenTargets.has(targetRole) &&
+      !allowedProviderView &&
+      !allowedViewComposition
+    ) {
+      const featureLevel = targetRole === "composition" || targetRole === "view";
       context.add(
         pure ? "frontend-model-purity" : "frontend-view-workflow",
-        "Views receive typed props; pure models cannot import feature adapters or workflow hooks.",
+        shared
+          ? "Feature composition containers, views, adapters and workflow hooks cannot be relocated into shared primitives or infrastructure."
+          : pure
+            ? "Pure models cannot import feature composition containers, views, adapters or workflow hooks."
+            : featureLevel
+              ? "Views render typed props; they cannot import feature composition containers or other feature views."
+              : "Views receive typed props; they cannot import feature adapters or workflow hooks.",
         source,
       );
     }
@@ -127,6 +204,7 @@ export function checkFrontendOwnership(context: FrontendContext): void {
     }
     if (
       isFormImport(reference.specifier) &&
+      !formFoundation &&
       !(
         role === "workflow" &&
         context.platform === "expo" &&
@@ -184,7 +262,9 @@ export function checkFrontendOwnership(context: FrontendContext): void {
         item,
       );
     if (FORM_HOOKS.has(method ?? "") && (origin || /^useAppForm$/.test(method ?? ""))) {
-      if (role !== "workflow")
+      if (formFoundation) {
+        // The shared form foundation owns form state and submission by design.
+      } else if (role !== "workflow")
         context.add(
           "frontend-form-owner",
           "Form state and submission belong in a feature workflow hook using useAppForm.",
@@ -218,7 +298,7 @@ export function checkFrontendOwnership(context: FrontendContext): void {
         item,
       );
     if (
-      (view || pure) &&
+      (view || pure || shared) &&
       method &&
       /^use[A-Z]/.test(method) &&
       origin &&
@@ -226,7 +306,7 @@ export function checkFrontendOwnership(context: FrontendContext): void {
     ) {
       context.add(
         pure ? "frontend-model-purity" : "frontend-view-workflow",
-        "Feature workflow hooks are composed by feature containers, not prop-driven views or pure models.",
+        "Feature workflow hooks are composed by feature containers, not prop-driven views, pure models, or shared primitives.",
         item,
       );
     }

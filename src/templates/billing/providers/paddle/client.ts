@@ -126,14 +126,23 @@ export function resolvePaddleConfig(config?: Record<string, unknown>): PaddleCon
   };
 }
 
-export async function getPaddleClient(paddleConfig: PaddleConfig): Promise<PaddleClient> {
+async function loadPaddleSdk(): Promise<PaddleSdkModule> {
   const loadedModule: unknown = await import("@paddle/paddle-node-sdk");
   if (!isPaddleSdkModule(loadedModule)) {
     throw new Error("Paddle: SDK module has an unexpected shape.");
   }
-  const { Paddle, Environment } = loadedModule;
-  const env =
-    paddleConfig.environment === "production" ? Environment.production : Environment.sandbox;
+  return loadedModule;
+}
+
+function paddleEnvironment(
+  Environment: PaddleSdkModule["Environment"],
+  paddleConfig: PaddleConfig,
+): unknown {
+  return paddleConfig.environment === "production" ? Environment.production : Environment.sandbox;
+}
+
+export async function getPaddleClient(paddleConfig: PaddleConfig): Promise<PaddleClient> {
+  const { Paddle, Environment } = await loadPaddleSdk();
   if (
     !paddleConfig.apiKey ||
     paddleConfig.apiKey.startsWith("REPLACE_WITH") ||
@@ -141,7 +150,21 @@ export async function getPaddleClient(paddleConfig: PaddleConfig): Promise<Paddl
   ) {
     throw new Error("Paddle: PADDLE_API_KEY missing or placeholder. Set a real key.");
   }
-  return new Paddle(paddleConfig.apiKey, { environment: env });
+  return new Paddle(paddleConfig.apiKey, {
+    environment: paddleEnvironment(Environment, paddleConfig),
+  });
+}
+
+/**
+ * Webhook signature verification is local: `webhooks.unmarshal` uses only the
+ * webhook secret. It must not require the API key, or a project that configured
+ * its webhook secret still rejects every delivery.
+ */
+export async function getPaddleWebhookVerifier(paddleConfig: PaddleConfig): Promise<PaddleClient> {
+  const { Paddle, Environment } = await loadPaddleSdk();
+  return new Paddle(paddleConfig.apiKey ?? "", {
+    environment: paddleEnvironment(Environment, paddleConfig),
+  });
 }
 
 export { getEnv };

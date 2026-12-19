@@ -6,7 +6,9 @@ import { runtime } from "../../packages/versions/src/index.js";
 import {
   CAPABILITY_IDS,
   SUPPORT_CATALOG,
+  billingProviderSupportsClientOperation,
   hasCompleteCapabilityCatalog,
+  isCapabilityDeployBindingSupported,
 } from "../../src/domain/capabilities/index.js";
 
 const root = resolve(import.meta.dir, "../..");
@@ -105,7 +107,9 @@ describe("V2 closed support catalog", () => {
         },
       ]),
     );
-    expect(SUPPORT_CATALOG.defaultDenyCapabilityDeployTargets).toEqual(["cloudflare"]);
+    expect(SUPPORT_CATALOG.defaultDenyCapabilityDeployTargets).toEqual([
+      ...SUPPORT_CATALOG.axes.deployTargets,
+    ]);
     expect(
       SUPPORT_CATALOG.capabilityDeployBindings
         .filter(({ deployTargets }) => deployTargets.includes("cloudflare"))
@@ -133,6 +137,43 @@ describe("V2 closed support catalog", () => {
         "transport:none",
       ].sort(),
     );
+  });
+
+  test("declares every capability/database deploy tuple explicitly", () => {
+    for (const capability of CAPABILITY_IDS) {
+      for (const database of SUPPORT_CATALOG.axes.databases) {
+        expect(
+          SUPPORT_CATALOG.capabilityDeployBindings.filter(
+            (binding) => binding.capability === capability && binding.database === database,
+          ),
+          `${capability}/${database}`,
+        ).toHaveLength(1);
+      }
+    }
+    // An undeclared tuple is denied on every target instead of inheriting
+    // support from the absence of a restriction.
+    expect(
+      isCapabilityDeployBindingSupported({
+        capability: "futureCapability" as never,
+        database: "postgres",
+        deployTarget: "vercel",
+      }),
+    ).toBe(false);
+    expect(
+      isCapabilityDeployBindingSupported({
+        capability: "transport",
+        database: "postgres",
+        deployTarget: "cloudflare",
+      }),
+    ).toBe(false);
+  });
+
+  test("advertises invoices only for providers with an invoice producer", () => {
+    expect(billingProviderSupportsClientOperation("chargily", "billing.invoices.v1")).toBe(false);
+    expect(billingProviderSupportsClientOperation("manual", "billing.invoices.v1")).toBe(false);
+    for (const provider of ["stripe", "paddle", "polar"] as const) {
+      expect(billingProviderSupportsClientOperation(provider, "billing.invoices.v1")).toBe(true);
+    }
   });
 
   test("retains Node runtime with explicit release evidence", () => {

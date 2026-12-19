@@ -28,10 +28,11 @@ export const ENV_PLACEHOLDERS = {
   GITHUB_CLIENT_SECRET: "REPLACE_WITH_GITHUB_CLIENT_SECRET",
   STRIPE_SECRET_KEY: "REPLACE_WITH_STRIPE_SECRET_KEY",
   STRIPE_WEBHOOK_SECRET: "REPLACE_WITH_STRIPE_WEBHOOK_SECRET",
-  STRIPE_PUBLISHABLE: "pk_test_REPLACE",
+  STRIPE_PUBLISHABLE_KEY: "pk_test_REPLACE",
   BILLING_STRIPE_PRO_PRICE_ID: "REPLACE_WITH_STRIPE_PRO_PRICE_ID",
   CHARGILY_API_KEY: "REPLACE_WITH_CHARGILY_API_KEY",
-  CHARGILY_SECRET: "REPLACE_WITH_CHARGILY_SECRET_KEY",
+  CHARGILY_SECRET_KEY: "REPLACE_WITH_CHARGILY_SECRET_KEY",
+  CHARGILY_WEBHOOK_SECRET: "REPLACE_WITH_CHARGILY_WEBHOOK_SECRET",
   BILLING_CHARGILY_PRO_PRICE_ID: "REPLACE_WITH_CHARGILY_PRO_PRICE_ID",
   PADDLE_API_KEY: "REPLACE_WITH_PADDLE_API_KEY",
   PADDLE_WEBHOOK_SECRET: "REPLACE_WITH_PADDLE_WEBHOOK_SECRET",
@@ -218,12 +219,62 @@ export const GLOBAL_ENV_KEYS: readonly string[] = [
   ...CONVEX_ENV_KEYS,
 ] as const;
 
+/**
+ * Capability selection for environment ownership.
+ *
+ * Inside a provided capabilities object, omitted fields are unselected;
+ * resolved project configs always provide every field. Billing accepts a
+ * boolean for "enabled with unknown providers" and the resolved
+ * `{ enabled, providers }` object.
+ */
+export interface EnvironmentCapabilities {
+  readonly transport?: boolean;
+  readonly auth?: boolean;
+  readonly billing?:
+    | boolean
+    | { readonly enabled?: boolean; readonly providers?: readonly string[] };
+  readonly messaging?: boolean;
+  readonly email?: boolean;
+  readonly storage?: boolean;
+  readonly cache?: CapabilityToggle;
+  readonly analytics?: boolean;
+  readonly featureFlags?: CapabilityToggle;
+  readonly agent?: boolean;
+  readonly notifications?: boolean;
+  readonly jobs?: CapabilityToggle;
+}
+
+/** Resolved capabilities carry provider metadata; only `enabled` matters here. */
+export type CapabilityToggle = boolean | { readonly enabled?: boolean };
+
+function capabilityEnabled(value: CapabilityToggle | undefined): boolean {
+  if (typeof value === "boolean") return value;
+  return value?.enabled === true;
+}
+
+/**
+ * Structural ownership for one environment key.
+ *
+ * `targets` are generated app targets (`nextjs`, `tanstack-start`, `expo`,
+ * `electron`); omitting them keeps every public prefix (host manifest).
+ * Omitting `capabilities` keeps every capability-owned key; the host turbo.json
+ * intentionally stays exhaustive while generated projects are filtered.
+ */
+export interface EnvironmentOwnership {
+  readonly targets?: readonly string[];
+  readonly database?: "postgres" | "convex" | "none";
+  readonly capabilities?: EnvironmentCapabilities;
+}
+
 export interface GlobalEnvAudience {
   readonly framework?: "nextjs" | "tanstack-start" | string;
   readonly hasWeb?: boolean;
   readonly hasMobile?: boolean;
   readonly hasDesktop?: boolean;
   readonly hasHarness?: boolean;
+  readonly database?: "postgres" | "convex" | "none";
+  /** Selected capabilities; omit to keep every capability-owned key (host). */
+  readonly capabilities?: EnvironmentCapabilities;
 }
 
 const HARNESS_ENV_KEYS = new Set([
@@ -233,12 +284,123 @@ const HARNESS_ENV_KEYS = new Set([
   "EVE_NEXT_PRODUCTION_PORT",
 ]);
 
-function publicEnvironmentFamily(key: string): "next" | "vite" | "expo" | "desktop" | null {
-  if (key.startsWith("NEXT_PUBLIC_")) return "next";
-  if (key.startsWith("VITE_")) return "vite";
-  if (key.startsWith("EXPO_PUBLIC_")) return "expo";
-  if (key.startsWith("DESKTOP_")) return "desktop";
-  return null;
+const CORE_ENVIRONMENT_KEYS = new Set([
+  "NODE_ENV",
+  "RUNTIME",
+  "APP_NAME",
+  "SITE_URL",
+  "NEXT_PUBLIC_APP_URL",
+  "VITE_APP_URL",
+  "EXPO_PUBLIC_APP_URL",
+  "DESKTOP_API_URL",
+  "NEXT_PUBLIC_*",
+  "VITE_*",
+  "EXPO_PUBLIC_*",
+  "DESKTOP_*",
+  "ELECTRON_*",
+  "ELECTRON_IS_DEV",
+]);
+
+const BILLING_PROVIDERS = ["stripe", "chargily", "paddle", "polar"] as const;
+
+function targetConsumesEnvironmentKey(key: string, targets: readonly string[]): boolean {
+  if (key.startsWith("NEXT_PUBLIC_")) return targets.includes("nextjs");
+  if (key.startsWith("VITE_"))
+    return targets.includes("tanstack-start") || targets.includes("electron");
+  if (key.startsWith("EXPO_PUBLIC_")) return targets.includes("expo");
+  if (key.startsWith("DESKTOP_") || key.startsWith("ELECTRON_"))
+    return targets.includes("electron");
+  return true;
+}
+
+function billingEnabled(capabilities: EnvironmentCapabilities): boolean {
+  const billing = capabilities.billing;
+  if (billing === undefined) return false;
+  if (typeof billing === "boolean") return billing;
+  return billing.enabled ?? (billing.providers?.length ?? 0) > 0;
+}
+
+function billingProviders(capabilities: EnvironmentCapabilities): readonly string[] {
+  const billing = capabilities.billing;
+  if (billing === true) return BILLING_PROVIDERS;
+  if (!billing) return [];
+  return billing.providers ?? [];
+}
+
+/**
+ * Environment ownership policy for the manifest and generated turbo scoring.
+ * Throws for a key that no capability or app target owns, so a new manifest
+ * entry cannot silently leak into every project.
+ */
+export function environmentKeyIsEnabled(key: string, ownership: EnvironmentOwnership): boolean {
+  const upper = key.toUpperCase();
+  const { targets, capabilities } = ownership;
+  if (targets && !targetConsumesEnvironmentKey(key, targets)) return false;
+  if (!capabilities) return true;
+  if (upper === "MAINTENANCE_MODE" || upper === "MAINTENANCE_BYPASS_TOKEN") {
+    return targets?.includes("nextjs") ?? true;
+  }
+  const provider = BILLING_PROVIDERS.find((candidate) => upper.includes(candidate.toUpperCase()));
+  if (provider) {
+    return billingEnabled(capabilities) && billingProviders(capabilities).includes(provider);
+  }
+  if (CORE_ENVIRONMENT_KEYS.has(upper)) return true;
+  if (upper === "BETTER_AUTH_SECRET") {
+    return capabilities.auth === true || capabilityEnabled(capabilities.featureFlags);
+  }
+  if (
+    upper.includes("BETTER_AUTH") ||
+    upper.includes("GITHUB") ||
+    upper.includes("GOOGLE") ||
+    upper === "TRUSTED_PROXY"
+  ) {
+    return capabilities.auth === true;
+  }
+  if (upper.includes("POSTGRES") || upper.startsWith("DATABASE_")) {
+    return ownership.database === undefined || ownership.database === "postgres";
+  }
+  if (upper.includes("CONVEX")) {
+    return ownership.database === undefined || ownership.database === "convex";
+  }
+  if (upper.includes("RESEND") || upper.startsWith("EMAIL_")) return capabilities.email === true;
+  if (upper === "AI_GATEWAY_API_KEY" || upper.startsWith("EVE_") || upper.startsWith("HARNESS_")) {
+    return capabilities.agent === true;
+  }
+  if (upper === "NOTIFICATION_TOKEN_ENCRYPTION_KEY") return capabilities.notifications === true;
+  if (upper.startsWith("JOB_")) return capabilityEnabled(capabilities.jobs);
+  if (
+    /^(?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_)POSTHOG_/.test(upper) ||
+    /^(?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_)?ANALYTICS_DISABLED$/.test(upper)
+  ) {
+    return capabilities.analytics === true || capabilityEnabled(capabilities.featureFlags);
+  }
+  if (upper.includes("POSTHOG") || upper === "FEATURE_FLAG_TIMEOUT_MS") {
+    return capabilities.analytics === true || capabilityEnabled(capabilities.featureFlags);
+  }
+  if (upper.includes("UPSTASH") || upper.includes("REDIS")) {
+    return (
+      capabilityEnabled(capabilities.cache) ||
+      (capabilities.auth === true && capabilities.transport === true)
+    );
+  }
+  if (upper.startsWith("STORAGE_") || upper.startsWith("S3_") || upper === "UPLOADS_DIR") {
+    return capabilities.storage === true || capabilities.messaging === true;
+  }
+  if (upper.includes("_WS_") || upper === "WS_URL") return capabilities.messaging === true;
+  if (upper.includes("API_URL")) return capabilities.transport === true;
+  throw new Error(
+    `[ghostinit] Generated environment key ${key} has no capability or target ownership rule`,
+  );
+}
+
+function audienceTargets(audience: GlobalEnvAudience): string[] {
+  const targets: string[] = [];
+  if (audience.hasWeb ?? true) {
+    targets.push(audience.framework === "tanstack-start" ? "tanstack-start" : "nextjs");
+  }
+  if (audience.hasMobile) targets.push("expo");
+  if (audience.hasDesktop) targets.push("electron");
+  return targets;
 }
 
 /** Deduplicated globalEnv preserving order — use for turbo.json generation. */
@@ -252,23 +414,15 @@ export function getGlobalEnvKeys(
   const deduped = [...new Set(GLOBAL_ENV_KEYS)];
   if (!audience) return deduped;
 
-  const hasWeb = audience.hasWeb ?? true;
-  const hasDesktop = audience.hasDesktop === true;
-  const enabledFamilies = new Set<"next" | "vite" | "expo" | "desktop">();
-  if (hasWeb) {
-    enabledFamilies.add(audience.framework === "tanstack-start" ? "vite" : "next");
-  }
-  if (audience.hasMobile) enabledFamilies.add("expo");
-  if (hasDesktop) {
-    enabledFamilies.add("vite");
-    enabledFamilies.add("desktop");
-  }
-
+  const targets = audienceTargets(audience);
   return deduped.filter((key) => {
-    if (audience.hasHarness !== true && HARNESS_ENV_KEYS.has(key)) return false;
-    const family = publicEnvironmentFamily(key);
-    if (family && !enabledFamilies.has(family)) return false;
-    if (!hasDesktop && (key === "ELECTRON_IS_DEV" || key === "ELECTRON_*")) return false;
-    return true;
+    if (!audience.capabilities && audience.hasHarness !== true && HARNESS_ENV_KEYS.has(key)) {
+      return false;
+    }
+    return environmentKeyIsEnabled(key, {
+      targets,
+      database: audience.database,
+      capabilities: audience.capabilities,
+    });
   });
 }

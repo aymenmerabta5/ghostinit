@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { expoAdminFeatureFiles } from "../../src/templates/apps/fragments/identity-workspace/expo-admin.js";
 import {
+  elements,
   flush,
   generatedFormHarness,
   type TestElement,
@@ -54,10 +55,16 @@ function harness(mode: "monorepo" | "single", i18n: boolean) {
     setBanned: mutation("ban"),
   };
   const ui = generatedFormHarness(
-    ["/queries.ts", "/use-admin-operations.ts", "/screen.tsx", "/components/admin-view.tsx"]
+    [
+      "/queries.ts",
+      "/use-admin-operations.ts",
+      "/screen.tsx",
+      "/components/admin-view.tsx",
+      "/components/users-card.tsx",
+    ]
       .map((suffix) => emittedSource(files, suffix))
       .join("\n"),
-    ["AdminScreen", "AdminView"],
+    ["AdminScreen", "AdminView", "AdminUsersCard"],
     {
       ...adminUiBindings(),
       useTranslations: () => translated,
@@ -92,7 +99,14 @@ function harness(mode: "monorepo" | "single", i18n: boolean) {
     mutations,
     render() {
       const screen = ui.render("AdminScreen") as TestElement;
-      return ui.render("AdminView", screen.props);
+      const view = ui.render("AdminView", screen.props) as TestElement;
+      const card = elements(view).find((node) => node.type === ui.module.AdminUsersCard);
+      if (!card) return view;
+      const rendered = ui.render("AdminUsersCard", card.props) as TestElement;
+      card.type = rendered.type;
+      card.props = rendered.props;
+      card.children = rendered.children;
+      return view;
     },
   };
 }

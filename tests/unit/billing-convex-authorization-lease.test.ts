@@ -29,7 +29,9 @@ function loadPostgresLeaseProtocol(tokens: string[]) {
     attemptCount: "attemptCount",
     processingStartedAt: "processingStartedAt",
     leaseToken: "leaseToken",
+    createdAt: "createdAt",
   } as const;
+  const logger = { info() {}, warn() {}, error() {} };
   let row: LeaseRow | null = null;
   const eq = (field: string, value: unknown) => ({ kind: "eq", field, value });
   const isNull = (field: string) => ({ kind: "null", field });
@@ -90,6 +92,9 @@ function loadPostgresLeaseProtocol(tokens: string[]) {
         },
       };
     },
+    delete() {
+      return { where: async () => undefined };
+    },
   };
   const javascript = new Bun.Transpiler({ loader: "ts" }).transformSync(
     postgresWebhookClaimHelpers("stripe").join("\n"),
@@ -102,6 +107,7 @@ function loadPostgresLeaseProtocol(tokens: string[]) {
     "eq",
     "isNull",
     "sql",
+    "logger",
     `${javascript}; return { claimWebhookDelivery, failWebhookDelivery, completeWebhookDelivery };`,
   )(
     () => tokens.shift(),
@@ -111,6 +117,7 @@ function loadPostgresLeaseProtocol(tokens: string[]) {
     eq,
     isNull,
     () => ({ increment: true }),
+    logger,
   ) as {
     claimWebhookDelivery: (
       eventId: string,
@@ -231,13 +238,20 @@ describe("billing Convex authorization and webhook lease CAS", () => {
                 conditions[field] = value;
                 return query;
               },
+              lt(_field: string, _value: unknown) {
+                return query;
+              },
             };
             build(query);
             const match = () =>
               row && Object.entries(conditions).every(([field, value]) => row?.[field] === value)
                 ? row
                 : null;
-            return { unique: async () => match(), first: async () => match() };
+            return {
+              unique: async () => match(),
+              first: async () => match(),
+              take: async () => [],
+            };
           },
         };
       },
@@ -377,6 +391,22 @@ describe("billing Convex authorization and webhook lease CAS", () => {
     expect(convexSchema).toContain('.index("by_leaseToken", ["leaseToken"])');
     expect(postgresSchema).toContain('leaseToken: text("lease_token")');
     expect(postgresSchema).toContain('uniqueIndex("webhook_events_lease_token_unique")');
+  });
+
+  it("prunes expired webhook deliveries through the built-in creation-time index", () => {
+    const billing = convexBillingContent();
+
+    expect(billing).toContain("export const pruneWebhookEvents = internalMutation");
+    expect(billing).toContain("WEBHOOK_EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000");
+    expect(billing).toContain('withIndex("by_creation_time"');
+    expect(billing).toContain('q.lt("_creationTime", cutoff)');
+    // A delivery with a live lease is never deleted, even inside the retention range.
+    expect(billing).toContain(
+      "event.processingStartedAt !== undefined && event.processingStartedAt >= staleLease",
+    );
+    // Traffic starts a bounded sweep; a full batch continues from the mutation.
+    expect(billing).toContain("await pruneWebhookEventsNow(ctx);");
+    expect(billing).toContain("internal.billing.pruneWebhookEvents");
   });
 
   it("derives public reads from current actor/admin and retains suspended-account denial", () => {

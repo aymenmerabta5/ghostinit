@@ -12,15 +12,11 @@ export function desktopPreloadContent(
   hasConvexStorage = false,
 ): string {
   const authTypes = hasAuth
-    ? `  authGetSession: () => Promise<string | undefined>;
-  authSetSession: (token: string) => Promise<void>;
-  authStartOAuth: (input: { authorizationURL: string; callbackURL: string }) => Promise<{ completed: true }>;
+    ? `  authStartOAuth: (input: { authorizationURL: string; callbackURL: string }) => Promise<{ completed: true }>;
 `
     : "";
   const authBridge = hasAuth
-    ? `  authGetSession: () => ipcRenderer.invoke("desktop:auth-get-session"),
-  authSetSession: (token) => ipcRenderer.invoke("desktop:auth-set-session", token),
-  authStartOAuth: (input) => ipcRenderer.invoke("desktop:auth-start-oauth", input),
+    ? `  authStartOAuth: (input) => ipcRenderer.invoke("desktop:auth-start-oauth", input),
 `
     : "";
   const i18nType = hasI18n ? "  getSystemLocale: () => Promise<string>;\n" : "";
@@ -41,37 +37,43 @@ export function desktopPreloadContent(
 
 const DESKTOP_API_URL_ARGUMENT = "--ghostinit-desktop-api-url=";
 
-function desktopApiUrl(): string {
+function desktopOriginArgument(prefix: string, label: string, allowHttp: boolean): string {
   let encoded: string | undefined;
   for (const argument of process.argv) {
-    if (argument.startsWith(DESKTOP_API_URL_ARGUMENT)) {
-      encoded = argument.slice(DESKTOP_API_URL_ARGUMENT.length);
+    if (argument.startsWith(prefix)) {
+      encoded = argument.slice(prefix.length);
     }
   }
-  if (!encoded) throw new Error("The desktop API URL was not provided by the main process");
+  if (!encoded) throw new Error(\`The \${label} was not provided by the main process\`);
   let value: string;
   try {
     value = decodeURIComponent(encoded);
   } catch {
-    throw new Error("The desktop API URL provided by the main process is invalid");
+    throw new Error(\`The \${label} provided by the main process is invalid\`);
   }
-  const parsed = new URL(value);
-  if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || value !== parsed.origin) {
-    throw new Error("The desktop API URL provided by the main process is invalid");
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(\`The \${label} provided by the main process is invalid\`);
+  }
+  const protocolAllowed = allowHttp
+    ? parsed.protocol === "https:" || parsed.protocol === "http:"
+    : parsed.protocol === "https:";
+  if (!protocolAllowed || value !== parsed.origin) {
+    throw new Error(\`The \${label} provided by the main process is invalid\`);
   }
   return parsed.origin;
+}
+
+function desktopApiUrl(): string {
+  return desktopOriginArgument(DESKTOP_API_URL_ARGUMENT, "desktop API URL", true);
 }
 ${
   hasConvex
     ? `
 function desktopConvexUrl(): string {
-  const prefix = "--ghostinit-desktop-convex-url=";
-  const argument = process.argv.find((value) => value.startsWith(prefix));
-  if (!argument) throw new Error("The desktop Convex URL was not provided by the main process");
-  const value = decodeURIComponent(argument.slice(prefix.length));
-  const parsed = new URL(value);
-  if (parsed.protocol !== "https:" || value !== parsed.origin) throw new Error("The desktop Convex URL provided by the main process is invalid");
-  return parsed.origin;
+  return desktopOriginArgument("--ghostinit-desktop-convex-url=", "desktop Convex URL", false);
 }
 `
     : ""

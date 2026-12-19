@@ -1,7 +1,13 @@
 /**
  * Chargily customer helpers.
  */
-import { ensureServerOnly, getChargilyClient, type ChargilyProviderConfig } from "./client.js";
+import {
+  collectChargilyPages,
+  ensureServerOnly,
+  getChargilyClient,
+  resolveChargilyConfig,
+  type ChargilyProviderConfig,
+} from "./client.js";
 import type { CreateCustomerInput, CreateCustomerOutput } from "../interface.js";
 
 export async function createChargilyCustomer(
@@ -18,17 +24,22 @@ export async function createChargilyCustomer(
   }
 
   const listed = await c.listCustomers(100);
-  const providerOwner = (customer: (typeof listed.data)[number]): string | null => {
+  const customers = await collectChargilyPages(
+    listed,
+    resolveChargilyConfig(config).apiKey,
+    "customers",
+  );
+  const providerOwner = (customer: (typeof customers)[number]): string | null => {
     const value = customer.metadata?.userId;
     return typeof value === "string" && value.trim() ? value.trim() : null;
   };
   const owned = actorId
-    ? listed.data.find((customer) => providerOwner(customer) === actorId)
+    ? customers.find((customer) => providerOwner(customer) === actorId)
     : undefined;
   if (owned) return { id: owned.id, providerCustomerId: owned.id };
 
   const emailMatch = input.email
-    ? listed.data.find((customer) => customer.email === input.email)
+    ? customers.find((customer) => customer.email === input.email)
     : undefined;
   if (actorId && emailMatch) {
     const conflictingOwner = providerOwner(emailMatch);

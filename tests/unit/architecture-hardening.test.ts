@@ -74,6 +74,20 @@ describe("architecture analyzer hardening", () => {
     ]);
   });
 
+  test("treats package-internal # imports as internal rather than npm packages", async () => {
+    json("package.json", {
+      name: "fixture",
+      private: true,
+      imports: { "#lib/*": "./src/lib/*.ts" },
+    });
+    file("src/lib/helper.ts", "export const helper = true;\n");
+    file("src/consumer.ts", `import { helper } from "#lib/helper";\nexport const value = helper;`);
+
+    const findings = await analyzeProject(root);
+    expect(findings.filter(({ id }) => id === "undeclared-dependency")).toEqual([]);
+    expect(findings.filter(({ id }) => id === "unresolved-owned-import")).toEqual([]);
+  });
+
   test("accepts resolved indexes, aliases, workspace exports, and builtins", async () => {
     json("tsconfig.json", { compilerOptions: { paths: { "@/*": ["./src/*"] } } });
     json("packages/kernel/package.json", {
@@ -97,6 +111,41 @@ describe("architecture analyzer hardening", () => {
     const findings = await analyzeProject(root);
     expect(findings.filter(({ id }) => id === "unresolved-owned-import")).toEqual([]);
     expect(findings.filter(({ id }) => id === "undeclared-dependency")).toEqual([]);
+  });
+
+  test("classifies i18n catalogs as supporting data without exempting i18n presentation", async () => {
+    json("package.json", {
+      name: "fixture",
+      private: true,
+      dependencies: { expo: "1" },
+    });
+    for (const locale of ["en", "fr", "ar"]) file(`src/i18n/messages/${locale}.json`, "{}\n");
+    file(
+      "src/lib/i18n-model.ts",
+      [
+        `import en from "../i18n/messages/en.json";`,
+        `import fr from "../i18n/messages/fr.json";`,
+        `import ar from "../i18n/messages/ar.json";`,
+        `export const messages = { en, fr, ar };`,
+      ].join("\n"),
+    );
+
+    const clean = await analyzeProjectReport(root);
+    expect(clean.findings.filter(({ id }) => id === "layered-dependency-violation")).toEqual([]);
+
+    file("src/i18n/runtime.ts", "export const runtime = true;\n");
+    file(
+      "src/lib/i18n-model.ts",
+      `import { runtime } from "../i18n/runtime";\nexport const messages = runtime;`,
+    );
+    const dirty = await analyzeProjectReport(root);
+    expect(dirty.findings).toContainEqual(
+      expect.objectContaining({
+        id: "layered-dependency-violation",
+        file: "src/lib/i18n-model.ts",
+        severity: "HIGH",
+      }),
+    );
   });
 
   test("propagates runtime server taint through cycles but not type-only edges", async () => {
@@ -198,6 +247,34 @@ describe("architecture analyzer hardening", () => {
     expect(taint.some(({ file: path }) => path === "src/type-client.ts")).toBe(false);
   });
 
+  test("follows server.ts basenames and Better Auth roots through a client import", async () => {
+    json("packages/auth/package.json", {
+      name: "@repo/auth",
+      exports: { ".": "./src/index.ts" },
+    });
+    file("packages/auth/src/index.ts", 'export { auth } from "./server";');
+    file(
+      "packages/auth/src/server.ts",
+      'import { betterAuth } from "better-auth"; export const auth = betterAuth;',
+    );
+    file("src/auth-client.ts", '"use client"; import { auth } from "@repo/auth"; export { auth };');
+    file(
+      "src/keep-client.ts",
+      '"use client"; import { createAuthClient } from "better-auth/react"; export const client = createAuthClient;',
+    );
+
+    const taint = (await analyzeProject(root)).filter(
+      ({ id }) => id === "client-transitive-server-import",
+    );
+    expect(taint).toContainEqual(
+      expect.objectContaining({
+        file: "src/auth-client.ts",
+        trace: ["src/auth-client.ts", "packages/auth/src/index.ts", "packages/auth/src/server.ts"],
+      }),
+    );
+    expect(taint.some(({ file: path }) => path === "src/keep-client.ts")).toBe(false);
+  });
+
   test("keeps generated Convex API client-safe while generated server remains server-only", async () => {
     file("convex/_generated/api.js", `export const api = {};`);
     file("convex/_generated/server.js", `export const query = {};`);
@@ -265,6 +342,34 @@ describe("architecture analyzer hardening", () => {
     expect(second).toEqual(first);
     expect(first.findings.map(({ file: path }) => path)).toEqual(["src/a.ts", "src/z.ts"]);
     expect(JSON.stringify(first)).not.toContain(root);
+  });
+
+  test("fails closed when owned source has no architecture layer", async () => {
+    file("packages/unknown/src/index.ts", "export const value = 1;");
+    const findings = await analyzeProject(root);
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        id: "unclassified-source-layer",
+        file: "packages/unknown/src/index.ts",
+        severity: "HIGH",
+      }),
+    );
+  });
+
+  test("rejects oversized source from metadata before reading its content", async () => {
+    file("src/large.ts", `export const value = "${"x".repeat(512)}";\n`);
+
+    const perFile = await analyzeProjectReport(root, { maxSourceFileBytes: 64 });
+    expect(perFile.complete).toBe(false);
+    expect(perFile.findings).toContainEqual(
+      expect.objectContaining({ id: "source-file-size-limit", severity: "BLOCKER" }),
+    );
+
+    const total = await analyzeProjectReport(root, { maxTotalSourceBytes: 8 });
+    expect(total.complete).toBe(false);
+    expect(total.findings).toContainEqual(
+      expect.objectContaining({ id: "source-total-size-limit", severity: "BLOCKER" }),
+    );
   });
 
   test("stops with a blocking incomplete report when source budget is exhausted", async () => {

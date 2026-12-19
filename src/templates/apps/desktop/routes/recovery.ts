@@ -1,3 +1,9 @@
+/**
+ * LEGACY / QUARANTINED: no composer emits these routes. The generated desktop
+ * app gets its recovery routes from fragments/auth/native.ts
+ * (desktopAuthFeatureFiles). Kept only for the desktop compatibility
+ * facade; do not wire them into output.
+ */
 import { nativeI18nImportPath, nativeI18nTemplate } from "../../fragments/native-i18n.js";
 import type { DesktopMode } from "../model.js";
 
@@ -15,7 +21,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 ${i18n.importLine}
 
 export const Route = createFileRoute("/auth/forgot-password")({
@@ -39,10 +44,10 @@ ${i18n.hookLine}
     },
   });
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">${i18n.child("forgotPassword.title", "Forgot password")}</h1>
-      <p className="text-sm text-muted-foreground">${i18n.child("forgotPassword.description", "Enter your email to receive a reset link.")}</p>
-      <Separator />
+    <main className="mx-auto flex w-full max-w-[27.5rem] flex-col gap-5 px-6 py-10">
+      <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("forgotPassword.title", "Forgot password")}</h1>
+      <p className="text-sm leading-6 text-muted-foreground">${i18n.child("forgotPassword.description", "Enter your email to receive a reset link.")}</p>
+      <div aria-hidden="true" className="ui-rule" />
       {done ? <Alert role="status"><AlertDescription>${i18n.child("forgotPassword.successMessage", "If an account exists, a reset email was sent.")}</AlertDescription></Alert> : (
         <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }} className="flex flex-col gap-3">
           {error ? <Alert variant="destructive" aria-live="assertive"><AlertDescription>{error}</AlertDescription></Alert> : null}
@@ -50,7 +55,7 @@ ${i18n.hookLine}
           <Button type="submit">${i18n.child("forgotPassword.submit", "Send reset link")}</Button>
         </form>
       )}
-      <Button render={<Link to="/" />} nativeButton={false} variant="outline">${i18n.child("forgotPassword.backHome", "Back to home")}</Button>
+      <Button render={<Link to="/" />} nativeButton={false} variant="outline" className="self-start">${i18n.child("forgotPassword.backHome", "Back to home")}</Button>
     </main>
   );
 }
@@ -71,7 +76,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 ${i18n.importLine}
 
 export const Route = createFileRoute("/auth/reset-password")({
@@ -96,10 +100,10 @@ ${i18n.hookLine}
     },
   });
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">${i18n.child("resetPassword.title", "Reset password")}</h1>
-      <p className="text-sm text-muted-foreground">${i18n.child("resetPassword.description", "Enter your new password (at least 8 characters).")}</p>
-      <Separator />
+    <main className="mx-auto flex w-full max-w-[27.5rem] flex-col gap-5 px-6 py-10">
+      <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-[-0.035em] sm:text-[2rem]">${i18n.child("resetPassword.title", "Reset password")}</h1>
+      <p className="text-sm leading-6 text-muted-foreground">${i18n.child("resetPassword.description", "Enter your new password (at least 8 characters).")}</p>
+      <div aria-hidden="true" className="ui-rule" />
       {done ? <Alert role="status"><AlertDescription>${i18n.child("resetPassword.successMessage", "Password reset. You can now sign in.")}</AlertDescription></Alert> : (
         <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }} className="flex flex-col gap-3">
           {error ? <Alert variant="destructive" aria-live="assertive"><AlertDescription>{error}</AlertDescription></Alert> : null}

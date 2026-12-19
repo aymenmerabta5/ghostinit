@@ -63,9 +63,28 @@ describe("generated PostHog public client contract", () => {
             mode === "monorepo" ? "packages/analytics/package.json" : "package.json";
           const manifest = JSON.parse(content(files, manifestPath)) as {
             dependencies?: Record<string, string>;
+            exports?: Record<string, string>;
           };
 
           expect(manifest.dependencies?.["posthog-js"]).toBe(analyticsVersions["posthog-js"]);
+          expect(manifest.exports?.["./proxy"]).toBeUndefined();
+          const barrelPaths =
+            mode === "monorepo"
+              ? [
+                  "packages/analytics/src/index.ts",
+                  "packages/analytics/src/client/index.ts",
+                  "packages/analytics/src/server/index.ts",
+                  "packages/analytics/src/shared/index.ts",
+                ]
+              : ["src/server/analytics/index.ts"];
+          for (const barrelPath of barrelPaths) {
+            expect(content(files, barrelPath), barrelPath).not.toContain("export *");
+          }
+          const publicPrefix = framework === "nextjs" ? "NEXT_PUBLIC_" : "VITE_";
+          expect(clientConfig).toContain(`resolveCaptureHost(env.${publicPrefix}POSTHOG_HOST)`);
+          expect(clientConfig).toContain("apiEndpoint: capture.apiHost");
+          expect(clientConfig).toContain("uiHost: capture.uiHost");
+          expect(sources[0]).toContain("...(cfg.uiHost ? { ui_host: cfg.uiHost } : {})");
           expect(combined).toContain("PostHogInterface");
           expect(combined).not.toContain('type { PostHog } from "posthog-js"');
           expect(combined).not.toMatch(/\bPostHog\s*\|\s*null\b/);

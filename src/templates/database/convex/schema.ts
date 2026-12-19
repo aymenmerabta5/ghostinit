@@ -1,10 +1,13 @@
 import { convexManualSchemaContent } from "./manual-schema.js";
+import { convexMessagingSchemaContent } from "./messaging-schema.js";
 
 export interface ConvexSchemaFeatures {
   auth?: boolean;
   billing?: boolean;
   manualBilling?: boolean;
   posts?: boolean;
+  /** Messaging tables, including the user-deletion lifecycle indexes. */
+  messaging?: boolean;
 }
 
 export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string {
@@ -12,7 +15,8 @@ export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string
   const hasBilling = features.billing ?? true;
   const hasManualBilling = hasAuth && (features.manualBilling ?? false);
   const hasPosts = hasAuth && (features.posts ?? true);
-  const hasTables = hasAuth || hasBilling || hasPosts;
+  const hasMessaging = hasAuth && (features.messaging ?? false);
+  const hasTables = hasAuth || hasBilling || hasPosts || hasMessaging;
   return [
     `import { defineSchema${hasTables ? ", defineTable" : ""} } from "convex/server";`,
     ...(hasTables ? ['import { v } from "convex/values";'] : []),
@@ -39,7 +43,11 @@ export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string
           'const recurringInterval = v.union(v.literal("month"), v.literal("year"), v.literal("week"), v.literal("day"), v.literal("one_time"));',
         ]
       : []),
-    ...(hasAuth ? ['const userRole = v.union(v.literal("user"), v.literal("admin"));'] : []),
+    ...(hasAuth
+      ? [
+          'const userRole = v.union(v.literal("user"), v.literal("admin"), v.literal("superAdmin"));',
+        ]
+      : []),
     "",
     ...(hasBilling
       ? [
@@ -94,6 +102,7 @@ export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string
           '      v.object({ kind: v.literal("user"), userId: v.id("users"), authId: v.string() }),',
           '      v.object({ kind: v.literal("bootstrap") }),',
           "    ),",
+          '    actorUserId: v.optional(v.id("users")),',
           '    targetUserId: v.id("users"),',
           "    targetAuthId: v.string(),",
           "    event: adminAuditEvent,",
@@ -101,44 +110,12 @@ export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string
           "  })",
           '    .index("by_targetUserId", ["targetUserId"])',
           '    .index("by_targetAuthId", ["targetAuthId"])',
+          '    .index("by_actorUserId", ["actorUserId"])',
           '    .index("by_createdAt", ["createdAt"]),',
           "",
-          "  accounts: defineTable({",
-          '    userId: v.id("users"),',
-          "    provider: v.string(),",
-          "    providerAccountId: v.string(),",
-          "    accessToken: v.optional(v.string()),",
-          "    refreshToken: v.optional(v.string()),",
-          "    idToken: v.optional(v.string()),",
-          "    scope: v.optional(v.string()),",
-          "    createdAt: v.optional(v.number()),",
-          '  }).index("by_userId", ["userId"]).index("by_providerAccountId", ["provider", "providerAccountId"]),',
-          "",
-          "  sessions: defineTable({",
-          '    userId: v.id("users"),',
-          "    token: v.string(),",
-          "    expiresAt: v.number(),",
-          "    ipAddress: v.optional(v.string()),",
-          "    userAgent: v.optional(v.string()),",
-          '    impersonatedBy: v.optional(v.id("users")),',
-          "    createdAt: v.optional(v.number()),",
-          '  }).index("by_token", ["token"]).index("by_userId", ["userId"]),',
-          "",
-          "  verifications: defineTable({",
-          "    identifier: v.string(),",
-          "    value: v.string(),",
-          "    expiresAt: v.number(),",
-          "    createdAt: v.optional(v.number()),",
-          '  }).index("by_identifier", ["identifier"]),',
-          "",
-          "  twoFactor: defineTable({",
-          '    userId: v.id("users"),',
-          "    secret: v.string(),",
-          "    backupCodes: v.string(),",
-          "    verified: v.optional(v.boolean()),",
-          "    failedVerificationCount: v.optional(v.number()),",
-          "    lockedUntil: v.optional(v.number()),",
-          '  }).index("by_userId", ["userId"]),',
+          "  // Better Auth records (user, session, account, verification, two-factor)",
+          "  // are owned by the betterAuth component. Do not duplicate them here with",
+          "  // diverging validators: the component schema is the single authority.",
         ]
       : []),
     "",
@@ -314,6 +291,7 @@ export function convexSchemaContent(features: ConvexSchemaFeatures = {}): string
           '  }).index("by_userId", ["userId"]).index("by_createdAt", ["createdAt"]).index("by_userId_createdAt", ["userId", "createdAt"]),',
         ]
       : []),
+    ...(hasMessaging ? [convexMessagingSchemaContent()] : []),
     "});",
     "",
   ].join("\n");

@@ -114,7 +114,7 @@ describe("workspace shell identity and navigation", () => {
       expect(destinations(authenticated())).toEqual([
         "/dashboard",
         "/profile",
-        ...(router === "next" ? ["/agent"] : []),
+        "/agent",
         "/messages",
         "/notifications",
         "/feature-flags",

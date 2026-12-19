@@ -1,3 +1,4 @@
+// @allow-long 407: Harness security integration patches many independently owned generated files while preserving each capability boundary
 import type { DatabaseProvider, FrameworkName, ProjectMode } from "../../../lib/addons.js";
 import type { TemplateFile } from "../../shared.js";
 import { securedHarnessChannelFile } from "./channel.js";
@@ -97,30 +98,10 @@ function patchManifestDependency(content: string, name: string, version: string)
 function patchTanStackHarnessEnvironment(content: string): string {
   return content
     .replace(
-      "# Leave origin empty for the integrated withEve process; set it for a separate Harness service",
-      "# TanStack Start forwards only to this private Harness service origin; override it in production",
+      "# Leave origin empty for the integrated withEve process; set it for a separate Agent service",
+      "# TanStack Start derives the private Harness loopback origin from EVE_NEXT_PRODUCTION_PORT; set EVE_NEXT_PRODUCTION_ORIGIN only for a remote Harness service",
     )
-    .replace(
-      /^EVE_NEXT_PRODUCTION_ORIGIN=.*$/m,
-      "EVE_NEXT_PRODUCTION_ORIGIN=http://127.0.0.1:4274",
-    );
-}
-
-function patchAgentPage(content: string): string {
-  return content
-    .replace(/useEveAgent\(\)/g, 'useEveAgent({ host: "/api/agent" })')
-    .replace(
-      /Mounted same-origin via withEve\. Cookie auth flows[^<.]*(?:\.)?/g,
-      "Authenticated through the same-origin application boundary.",
-    )
-    .replace(
-      /same-origin \/harness\/v1\/\*, cookie auth flows Better Auth/g,
-      "same-origin /api/agent/harness/v1/* with authoritative Better Auth and ownership checks",
-    )
-    .replace(
-      /withEve\(config\) exposes its \/harness\/v1\/\* routes on the application origin\./g,
-      "Browser requests use /api/agent/harness/v1/*, which verifies identity and durable-session ownership before forwarding.",
-    );
+    .replace(/^EVE_NEXT_PRODUCTION_ORIGIN=.*$/m, "EVE_NEXT_PRODUCTION_ORIGIN=");
 }
 
 function patchProtectedPaths(content: string): string {
@@ -163,7 +144,9 @@ function patchConvexRootSchema(content: string): string {
 
 function patchHarnessSecurityDocs(content: string): string {
   const line =
-    "- Browser Harness traffic must use `/api/agent/harness/v1/*`; raw `/eve/v1/*` routes accept only the generated server-side proxy credential, and every durable session operation is owner/tenant checked.";
+    "- Browser Harness traffic uses the canonical `/api/agent/harness/v1/*` facade; the eve browser SDK's `/api/agent/eve/v1/*` is the same entrypoint. Raw `/eve/v1/*` routes accept only the generated server-side proxy credential, and every durable session operation is owner/tenant checked.";
+  const gatewayLine =
+    "- Harness model calls require `AI_GATEWAY_API_KEY` (or Vercel OIDC credentials). The key is validated at the first agent session, so the web application boots without it; `HARNESS_INTERNAL_AUTH_SECRET` must be a real 32+ character secret, never the generated placeholder.";
   const updated = content
     .replace(
       "Harness is emitted as `apps/harness`; do not assume a web-framework mounting adapter that was not generated.",
@@ -177,7 +160,136 @@ function patchHarnessSecurityDocs(content: string): string {
       "This TanStack Start output does not generate a framework mounting adapter; run Harness as a standalone backend and configure clients with its host when needed.",
       "TanStack Start mounts an authenticated application facade at `/api/agent`; run Harness as a private standalone backend and set `EVE_NEXT_PRODUCTION_ORIGIN` to that service origin.",
     );
-  return updated.includes(line) ? updated : `${updated.trimEnd()}\n${line}\n`;
+  let result = updated.includes(line) ? updated : `${updated.trimEnd()}\n${line}\n`;
+  if (!result.includes(gatewayLine)) result = `${result.trimEnd()}\n${gatewayLine}\n`;
+  return result;
+}
+
+interface HarnessApplicationPaths {
+  readonly dbMigrateTool: string;
+  readonly instructions: string;
+  readonly moduleDesignSkill: string;
+  readonly workflowSkill: string;
+}
+
+function harnessApplicationPaths(mode: ProjectMode): HarnessApplicationPaths {
+  const prefix = mode === "monorepo" ? "apps/harness/" : "";
+  return {
+    dbMigrateTool: `${prefix}agent/tools/db_migrate.ts`,
+    instructions: `${prefix}agent/instructions.md`,
+    moduleDesignSkill: `${prefix}agent/skills/module-design.md`,
+    workflowSkill: `${prefix}agent/skills/ghostinit-workflow.md`,
+  };
+}
+
+function databaseDescription(database: DatabaseProvider): string {
+  if (database === "convex") return "Convex";
+  if (database === "none") return "no database adapter";
+  return "the Drizzle Postgres adapter";
+}
+
+function harnessStack(options: HarnessSecurityIntegrationOptions): string {
+  return [
+    options.mode === "monorepo" ? "Turborepo + Bun" : "Bun",
+    options.framework === "tanstack-start" ? "TanStack Start (Vite)" : "Next.js App Router",
+    options.database === "convex"
+      ? "Convex"
+      : options.database === "none"
+        ? "no database"
+        : "Drizzle PG",
+    ...(options.auth ? ["Better Auth"] : []),
+    "oRPC",
+    "Tailwind Base UI",
+    "harness",
+  ].join(" + ");
+}
+
+function patchHarnessInstructions(
+  content: string,
+  options: HarnessSecurityIntegrationOptions,
+): string {
+  let result = content
+    .replace(
+      /^- Turborepo \+ Bun \+ Next\.js App Router \+ Drizzle PG \+ Better Auth \+ oRPC \+ Tailwind Base UI \+ harness\.$/m,
+      `- ${harnessStack(options)}.`,
+    )
+    .replace(/the selected database adapter/g, databaseDescription(options.database));
+  if (options.database === "postgres") return result;
+  const capability =
+    options.database === "convex"
+      ? "Sync registries, check architecture, and deploy Convex schema and functions"
+      : "Sync registries and check architecture (no database is selected)";
+  result = result
+    .replace(/^- Sync registries, check architecture, db migrate$/m, `- ${capability}`)
+    .replace(
+      /^- Sync registries, check architecture, and manage database migrations\.$/m,
+      `- ${capability}.`,
+    )
+    .replace(/, and `db_migrate` tools/g, " tools")
+    .replace(/, db_migrate when appropriate/g, " when appropriate");
+  return result;
+}
+
+function patchHarnessWorkflowSkill(
+  content: string,
+  options: HarnessSecurityIntegrationOptions,
+): string {
+  if (options.database === "postgres") return content;
+  const step =
+    options.database === "convex"
+      ? "2. Env: review the generated .env.local vendor placeholders without copying over its self-issued secrets, then run bun run install:bootstrap and bunx convex dev"
+      : "2. Env: review the generated .env.local vendor placeholders without copying over its self-issued secrets, then run bun run install:bootstrap";
+  return content.replace(/^2\. Env:.*$/m, step);
+}
+
+function patchHarnessModuleDesignSkill(
+  content: string,
+  options: HarnessSecurityIntegrationOptions,
+): string {
+  if (options.database === "postgres") return content;
+  if (options.database === "convex") {
+    return content
+      .replace("Plus DB schema and tests.", "Plus a Convex schema entry and tests.")
+      .replace(
+        "## DB Schema\npgTable pluralized, userId FK cascade.",
+        '## DB Schema\ndefineTable in convex/schema with ownerId: v.id("users").',
+      );
+  }
+  return content
+    .replace("Plus DB schema and tests.", "Plus tests (no database is selected).")
+    .replace(
+      "## DB Schema\npgTable pluralized, userId FK cascade.",
+      "## DB Schema\nNo database is selected; keep domain and application layers persistence-agnostic.",
+    );
+}
+
+function selectHarnessApplicationContent(
+  files: readonly TemplateFile[],
+  options: HarnessSecurityIntegrationOptions,
+): TemplateFile[] {
+  const paths = harnessApplicationPaths(options.mode);
+  return files
+    .filter((entry) => options.database === "postgres" || entry.path !== paths.dbMigrateTool)
+    .map((entry) => {
+      if (entry.path === paths.instructions) {
+        return { ...entry, content: patchHarnessInstructions(entry.content, options) };
+      }
+      if (entry.path === paths.workflowSkill) {
+        return { ...entry, content: patchHarnessWorkflowSkill(entry.content, options) };
+      }
+      if (entry.path === paths.moduleDesignSkill) {
+        return { ...entry, content: patchHarnessModuleDesignSkill(entry.content, options) };
+      }
+      return entry;
+    });
+}
+
+function hasManualPaymentBilling(files: readonly TemplateFile[]): boolean {
+  return files.some(
+    (entry) =>
+      entry.path === "convex/manualPayments.ts" ||
+      entry.path.endsWith("/schema/manual-payments.ts"),
+  );
 }
 
 function hasApplicationBilling(files: readonly TemplateFile[]): boolean {
@@ -199,6 +311,7 @@ export function integrateHarnessSecurityFiles(
     options.web &&
     (options.database === "postgres" || options.database === "convex");
   let files = upsert(baseFiles, [securedHarnessChannelFile(options.mode, enabled)]);
+  files = selectHarnessApplicationContent(files, options);
   const nextPagePath =
     options.mode === "monorepo" ? "apps/web/src/app/agent/page.tsx" : "src/app/agent/page.tsx";
   const tanstackPagePath =
@@ -207,6 +320,7 @@ export function integrateHarnessSecurityFiles(
     return files.filter((entry) => entry.path !== nextPagePath && entry.path !== tanstackPagePath);
   }
   const hasBilling = hasApplicationBilling(baseFiles);
+  const hasManualBilling = hasManualPaymentBilling(baseFiles);
 
   const persistentFiles =
     options.database === "postgres"
@@ -214,11 +328,11 @@ export function integrateHarnessSecurityFiles(
           postgresHarnessOwnershipSchemaFile(options.mode),
           postgresHarnessActorFile(options.mode),
           postgresHarnessOwnershipAdapterFile(options.mode),
-          postgresHarnessAdmissionAdapterFile(options.mode, hasBilling),
+          postgresHarnessAdmissionAdapterFile(options.mode, hasBilling, hasManualBilling),
         ]
       : [
           convexHarnessOwnershipSchemaFile(),
-          convexHarnessFunctionsFile(hasBilling),
+          convexHarnessFunctionsFile(hasBilling, hasManualBilling),
           convexHarnessActorFile(options.mode),
           convexHarnessOwnershipAdapterFile(options.mode),
           convexHarnessAdmissionAdapterFile(options.mode),
@@ -231,7 +345,7 @@ export function integrateHarnessSecurityFiles(
     harnessAdmissionStreamFile(options.mode),
     harnessAdmissionReconcilerFile(options.mode),
     harnessLifecycleCallbackFile(options.mode),
-    harnessFacadeFile(options.mode),
+    harnessFacadeFile(options.mode, options.framework),
     harnessFacadeIndexFile(options.mode),
     ...harnessFacadeRouteFiles(options.mode, options.framework),
     harnessLifecycleCallbackRouteFile(options.mode, options.framework),
@@ -242,7 +356,8 @@ export function integrateHarnessSecurityFiles(
   ]);
 
   if (options.framework === "nextjs") {
-    files = patch(files, nextPagePath, patchAgentPage);
+    // The Next agent page is a thin re-export of the feature screen; there is
+    // no page-local content worth rewriting. Only the protected path list lives here.
     const proxyPath = options.mode === "monorepo" ? "apps/web/src/proxy.ts" : "src/proxy.ts";
     files = patch(files, proxyPath, patchProtectedPaths);
   } else {

@@ -18,6 +18,9 @@ export async function createStripeCheckout(
     ...(input.metadata
       ? Object.fromEntries(Object.entries(input.metadata).map(([k, v]) => [k, String(v)]))
       : {}),
+    // Persist ownership on the session itself: webhook reconciliation must not
+    // depend on client_reference_id surviving a provider-dashboard edit.
+    ...(input.userId ? { userId: input.userId } : {}),
     ...(input.requestKey ? { requestKey: input.requestKey } : {}),
   };
 

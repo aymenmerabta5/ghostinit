@@ -21,6 +21,7 @@ import {
 import { resolveCreateConfig } from "../../src/commands/create/resolution";
 import type { GlobalOptions } from "../../src/commands/types";
 import { FsRollbackError, type FsTransaction } from "../../src/lib/fs";
+import { ConflictError } from "../../src/lib/errors";
 import { Logger } from "../../src/lib/logger";
 
 const roots: string[] = [];
@@ -499,8 +500,13 @@ try {
               writes.set(path, content);
               contentByAbsolutePath.set(join(transactionRoot, ...path.split("/")), content);
             },
+            writeIfUnchanged: async (path: string, content: string) => {
+              writes.set(path, content);
+              contentByAbsolutePath.set(join(transactionRoot, ...path.split("/")), content);
+            },
             commit: async () => ({ written: [...writes.keys()] }),
             rollback: async () => ({ success: true, restored: [], removed: [], failures: [] }),
+            getStagedContents: () => new Map(writes),
           } as unknown as FsTransaction;
         },
         readFile: async (path) => contentByAbsolutePath.get(String(path)) ?? "",
@@ -665,5 +671,82 @@ try {
     expect(existsSync(candidateRoot)).toBe(false);
     expect(existsSync(projectRoot)).toBe(false);
     expect(released).toBe(true);
+  });
+
+  test("a new project inside a dirty repository checks the destination, not the enclosing checkout", async () => {
+    const resolved = fixture();
+    const parent = mkdtempSync(join(tmpdir(), "ghostinit-installer-git-"));
+    roots.push(parent);
+    const git = Bun.which("git");
+    if (git === null) return;
+    const initialized = spawnProcessSync(git, ["init", "--quiet", parent], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    if (initialized.status !== 0) return;
+    // Untracked content makes the enclosing repository dirty. The requested
+    // project directory does not exist yet, so it has nothing to protect.
+    writeFileSync(join(parent, "dirty.txt"), "dirty\n");
+    const projectRoot = join(parent, "new-project");
+
+    const result = await runProjectInstall(
+      {
+        projectName: resolved.config.name,
+        projectRoot,
+        desiredConfig: resolved.desiredConfig,
+        resolvedConfig: resolved.resolvedConfig,
+        options: { ...options(parent), force: false },
+        noInstall: true,
+        requireAbsentTarget: true,
+      },
+      {
+        acquireLock: async () => ({
+          owner: { pid: process.pid, startTime: new Date().toISOString() },
+          release: async () => undefined,
+        }),
+        createTransaction: () =>
+          ({
+            write: async () => undefined,
+            commit: async () => ({ written: ["candidate"] }),
+            rollback: async () => ({ success: true, restored: [], removed: [], failures: [] }),
+          }) as unknown as FsTransaction,
+        readFile: async () => "",
+        loadState: async () => undefined,
+        saveState: async () => undefined,
+        createSecretMaterializer: () => ({
+          materialize: async (operations) => ({
+            references: operations.map(({ reference }) => reference),
+          }),
+        }),
+      } as unknown as Partial<InstallerDependencies>,
+    );
+
+    expect(result.installFailed).toBe(false);
+    expect(result.retained).toBe(true);
+    expect(existsSync(projectRoot)).toBe(true);
+  });
+
+  test("a forced merge refuses to overwrite a managed file edited after generation", async () => {
+    const resolved = fixture();
+    const root = mkdtempSync(join(tmpdir(), "ghostinit-installer-merge-"));
+    roots.push(root);
+    const input = {
+      projectName: resolved.config.name,
+      projectRoot: root,
+      desiredConfig: resolved.desiredConfig,
+      resolvedConfig: resolved.resolvedConfig,
+      options: options(root),
+      noInstall: true,
+    };
+    const created = await runProjectInstall(input);
+    expect(created.installFailed).toBe(false);
+    expect(created.retained).toBe(true);
+
+    const managedPath = join(root, "package.json");
+    writeFileSync(managedPath, `${readFileSync(managedPath, "utf8")}\n// operator edit\n`);
+    const edited = readFileSync(managedPath, "utf8");
+
+    await expect(runProjectInstall(input)).rejects.toBeInstanceOf(ConflictError);
+    expect(readFileSync(managedPath, "utf8")).toBe(edited);
   });
 });

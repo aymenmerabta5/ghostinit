@@ -30,6 +30,8 @@ describe.each(["stripe", "paddle", "polar"] as const)("%s billing selection", (g
     "Electron 45 • TanStack Router",
     "oRPC + TanStack Query • Better Auth • safeStorage •",
     "• electron-updater",
+    "oRPC + TanStack Query / Better Auth /",
+    "/ electron-updater",
     "VITE_API_URL",
     "window.desktopBridge",
     "v",

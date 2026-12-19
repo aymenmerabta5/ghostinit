@@ -13,7 +13,12 @@ export {
   getCapabilityFromPath,
   getTargetCapabilityFromImport,
 } from "./capability.js";
-export { checkLayeredDependency, getLayerFromFilePath, getLayerFromImport } from "./layered.js";
+export {
+  checkLayeredDependency,
+  checkLayerCoverage,
+  getLayerFromFilePath,
+  getLayerFromImport,
+} from "./layered.js";
 export {
   ALLOWED_LAYER_EDGES,
   ARCHITECTURE_POLICY_VERSION,

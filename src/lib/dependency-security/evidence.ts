@@ -62,12 +62,12 @@ export function parseSecurityLockEvidence(
       const exception = policy.releaseAgeExceptions.find(
         (candidate) => candidate.package === name && candidate.version === release.version,
       );
-      // An exact reviewed exception covers evidence written during its window.
-      // A release that has since matured stays valid after the exception expires.
+      // Match the canonical auditor: an exact reviewed exception must be live
+      // now, while a release that has since matured no longer needs one.
+      const nowMilliseconds = Date.now();
       const covered =
-        exception !== undefined &&
-        (Date.parse(exception.expiresAt) > auditedMilliseconds ||
-          publishedMilliseconds <= Date.now() - policy.minimumReleaseAgeSeconds * 1000);
+        publishedMilliseconds <= nowMilliseconds - policy.minimumReleaseAgeSeconds * 1000 ||
+        (exception !== undefined && Date.parse(exception.expiresAt) > nowMilliseconds);
       if (!covered) invalid("lock evidence contains a release younger than policy allows");
     }
     const protectedVersion = policy.protectedPackageVersions?.[name];

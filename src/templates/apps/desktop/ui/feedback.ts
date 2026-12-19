@@ -10,7 +10,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "${utilitiesSpecifier(mode)}";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold",
   {
     variants: {
       variant: {
@@ -39,7 +39,7 @@ import { cn } from "${utilitiesSpecifier(mode)}";
 
 export const Empty = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} data-slot="empty" className={cn("flex w-full flex-col items-center justify-center gap-6 rounded-lg border border-dashed p-6 text-center", className)} {...props} />
+    <div ref={ref} data-slot="empty" className={cn("flex w-full flex-col items-center justify-center gap-6 rounded-lg border border-dashed border-border bg-card/40 p-8 text-center", className)} {...props} />
   ),
 );
 Empty.displayName = "Empty";
@@ -79,7 +79,25 @@ export function desktopUiSkeletonContent(mode: DesktopMode = "monorepo"): string
 import { cn } from "${utilitiesSpecifier(mode)}";
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
-  return <div data-slot="skeleton" className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />;
+  return <div data-slot="skeleton" className={cn("animate-pulse rounded-md bg-muted motion-reduce:animate-none", className)} {...props} />;
+}
+`;
+}
+
+export function desktopUiSpinnerContent(mode: DesktopMode = "monorepo"): string {
+  return `import * as React from "react";
+import { cn } from "${utilitiesSpecifier(mode)}";
+
+export function Spinner({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      data-slot="spinner"
+      className={cn("size-4 rounded-full border-2 border-current border-e-transparent motion-safe:animate-spin", className)}
+      {...props}
+    />
+  );
 }
 `;
 }

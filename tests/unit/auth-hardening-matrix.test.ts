@@ -215,8 +215,9 @@ describe("generated Better Auth hardening matrix", () => {
             expect(server).toContain("maxFailedAttempts: 5");
             expect(server).toContain("durationSeconds: 900");
           } else {
-            expect(server).toContain("five-attempt signed-challenge lockout");
-            expect(server).toContain("accountLockout: { enabled: false }");
+            expect(server).toContain("accountLockout: { enabled: true");
+            expect(server).toContain("maxFailedAttempts: 5");
+            expect(server).toContain("durationSeconds: 900");
           }
           expect(server).toContain("twoFactorCookieMaxAge: 600");
         });

@@ -20,11 +20,10 @@
     "iconLibraries": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["web", "electron", "native"],
+      "required": ["web", "electron"],
       "properties": {
         "web": { "const": "lucide-react" },
-        "electron": { "const": "lucide-react" },
-        "native": { "const": "lucide-react-native" }
+        "electron": { "const": "lucide-react" }
       }
     },
     "components": {

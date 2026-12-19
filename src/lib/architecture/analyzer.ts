@@ -27,6 +27,7 @@ import {
   checkDatabaseIsolation,
   checkDeepRelativeImport,
   checkDomainLayer,
+  checkLayerCoverage,
   checkLayeredDependency,
   checkMalformedGeneratedModule,
   checkModuleToModule,
@@ -134,6 +135,7 @@ export async function analyzeProjectReport(
     }
     parserFindings(findings, relativeFile, bounded.source, parsed);
     if (parsed.diagnostics.length > 0) continue;
+    checkLayerCoverage(findings, relativeFile);
 
     const resolutions = await resolver.resolveAll(file, parsed.importReferences);
     const pkg = packageForFile(file, packages);
@@ -164,6 +166,7 @@ export async function analyzeProjectReport(
         findings,
         relativeFile,
         file,
+        canonicalRoot,
         pkg,
         packageByDir,
         parsed.directives,
@@ -194,6 +197,7 @@ async function runImportRules(
   findings: ArchitectureFinding[],
   file: string,
   absoluteFile: string,
+  projectRoot: string,
   pkg: PackageInfo | undefined,
   packageByDir: Map<string, PackageInfo>,
   directives: Set<string>,
@@ -202,8 +206,8 @@ async function runImportRules(
 ): Promise<void> {
   const imp = resolution.specifier;
   const start = findings.length;
-  checkDomainLayer(findings, file, imp);
-  checkApplicationLayer(findings, file, imp);
+  checkDomainLayer(findings, file, imp, resolution.target);
+  checkApplicationLayer(findings, file, imp, resolution.reference.typeOnly);
   checkPrivatePath(findings, file, imp, resolution.target);
   checkDatabaseIsolation(findings, file, imp, resolution.target);
   checkDeepRelativeImport(findings, resolution);
@@ -211,7 +215,7 @@ async function runImportRules(
   if (!resolution.reference.typeOnly) {
     checkServerOnlyClient(findings, file, imp, pkg, directives, source, resolution.target);
   }
-  checkVendorIsolation(findings, file, imp);
+  checkVendorIsolation(findings, file, imp, resolution.target);
   checkCapabilityIsolation(findings, file, absoluteFile, imp, resolution.target);
   checkLayeredDependency(
     findings,
@@ -222,7 +226,15 @@ async function runImportRules(
     resolution.reference.kind,
     resolution.reference.typeOnly,
   );
-  await checkUndeclaredDependency(findings, file, imp, pkg, packageByDir);
+  await checkUndeclaredDependency(
+    findings,
+    file,
+    imp,
+    pkg,
+    packageByDir,
+    resolution.target,
+    projectRoot,
+  );
   decorateEdgeFindings(findings, start, resolution.reference);
 }
 

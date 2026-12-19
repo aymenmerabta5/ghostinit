@@ -211,7 +211,7 @@ function buildAgentsMdContent(
     }
     if (hasApi) lines.push(`- oRPC transport: \`${rpcRoute}\`.`);
     else lines.push("- The typed API capability is disabled; no oRPC transport route is emitted.");
-    if (hasAuth && hasApi) lines.push(`- Auth transport: \`${authRoute}\`.`);
+    if (hasAuth) lines.push(`- Auth transport: \`${authRoute}\`.`);
     if (hasAdmin) {
       lines.push(
         isTanstack

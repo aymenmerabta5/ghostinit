@@ -103,7 +103,7 @@ export async function upgradeCommand(
     }
     const reconcileLock =
       !options.noInstall && (await upgradeRequiresLockReconciliation(cwd, plan));
-    await applyReconcilePlan(cwd, state, plan, "upgrade");
+    await applyReconcilePlan(cwd, state, plan, "upgrade", { logger: options.logger });
     let security: DependencySecurityResult | null = null;
     let securityError: unknown;
     if (!options.noInstall) {
@@ -214,6 +214,17 @@ export async function upgradeCommand(
     }
     return code;
   } finally {
-    if (releaseLock) await lock.release();
+    if (releaseLock) {
+      try {
+        await lock.release();
+      } catch (error) {
+        // The result envelope was already printed. Rethrowing would make the
+        // CLI emit a second JSON envelope for one command; the next run can
+        // recover the stale lock, so surface the failure as a warning only.
+        options.logger.warn(
+          `Project lock release failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
   }
 }

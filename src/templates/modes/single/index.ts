@@ -151,6 +151,13 @@ function injectConvexMessagingSchema(files: TemplateFile[]): void {
   };
 }
 
+// Auth owns these paths. A bare "auth" substring is too broad: the shared
+// query-ownership hooks (use-auth-owned-*) are imported by feature flags,
+// storage, notifications, messaging and billing whether or not auth is on.
+function isAuthSpecificPath(path: string): boolean {
+  return /(?:^|\/)auth(?:[./-]|$)/.test(path);
+}
+
 export function singleFiles(
   config: ProjectConfig,
   secrets: RootSecrets = buildSecrets(),
@@ -229,6 +236,11 @@ export function singleFiles(
     hasJobsApi;
   const effectiveAuth =
     requestedAuth || hasBilling || hasMessagingEarly || hasNotifications || hasStorageEarly;
+  // PDF's HTTP endpoint authorizes through the API context, so a PDF selection
+  // without the API capability has no route. Emit no PDF client or tracing
+  // include in that case instead of a hook that posts to a missing endpoint.
+  const hasPdfEarly = hasAddon(addonMap, "pdf") || config.pdf === true;
+  const hasPdf = hasPdfEarly && effectiveApi;
   const compositionAddons: AddonInstallerMap = {
     ...addonMap,
     api: { inUse: effectiveApi },
@@ -236,6 +248,7 @@ export function singleFiles(
     analytics: { inUse: hasAnalytics },
     storage: { inUse: hasStorageEarly },
     jobsApi: { inUse: hasJobsApi },
+    pdf: { inUse: hasPdf },
   };
 
   const effectiveApps: string[] = ((): string[] => {
@@ -335,7 +348,7 @@ export function singleFiles(
       featureFlags: hasFeatureFlags,
       jobs: hasJobsEarly,
       jobsApi: hasJobsApi && effectiveAuth,
-      pdf: hasAddon(addonMap, "pdf") || config.pdf === true,
+      pdf: hasPdf,
       deploy: config.deploy ?? "none",
     },
   );
@@ -369,6 +382,7 @@ export function singleFiles(
       cache: hasCache && effectiveApps.includes("web"),
       apps: effectiveApps,
       messaging: hasMessagingEarly && effectiveApps.includes("web"),
+      agent: hasHarness,
     }),
   );
   withoutOld.push(...designSystemFiles("single", resolvedDesignSystemApps));
@@ -380,7 +394,7 @@ export function singleFiles(
       notifications: hasNotifications,
       storage: hasStorageEarly,
       featureFlags: hasFeatureFlags,
-      jobs: hasJobsApi,
+      jobs: hasJobsApi && effectiveApi && effectiveAuth,
       i18n: hasI18n,
       requestApplication: effectiveAuth && effectiveDatabaseSingle !== "none",
     }),
@@ -400,11 +414,8 @@ export function singleFiles(
   }
   const hasWebSingle = effectiveApps.includes("web");
   if (hasWebSingle && effectiveDatabaseSingle === "postgres") withoutOld.push(dockerCompose());
-  const hasPdfEarly = hasAddon(addonMap, "pdf") || config.pdf === true;
   if (hasWebSingle) withoutOld.push(singleWebSmokeTest());
-  const isNextSingle =
-    (config.framework ?? "nextjs") === "nextjs" ||
-    (!config.framework && !hasAddon(addonMap, "tanstack-start"));
+  const isNextSingle = framework === "nextjs";
   if (hasWebSingle && isNextSingle)
     for (const f of proxyFiles(
       mode,
@@ -431,11 +442,11 @@ export function singleFiles(
     email: hasEmail,
     api: effectiveApi && hasWebSingle,
     auth: effectiveAuth && hasWebSingle,
-    pdf: hasPdfEarly && hasWebSingle,
+    pdf: hasPdf && hasWebSingle,
     agent: hasHarness && hasWebSingle,
   }))
     withoutOld.push(f);
-  if (hasPdfEarly) {
+  if (hasPdf) {
     const isMobileSingle = effectiveApps.includes("mobile");
     const isDesktopSingle = effectiveApps.includes("desktop");
     const isWebSingle = effectiveApps.includes("web");
@@ -447,8 +458,9 @@ export function singleFiles(
       frameworkStr,
       isWebSingle,
       hasI18n,
-    ))
+    )) {
       withoutOld.push(f);
+    }
   }
   if (hasMessagingEarly && effectiveDatabaseSingle === "postgres") {
     for (const f of realtimePackage("single")) withoutOld.push(f);
@@ -510,7 +522,10 @@ export function singleFiles(
     database: effectiveDatabaseSingle,
     runtime,
     capabilities: {
-      identity: hasWebSingle && effectiveAuth && effectiveApi,
+      // Expo projects that expose the identity workspace need the same
+      // composition the web app gets; gating it on web left the mobile
+      // application server importing files that were never emitted.
+      identity: (hasWebSingle || isMobileOnly) && effectiveAuth && effectiveApi,
       notifications: hasWebSingle && hasNotifications,
       featureFlags: hasWebSingle && hasFeatureFlags,
       jobs: hasWebSingle && hasJobsEarly,
@@ -525,7 +540,6 @@ export function singleFiles(
   let deduped = dedupeFilesOrThrow(adapterIntegrated);
   deduped = integrateDesignSystemApplications(deduped, "single", resolvedDesignSystemApps);
   const hasAuth = effectiveAuth;
-  const hasPdf = hasAddon(addonMap, "pdf") || config.pdf === true;
   if (!hasAuth) {
     deduped = deduped.map((f) =>
       f.path === "src/server/db/index.ts"
@@ -541,7 +555,7 @@ export function singleFiles(
     );
     deduped = deduped.filter(
       (f) =>
-        !f.path.includes("auth") &&
+        !isAuthSpecificPath(f.path) &&
         !f.content.includes('from "@repo/auth"') &&
         !f.content.includes("auth-client"),
     );
@@ -623,7 +637,7 @@ export function singleFiles(
     ...deduped,
     // Tooling inspects every capability; its detector vocabulary is not an app
     // dependency and must never be removed by application capability filtering.
-    ...lintScriptFiles(),
+    ...lintScriptFiles({ auth: effectiveAuth }),
     oxlintConfig(),
     oxlintIgnore(),
     oxfmtConfig(),
@@ -660,4 +674,4 @@ export function singleFiles(
 export const singleTemplateFiles = singleFiles;
 export default singleFiles;
 export { buildSecrets, selectedBillingFromAddons } from "./config.js";
-export { singlePackageJson, singlePackageJsonTanstack } from "./package.js";
+export { singlePackageJson, singlePackageJsonTanstack, singlePackageJsonExpo } from "./package.js";

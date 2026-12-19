@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runtime } from "../../packages/versions/src/index.js";
+import { ENV_PLACEHOLDERS } from "../../src/lib/env-manifest.js";
 import type { ProjectConfig } from "../../src/lib/config.js";
 import { generateProjectFiles } from "../../src/templates/default.js";
 import {
@@ -80,7 +81,7 @@ describe("production deployment portability", () => {
       jobs: false,
       storage: false,
     });
-    const vercel = JSON.parse(content(files, "vercel.json")) as {
+    const vercel = JSON.parse(content(files, "apps/web/vercel.json")) as {
       bunVersion: string;
       installCommand: string;
       buildCommand: string;
@@ -89,13 +90,67 @@ describe("production deployment portability", () => {
     expect(vercelBunRuntimeSelector(runtime.bun)).toBe("1.4.x");
     expect(vercel).toMatchObject({
       bunVersion: "1.4.x",
-      installCommand: `bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} run audit:lock && bunx bun@${runtime.bun} install --frozen-lockfile`,
-      buildCommand: `bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
+      installCommand: `cd ../.. && bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} run audit:lock && bunx bun@${runtime.bun} install --frozen-lockfile`,
+      buildCommand: `cd ../.. && bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
     });
     const guide = content(files, "docs/VERCEL_DEPLOYMENT.md");
     expect(guide).toContain("manages its patch version automatically");
     expect(guide).toContain(`exact Bun \`${runtime.bun}\``);
     expect(guide).toContain("Docker and Fly remain the targets for a byte-exact runtime");
+  });
+
+  test("co-locates vercel.json with Vercel's documented monorepo Root Directory", () => {
+    for (const selectedRuntime of ["bun", "node"] as const) {
+      const monorepo = deployFiles("vercel-layout", "vercel", selectedRuntime, {
+        mode: "monorepo",
+        database: "postgres",
+        framework: "nextjs",
+        apps: ["web"],
+        api: true,
+        messaging: false,
+        jobs: false,
+        storage: false,
+      });
+      expect(monorepo.some(({ path }) => path === "vercel.json")).toBe(false);
+      const monorepoConfig = JSON.parse(content(monorepo, "apps/web/vercel.json")) as {
+        installCommand: string;
+        buildCommand: string;
+        outputDirectory: string;
+      };
+      // The output directory is relative to the Root Directory (apps/web).
+      expect(monorepoConfig.outputDirectory).toBe(".next");
+      for (const command of [monorepoConfig.installCommand, monorepoConfig.buildCommand]) {
+        expect(command.startsWith("cd ../.. && "), command).toBe(true);
+      }
+      const guide = content(monorepo, "docs/VERCEL_DEPLOYMENT.md");
+      expect(guide).toContain("Root Directory");
+      expect(guide).toContain("apps/web/vercel.json");
+      expect(guide).toContain("cd ../..");
+
+      const single = deployFiles("vercel-layout", "vercel", selectedRuntime, {
+        mode: "single",
+        database: "postgres",
+        framework: "nextjs",
+        apps: ["web"],
+        api: true,
+        messaging: false,
+        jobs: false,
+        storage: false,
+      });
+      expect(single.some(({ path }) => path === "apps/web/vercel.json")).toBe(false);
+      const singleConfig = JSON.parse(content(single, "vercel.json")) as {
+        installCommand: string;
+        buildCommand: string;
+        outputDirectory: string;
+      };
+      expect(singleConfig.outputDirectory).toBe(".next");
+      for (const command of [singleConfig.installCommand, singleConfig.buildCommand]) {
+        expect(command.startsWith("cd "), command).toBe(false);
+      }
+      expect(content(single, "docs/VERCEL_DEPLOYMENT.md")).toContain(
+        "Set the Vercel project Root Directory to `the repository root`",
+      );
+    }
   });
 
   for (const selectedRuntime of ["bun", "node"] as const) {
@@ -182,11 +237,11 @@ describe("production deployment portability", () => {
       ]);
 
       if (target === "vercel") {
-        const vercel = JSON.parse(content(files, "vercel.json")) as {
+        const vercel = JSON.parse(content(files, "apps/web/vercel.json")) as {
           buildCommand: string;
         };
         expect(vercel.buildCommand).toBe(
-          `bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
+          `cd ../.. && bunx bun@${runtime.bun} scripts/require-bun-lock.mjs && bunx bun@${runtime.bun} scripts/build-deployment.mjs`,
         );
       } else {
         const dockerfile = content(files, "Dockerfile");
@@ -341,6 +396,50 @@ describe("production deployment portability", () => {
     }
   });
 
+  test("generated runtime guard accepts a workspace-declared server plugin and still rejects native runtimes", () => {
+    const files = deployFiles("boundary-plugin", "docker", "bun", {
+      mode: "monorepo",
+      database: "postgres",
+      framework: "nextjs",
+      apps: ["web", "mobile", "desktop"],
+      api: true,
+      messaging: false,
+      jobs: false,
+      storage: false,
+    });
+    const temp = mkdtempSync(join(tmpdir(), "ghostinit-web-runtime-allowance-"));
+    const script = join(temp, ...DEPLOY_WEB_RUNTIME_GUARD_PATH.split("/"));
+    try {
+      mkdirSync(dirname(script), { recursive: true });
+      writeFileSync(script, content(files, DEPLOY_WEB_RUNTIME_GUARD_PATH));
+      // @better-auth/expo reaches the web closure through @repo/auth when a
+      // mobile client shares the workspace, but it is a server-capable Better
+      // Auth plugin, not a native runtime.
+      writeInstalledPackage(temp, "@better-auth+expo@1.7.28", "@better-auth/expo");
+
+      const stray = runBun(script, temp);
+      expect(stray.status).toBe(1);
+      expect(stray.stderr).toContain(
+        "native-oriented packages with no workspace declaration: @better-auth/expo",
+      );
+
+      mkdirSync(join(temp, "packages", "auth"), { recursive: true });
+      writeFileSync(
+        join(temp, "packages", "auth", "package.json"),
+        `${JSON.stringify({ name: "@repo/auth", dependencies: { "@better-auth/expo": "^1.7.28" } })}\n`,
+      );
+      const accepted = runBun(script, temp);
+      expect(accepted.status, accepted.stderr).toBe(0);
+
+      writeInstalledPackage(temp, "expo@57.0.16", "expo", "apps/web");
+      const rejected = runBun(script, temp);
+      expect(rejected.status).toBe(1);
+      expect(rejected.stderr).toContain("native-only packages: expo");
+    } finally {
+      rmSync(temp, { force: true, recursive: true });
+    }
+  });
+
   test("ships a secret-free health probe and an effective Compose stop grace", () => {
     const files = deployFiles("healthy-app", "docker", "bun", {
       mode: "monorepo",
@@ -356,9 +455,10 @@ describe("production deployment portability", () => {
     const compose = Bun.YAML.parse(content(files, "compose.production.yml")) as {
       services: {
         app: {
-          build: { secrets: string[] };
+          build: { secrets: string[]; args: Record<string, string> };
           env_file: string[];
-          environment: { STORAGE_DRIVER: string };
+          environment: { STORAGE_DRIVER: string; POSTGRES_HOST: string };
+          extra_hosts: string[];
           stop_grace_period: string;
         };
       };
@@ -374,10 +474,110 @@ describe("production deployment portability", () => {
     expect(dockerfile).toContain("does not extend Docker's 10-second default");
     expect(compose.services.app.stop_grace_period).toBe("30s");
     expect(compose.services.app.build.secrets).toEqual(["ghostinit_env"]);
+    expect(compose.services.app.build.args.GHOSTINIT_BUILD_CONFIG_DIGEST).toBe(
+      "${GHOSTINIT_BUILD_CONFIG_DIGEST:-unset}",
+    );
     expect(compose.services.app.env_file).toEqual([".env.local"]);
     expect(compose.services.app.environment.STORAGE_DRIVER).toBe("s3");
+    // The app container runs alone; .env.local's localhost must not win.
+    expect(compose.services.app.environment.POSTGRES_HOST).toBe(
+      "${POSTGRES_HOST_CONTAINER:-host.docker.internal}",
+    );
+    expect(compose.services.app.extra_hosts).toEqual(["host.docker.internal:host-gateway"]);
     expect(compose.secrets.ghostinit_env.file).toBe(".env.local");
     expect(content(files, "docs/DOCKER_DEPLOYMENT.md")).toContain("docker stop --time 30");
+    expect(content(files, "docs/DOCKER_DEPLOYMENT.md")).toContain("bun run db:migrate");
+    const dockerGuide = content(files, "docs/DOCKER_DEPLOYMENT.md");
+    expect(dockerGuide).toContain("docker compose --env-file .env.local up -d postgres");
+    expect(dockerGuide).toContain("### Linux engines");
+    expect(dockerGuide).toContain("POSTGRES_BIND_ADDRESS=0.0.0.0");
+    expect(dockerGuide).toContain("POSTGRES_HOST_CONTAINER");
+    // .env.local must not silently replace the image's S3 default, and the
+    // explicit local-storage opt-in needs a persistent uploads volume.
+    expect(dockerGuide).toContain("-e STORAGE_DRIVER=s3");
+    expect(dockerGuide).toContain(
+      "-e STORAGE_DRIVER=local -v healthy-app_uploads:/app/data/uploads",
+    );
+    expect(dockerGuide).toContain("Verification boundary");
+  });
+
+  test("publishes migration, cache-busting, and Harness port contracts", () => {
+    const postgres = deployFiles("contract-app", "fly", "bun", {
+      mode: "single",
+      database: "postgres",
+      framework: "nextjs",
+      apps: ["web"],
+      api: true,
+      messaging: false,
+      jobs: false,
+      storage: false,
+      pdf: true,
+      agent: true,
+    });
+    const dockerfile = content(postgres, "Dockerfile");
+    const fly = content(postgres, "fly.toml");
+    const flyGuide = content(postgres, "docs/FLY_DEPLOYMENT.md");
+
+    expect(dockerfile).toContain("ARG GHOSTINIT_BUILD_CONFIG_DIGEST=unset");
+    expect(dockerfile).toContain(
+      'echo "Build configuration digest: ${GHOSTINIT_BUILD_CONFIG_DIGEST:-unset}"',
+    );
+    expect(flyGuide).toContain("bun run db:migrate");
+    expect(flyGuide).toContain("cannot run as a Fly `release_command`");
+    expect(flyGuide).toContain("GHOSTINIT_BUILD_CONFIG_DIGEST");
+    expect(flyGuide).toContain("fly scale count app=1");
+    // Runtime secrets the application validates at startup, not just build ones.
+    expect(flyGuide).toContain("fly secrets set BETTER_AUTH_SECRET=");
+    expect(flyGuide).toContain("fly secrets set BETTER_AUTH_URL=");
+    expect(flyGuide).toContain("fly secrets set SITE_URL=");
+    expect(flyGuide).toContain("NEXT_PUBLIC_APP_URL");
+    expect(flyGuide).toContain("TRUSTED_PROXY=true");
+    expect(flyGuide).toContain("HARNESS_INTERNAL_AUTH_SECRET");
+    // Fly mounts fresh volumes as root while the image runs as 1000:1000.
+    expect(flyGuide).toContain("chown -R 1000:1000");
+    // Fly never creates the app or its volumes from a deploy.
+    expect(flyGuide).toContain("fly apps create contract-app");
+    expect(flyGuide).toContain("fly volumes create harness_workflow_data --region iad --size 1");
+    expect(flyGuide).toContain("Verification boundary");
+    expect(fly).toContain(
+      `EVE_NEXT_PRODUCTION_PORT = "${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT}"`,
+    );
+    expect(dockerfile).toContain(
+      `ENV EVE_NEXT_PRODUCTION_PORT=${ENV_PLACEHOLDERS.EVE_NEXT_PRODUCTION_PORT}`,
+    );
+
+    const convex = deployFiles("contract-convex", "docker", "bun", {
+      mode: "monorepo",
+      database: "convex",
+      framework: "nextjs",
+      apps: ["web"],
+      api: true,
+      messaging: false,
+      jobs: false,
+      storage: false,
+    });
+    const dockerGuide = content(convex, "docs/DOCKER_DEPLOYMENT.md");
+    expect(dockerGuide).not.toContain("bun run db:migrate");
+    const convexCompose = Bun.YAML.parse(content(convex, "compose.production.yml")) as {
+      services: { app: { environment: Record<string, string>; extra_hosts?: string[] } };
+    };
+    expect(convexCompose.services.app.environment.POSTGRES_HOST).toBeUndefined();
+    expect(convexCompose.services.app.extra_hosts).toBeUndefined();
+    // Convex is a separate backend for containers too, like the Vercel guide.
+    expect(dockerGuide).toContain("Convex backend");
+    expect(dockerGuide).toContain("bun run convex:deploy");
+    expect(dockerGuide).toContain("bunx convex env set --prod NAME VALUE");
+    const flyConvex = deployFiles("contract-convex", "fly", "bun", {
+      mode: "monorepo",
+      database: "convex",
+      framework: "nextjs",
+      apps: ["web"],
+      api: true,
+      messaging: false,
+      jobs: false,
+      storage: false,
+    });
+    expect(content(flyConvex, "docs/FLY_DEPLOYMENT.md")).toContain("Convex backend");
   });
 
   test("uses a reusable named Harness volume instead of an anonymous image volume", () => {
@@ -441,6 +641,146 @@ describe("production deployment portability", () => {
       },
     ]);
     expect(content(files, "docs/FLY_DEPLOYMENT.md")).toContain("ghostinit_env_b64");
+    expect(content(files, "docs/FLY_DEPLOYMENT.md")).toContain("fly secrets set DATABASE_URL=");
+  });
+
+  test("Vercel guide configures runtime env, migrations, and the Agent function runtime", () => {
+    const base = {
+      mode: "monorepo" as const,
+      framework: "nextjs" as const,
+      apps: ["web"] as const,
+      api: true,
+      messaging: false,
+      jobs: false,
+      storage: false,
+      auth: true,
+    };
+    const postgres = deployFiles("vercel-env", "vercel", "bun", {
+      ...base,
+      database: "postgres",
+    });
+    const postgresGuide = content(postgres, "docs/VERCEL_DEPLOYMENT.md");
+    expect(postgresGuide).toContain("Runtime environment");
+    expect(postgresGuide).toContain("DATABASE_URL");
+    expect(postgresGuide).toContain("POSTGRES_PASSWORD");
+    expect(postgresGuide).toContain("BETTER_AUTH_SECRET");
+    expect(postgresGuide).toContain("TRUSTED_PROXY=true");
+    expect(postgresGuide).toContain("Migrations before the first deploy");
+    expect(postgresGuide).toContain("bun run db:migrate");
+    expect(postgresGuide).toContain("manages its patch version automatically");
+
+    const capabilities = deployFiles("vercel-capabilities", "vercel", "bun", {
+      ...base,
+      database: "postgres",
+      notifications: true,
+      cache: true,
+    });
+    const capabilitiesGuide = content(capabilities, "docs/VERCEL_DEPLOYMENT.md");
+    expect(capabilitiesGuide).toContain("NOTIFICATION_TOKEN_ENCRYPTION_KEY");
+    expect(capabilitiesGuide).toContain("UPSTASH_REDIS_REST_URL");
+    expect(capabilitiesGuide).toContain("UPSTASH_REDIS_REST_TOKEN");
+
+    const convex = deployFiles("vercel-convex", "vercel", "bun", {
+      ...base,
+      database: "convex",
+    });
+    const convexGuide = content(convex, "docs/VERCEL_DEPLOYMENT.md");
+    expect(convexGuide).toContain("CONVEX_URL");
+    expect(convexGuide).toContain("CONVEX_DEPLOY_KEY");
+    expect(convexGuide).toContain("convex:deploy");
+    expect(convexGuide).not.toContain("bun run db:migrate");
+
+    for (const mode of ["monorepo", "single"] as const) {
+      const agent = deployFiles("vercel-agent", "vercel", "bun", {
+        ...base,
+        mode,
+        agent: true,
+        database: "postgres",
+      });
+      const agentConfig = JSON.parse(
+        content(agent, mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json"),
+      ) as { bunVersion?: string };
+      expect(agentConfig.bunVersion, mode).toBeUndefined();
+      const agentGuide = content(agent, "docs/VERCEL_DEPLOYMENT.md");
+      expect(agentGuide, mode).toContain("engines.node");
+      expect(agentGuide, mode).toContain("omits `bunVersion`");
+      expect(agentGuide, mode).toContain("major line");
+      expect(agentGuide, mode).toContain("Agent backend");
+      expect(agentGuide, mode).toContain("HARNESS_INTERNAL_AUTH_SECRET");
+      expect(agentGuide, mode).toContain("Vercel OIDC");
+      expect(
+        agent.some(({ path }) => path === "scripts/start-production.mjs"),
+        mode,
+      ).toBe(true);
+    }
+
+    // The TanStack monorepo web manifest declares no Node engine, so the Bun
+    // function runtime stays advertised there.
+    const tanstackAgent = deployFiles("vercel-agent-tanstack", "vercel", "bun", {
+      ...base,
+      framework: "tanstack-start",
+      agent: true,
+      database: "postgres",
+    });
+    const tanstackConfig = JSON.parse(content(tanstackAgent, "apps/web/vercel.json")) as {
+      bunVersion?: string;
+    };
+    expect(tanstackConfig.bunVersion).toBe("1.4.x");
+    const tanstackGuide = content(tanstackAgent, "docs/VERCEL_DEPLOYMENT.md");
+    expect(tanstackGuide).toContain("second Vercel project");
+    expect(tanstackGuide).toContain("EVE_NEXT_PRODUCTION_ORIGIN");
+
+    // In single mode the web app and the Harness share the root vercel.json,
+    // which overrides project settings, so a second project cannot choose a
+    // different build command on the same Root Directory.
+    const tanstackSingleAgent = deployFiles("vercel-agent-tanstack", "vercel", "bun", {
+      ...base,
+      mode: "single",
+      framework: "tanstack-start",
+      agent: true,
+      database: "postgres",
+    });
+    const tanstackSingleGuide = content(tanstackSingleAgent, "docs/VERCEL_DEPLOYMENT.md");
+    expect(tanstackSingleGuide).toContain("precedence over project settings");
+    expect(tanstackSingleGuide).toContain("eve deploy");
+  });
+
+  test("Vercel deployment builds opt out of shared Turbo caches", () => {
+    const script = content(
+      deployFiles("vercel-cache", "vercel", "bun", {
+        mode: "monorepo",
+        database: "postgres",
+        framework: "nextjs",
+        apps: ["web"],
+        messaging: false,
+        jobs: false,
+        storage: false,
+      }),
+      "scripts/build-deployment.mjs",
+    );
+    const invocations: string[][] = [];
+    const executable = script.replace(
+      /^import \{ spawnSync \} from "node:child_process";\r?\n/,
+      "",
+    );
+    new Function("spawnSync", "Bun", "process", executable)(
+      (_executable: string, args: string[]) => {
+        invocations.push(args);
+        return { status: 0 };
+      },
+      { version: runtime.bun },
+      {
+        cwd: () => "/workspace",
+        env: { VERCEL: "1" },
+        execPath: "/bin/bun",
+        exit(code: number) {
+          throw new Error(`unexpected exit ${code}`);
+        },
+      },
+    );
+    expect(invocations).toEqual([
+      ["x", "--no-install", "turbo", "run", "build", "--env-mode=loose", "--filter=web..."],
+    ]);
   });
 
   for (const mode of ["monorepo", "single"] as const) {

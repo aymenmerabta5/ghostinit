@@ -1,6 +1,6 @@
 import { codeScripts, file, packageJson, tsconfig, type TemplateFile } from "../shared.js";
 import * as v from "../versions.js";
-import type { EnvAudience } from "../shared/env/core.js";
+import { capabilitySelected, type EnvAudience } from "../shared/env/core.js";
 import {
   configSafeIndexContent,
   desktopMainEnvContent,
@@ -54,7 +54,19 @@ export function configPackageFiles(
   void framework;
   void audience;
   const isConvex = database === "convex";
-  const serverOptions = { database, hasEmail, hasCache, hasNotifications, hasHarness } as const;
+  const serverOptions = {
+    database,
+    hasEmail,
+    hasCache,
+    hasNotifications,
+    hasHarness,
+    // The audience carries the resolved capability selection. Legacy callers
+    // without capabilities keep the auth-enabled default, while a project
+    // without auth must not require BETTER_AUTH_* at server import.
+    hasAuth: capabilitySelected(audience, "auth"),
+    hasFeatureFlags:
+      audience.capabilities !== undefined && capabilitySelected(audience, "featureFlags"),
+  } as const;
 
   return [
     file(

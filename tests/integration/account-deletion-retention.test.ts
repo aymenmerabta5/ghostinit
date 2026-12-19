@@ -3,13 +3,17 @@ import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { runWithTransaction } from "@better-auth/core/context";
+import { getCurrentAdapter, runWithTransaction } from "@better-auth/core/context";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { passkey } from "@better-auth/passkey";
 import { admin } from "better-auth/plugins/admin";
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
 import { organization } from "better-auth/plugins/organization";
+import {
+  defaultAc as organizationAc,
+  defaultRoles as organizationAccessRoles,
+} from "better-auth/plugins/organization/access";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { drizzle } from "drizzle-orm/pglite";
@@ -67,7 +71,7 @@ function generatedAuth(
   const deletion = generatedFormHarness(
     transactionalAccountDeletionContent(),
     ["transactionalAccountDeletion"],
-    { APIError, createAuthMiddleware, runWithTransaction },
+    { APIError, createAuthMiddleware, runWithTransaction, getCurrentAdapter },
   );
   generatedFormHarness(source, [], {
     betterAuth(options: BetterAuthOptions) {
@@ -85,6 +89,8 @@ function generatedAuth(
     roles: access.roles,
     admin,
     organization,
+    organizationAc,
+    organizationAccessRoles,
     twoFactor,
     passkey,
     magicLink,

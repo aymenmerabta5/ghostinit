@@ -10,7 +10,7 @@ import { ManualMobilePayments } from "@/features/manual-payments/screen";
 ${i18n.importLine}
 export default function BillingScreen(): React.JSX.Element {
 ${i18n.hookLine}
-  return <ScrollView className="flex-1 bg-background"><View className="w-full max-w-[960px] self-center gap-5 p-5"><Text className="text-2xl font-bold tracking-tight">${i18n.child("title", "Billing")}</Text><ManualMobilePayments /></View></ScrollView>;
+  return <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"><View className="w-full max-w-[720px] self-center gap-6 px-5 pb-12 pt-4"><View className="gap-2"><Text accessibilityRole="header" className="text-[2rem] font-semibold leading-tight tracking-[-0.03em]">${i18n.child("title", "Billing")}</Text><Text className="text-base leading-6 text-muted-foreground">${i18n.child("mobileDescription", "Secure billing through the authenticated application boundary.")}</Text><View className="mt-1 h-px w-12 bg-primary" /></View><ManualMobilePayments /></View></ScrollView>;
 }
 `;
 }
@@ -117,13 +117,28 @@ export interface ManualPaymentCardProps {
 }
 export function ManualPaymentCard({ copy, locale, summary, items, summaryPending, historyPending, readError, historyError, refreshDisabled, opening, openError, onRefresh, onOpen }: ManualPaymentCardProps): React.JSX.Element {
   const money = (minor: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "DZD" }).format(minor / 100);
-  return <Card><CardHeader><CardTitle>{copy.title}</CardTitle><CardDescription>{copy.description}</CardDescription></CardHeader><CardContent className="gap-4">
-    {readError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>{copy.readFailed}</AlertDescription></Alert> : null}
-    {summaryPending ? <ActivityIndicator accessibilityLabel={copy.loading} /> : null}
-    {summary ? <><View className="gap-1"><Text className="text-sm text-muted-foreground">{copy.balance}</Text><Text className="text-3xl font-semibold">{money(summary.balanceMinor)}</Text><Text className="text-sm text-muted-foreground">{copy.balanceHelp}</Text></View>{summary.enabled ? <><Text className="text-sm leading-6">{summary.receiverInstructions}</Text><Text className="text-sm text-muted-foreground">{copy.webHelp}</Text><Button disabled={opening} onPress={() => void onOpen()}><Text>{copy.openWeb}</Text></Button></> : <Text className="text-sm text-muted-foreground">{copy.unavailable}</Text>}</> : null}
+  const date = (value: string) => new Date(value).toLocaleDateString(locale);
+  const statusLabel = (status: ManualPayment["status"]) => status === "approved" ? copy.approved : status === "rejected" ? copy.rejected : copy.pending;
+  return <Card><CardHeader className="gap-1"><CardTitle>{copy.title}</CardTitle><CardDescription>{copy.description}</CardDescription></CardHeader><CardContent className="gap-5">
+    {readError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>{copy.readFailed}</AlertDescription><Button variant="outline" size="sm" className="self-start" onPress={onRefresh}><Text>{copy.refresh}</Text></Button></Alert> : null}
+    {summaryPending ? <View className="flex-row items-center gap-2"><ActivityIndicator /><Text className="text-sm text-muted-foreground">{copy.loading}</Text></View> : null}
+    {summary ? <View className="gap-4">
+      <View className="gap-1 rounded-lg border border-border bg-muted/30 p-4"><Text className="text-xs font-medium text-muted-foreground">{copy.balance}</Text><Text className="text-3xl font-semibold tracking-tight tabular-nums">{money(summary.balanceMinor)}</Text><Text className="text-xs leading-5 text-muted-foreground">{copy.balanceHelp}</Text></View>
+      {summary.enabled ? <View className="gap-3"><View className="gap-1 rounded-lg border border-border p-4"><Text className="text-sm leading-6">{summary.receiverInstructions}</Text></View><Text className="text-sm leading-6 text-muted-foreground">{copy.webHelp}</Text><Button size="lg" isLoading={opening} disabled={opening} onPress={() => void onOpen()}><Text>{copy.openWeb}</Text></Button></View> : <Text className="text-sm leading-6 text-muted-foreground">{copy.unavailable}</Text>}
+    </View> : null}
     {openError ? <Alert variant="destructive" accessibilityRole="alert"><AlertDescription>{copy.webUnavailable}</AlertDescription></Alert> : null}
-    <Text className="text-base font-semibold">{copy.history}</Text>
-    {historyPending ? <ActivityIndicator accessibilityLabel={copy.loading} /> : items?.length === 0 && !historyError ? <Text className="text-sm text-muted-foreground">{copy.empty}</Text> : items?.map((item) => <View key={item.id} className="gap-2 border-b border-border py-3"><View className="flex-row flex-wrap items-center justify-between gap-2"><Text className="font-medium">{money(item.amountMinor)}</Text><Badge variant={item.status === "rejected" ? "destructive" : "secondary"}><Text>{item.status === "approved" ? copy.approved : item.status === "rejected" ? copy.rejected : copy.pending}</Text></Badge></View><View accessible accessibilityLabel={item.method + " · " + new Date(item.createdAt).toLocaleDateString(locale)} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" }}><Text accessible={false} className="text-sm text-muted-foreground" style={{ flexShrink: 1, maxWidth: "100%" }}>{item.method}</Text><Text accessible={false} className="text-sm text-muted-foreground">{" · "}</Text><Text accessible={false} className="text-sm text-muted-foreground" style={{ flexShrink: 1, maxWidth: "100%" }}>{new Date(item.createdAt).toLocaleDateString(locale)}</Text></View>{item.reason ? <Text className="text-sm">{item.reason}</Text> : null}</View>)}
+    <View className="gap-2">
+      <Text accessibilityRole="header" className="text-lg font-semibold tracking-[-0.02em]">{copy.history}</Text>
+      {historyPending ? <View className="flex-row items-center gap-2"><ActivityIndicator /><Text className="text-sm text-muted-foreground">{copy.loading}</Text></View> : items?.length === 0 && !historyError ? <Text className="text-sm text-muted-foreground">{copy.empty}</Text> : items?.map((item) => <View key={item.id} className="gap-2 border-b border-border py-3">
+        <View className="flex-row flex-wrap items-center justify-between gap-2"><Text className="text-base font-semibold tabular-nums">{money(item.amountMinor)}</Text><Badge variant={item.status === "rejected" ? "destructive" : item.status === "approved" ? "default" : "secondary"}><Text>{statusLabel(item.status)}</Text></Badge></View>
+        <View accessible accessibilityLabel={item.method + " · " + date(item.createdAt)} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" }}>
+          <Text accessible={false} className="text-sm text-muted-foreground" style={{ flexShrink: 1, maxWidth: "100%" }}>{item.method}</Text>
+          <Text accessible={false} className="text-sm text-muted-foreground">{" · "}</Text>
+          <Text accessible={false} className="text-sm text-muted-foreground" style={{ flexShrink: 1, maxWidth: "100%" }}>{date(item.createdAt)}</Text>
+        </View>
+        {item.reason ? <View className="rounded-md border border-border bg-muted/30 p-2"><Text className="text-sm leading-5">{item.reason}</Text></View> : null}
+      </View>)}
+    </View>
     <Button variant="outline" disabled={refreshDisabled} onPress={onRefresh}><Text>{copy.refresh}</Text></Button>
   </CardContent></Card>;
 }

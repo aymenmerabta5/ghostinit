@@ -22,7 +22,6 @@ import {
 import {
   orpcClientContent,
   useCopyHookContent,
-  useBillingHookContent,
   useAuthHookContent,
   authClientShim,
 } from "./fragments/core.js";
@@ -105,7 +104,6 @@ export function componentFiles(addonMap?: AddonMapInput): TemplateFile[] {
     base.push(convexClientProviderComponent(auth));
   }
   if (api) base.push(orpcClient());
-  if (api && billing) base.push(useBillingHook());
   return base;
 }
 
@@ -169,10 +167,6 @@ function headerSupportComponents(
 
 function useCopyHook(): TemplateFile {
   return file("apps/web/src/hooks/use-copy.ts", useCopyHookContent());
-}
-
-function useBillingHook(): TemplateFile {
-  return file("apps/web/src/hooks/use-billing.ts", useBillingHookContent());
 }
 
 function useAuthHook(): TemplateFile {

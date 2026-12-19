@@ -311,7 +311,7 @@ describe("generated package ownership", () => {
     expect(monorepoServer).toContain(
       'rejectedIdentityPlugins = ["admin", "passkey", "organization"]',
     );
-    expect(monorepoServer).toContain("accountLockout: { enabled: false }");
+    expect(monorepoServer).toContain("accountLockout: { enabled: true");
     expect(monorepoServer).not.toContain("@repo/auth/access");
     expect(monorepoServer).not.toContain("admin({");
     expect(monorepoClient).not.toContain("adminClient");
@@ -337,7 +337,7 @@ describe("generated package ownership", () => {
       const server = files.find(({ path }) => path === "convex/auth.ts")?.content ?? "";
       const client = files.find(({ path }) => path === "src/lib/auth-client.ts")?.content ?? "";
       expect(server).toContain('selectedIdentityPlugins = ["two-factor"]');
-      expect(server).toContain("accountLockout: { enabled: false }");
+      expect(server).toContain("accountLockout: { enabled: true");
       expect(server).not.toContain("admin({");
       expect(server).not.toContain("@repo/auth/access");
       expect(client).not.toContain("adminClient");

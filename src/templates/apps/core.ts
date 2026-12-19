@@ -11,9 +11,9 @@ import {
   cacheComponentsConfigBlock,
   nextConfigHeadersFunction,
   postcssConfigContent,
-  transpilePackagesList,
   posthogRewritesBlock,
 } from "./fragments/core.js";
+import { transpilePackagesBlock } from "./fragments/core/security.js";
 import { webUiFiles } from "./fragments/web-ui/index.js";
 import { webLibFiles } from "./fragments/web-lib.js";
 import { webhookRuntimeDeps } from "./fragments/webhook-deps.js";
@@ -71,6 +71,14 @@ export function coreFiles(
   const hasPdf = addonMap ? hasAddon(addonMap, "pdf") : false;
   const hasCloudflare = addonMap ? hasAddon(addonMap, "cloudflare") : false;
   const hasConvex = addonMap ? hasAddon(addonMap, "convex") : false;
+  const hasAnalytics = addonMap ? hasAddon(addonMap, "analytics") : true;
+  const hasApi = addonMap ? hasAddon(addonMap, "api") : true;
+  const hasAuth = addonMap ? hasAddon(addonMap, "auth") : true;
+  const billingProviders = addonMap
+    ? BILLING_PROVIDERS.filter((provider) => hasAddon(addonMap, provider))
+    : [];
+  // Without an addon map (direct template calls) retain the complete V1 list.
+  const hasBilling = addonMap ? billingProviders.length > 0 : true;
   return [
     webPackage(runtime, hasHarness, effectiveHasI18n, addonMap, hasEmail),
     nextConfig({
@@ -79,9 +87,12 @@ export function coreFiles(
       hasPdf,
       hasCloudflare,
       hasConvex,
-      billingProviders: addonMap
-        ? BILLING_PROVIDERS.filter((provider) => hasAddon(addonMap, provider))
-        : [],
+      hasAnalytics,
+      hasApi,
+      hasAuth,
+      hasBilling,
+      hasEmail,
+      billingProviders,
     }),
     postcssConfig(),
     globalCss(runtime, hasHarness),
@@ -193,6 +204,9 @@ function webPackage(
         "tw-animate-css": `^${v.uniwind["tw-animate-css"]}`,
         "next-themes": `^${v.ui["next-themes"]}`,
         "lucide-react": `^${v.ui["lucide-react"]}`,
+        motion: `^${v.motion.motion}`,
+        gsap: `^${v.motion.gsap}`,
+        "@gsap/react": `^${v.motion["@gsap/react"]}`,
         "server-only": `^${v.runtime["server-only"]}`,
         ...(addonMap && hasAddon(addonMap, "pdf")
           ? {
@@ -274,11 +288,28 @@ function nextConfig({
   hasCloudflare = false,
   hasConvex = false,
   billingProviders = [],
-}: NextConfigOptions = {}): TemplateFile {
+  hasAnalytics = true,
+  hasApi = true,
+  hasAuth = true,
+  hasBilling = true,
+  hasEmail = true,
+}: NextConfigOptions & {
+  hasAnalytics?: boolean;
+  hasApi?: boolean;
+  hasAuth?: boolean;
+  hasBilling?: boolean;
+  hasEmail?: boolean;
+} = {}): TemplateFile {
   const hasPaddle = billingProviders.includes("paddle");
-  const baseHeaders = nextConfigHeadersFunction(hasConvex, hasPaddle);
-  const transpile = transpilePackagesList;
-  const rewritesBlock = posthogRewritesBlock();
+  const baseHeaders = nextConfigHeadersFunction(hasConvex, hasPaddle, hasAnalytics);
+  const transpile = transpilePackagesBlock({
+    analytics: hasAnalytics,
+    api: hasApi,
+    auth: hasAuth,
+    billing: hasBilling,
+    email: hasEmail,
+  });
+  const rewritesBlock = hasAnalytics ? posthogRewritesBlock() : "";
   const serverPackagesBlock = nextServerExternalPackagesBlock(billingProviders, hasCloudflare);
   const imagesBlock = `  images: {
     remotePatterns: [],

@@ -80,7 +80,6 @@ export const contractFoundation = {
   iconLibrary: {
     web: "lucide-react",
     electron: "lucide-react",
-    native: "lucide-react-native",
     sizing: "component-owned",
     buttonPositionAttribute: "data-icon",
   },

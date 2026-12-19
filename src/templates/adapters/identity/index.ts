@@ -78,6 +78,7 @@ export function identityAdapterIntegrationGuide(
         : [
             `Emit the Convex proxy at ${compositionPath} and replace the placeholder resolver at ${placeholderPath} with a request-scoped executor bound to authenticated api.identity functions.`,
             "Apply the Convex schema spread, session triggers, and global actor revocation guard described by the provider guide.",
+            "Pass identity: true when composing convexDatabaseFiles so the user onDelete trigger imports the identity lifecycle module.",
             "Keep Better Auth organization rejected in Convex; organization identity remains app-owned.",
           ],
   };

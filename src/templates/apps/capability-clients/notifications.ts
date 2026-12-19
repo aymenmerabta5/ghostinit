@@ -1,4 +1,5 @@
 import {
+  notificationInboxContent,
   notificationScreenContent,
   notificationWorkflowContent,
   notificationWorkspaceContent,
@@ -195,6 +196,14 @@ function notificationFilesForTarget(
       `${base}/components/notifications-workspace.tsx`,
       notificationWorkspaceContent(options, target),
     ),
+    ...(target === "mobile"
+      ? []
+      : [
+          file(
+            `${base}/components/notification-inbox.tsx`,
+            notificationInboxContent(options, target),
+          ),
+        ]),
     ...(target === "web"
       ? [
           file(

@@ -170,6 +170,11 @@ describe("single-mode admin API parity", () => {
       expect(composition).toContain("fetchAuthQuery(api.users.list");
       expect(composition).toContain("fetchAuthMutation(api.users.setRoleByAuthId");
       expect(composition).toContain("fetchAuthMutation(api.users.setBannedByAuthId");
+      // The synthetic sign-up request must carry the real proxy-supplied client
+      // address; otherwise TRUSTED_PROXY=true rate limiting throws a 500.
+      expect(composition).toContain("createAdminServiceForRequest(headers: Headers)");
+      expect(composition).toContain('headers.get("x-forwarded-for")');
+      expect(composition).toContain('requestHeaders.set("x-forwarded-for", forwardedFor)');
 
       const convexUsers = read(files, "convex/users.ts");
       expect(convexUsers).toContain("export const list");

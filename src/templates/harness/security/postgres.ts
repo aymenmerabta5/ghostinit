@@ -1,4 +1,4 @@
-// @allow-long 410: Postgres actor, durable ownership, and transactional admission adapters share one policy boundary
+// @allow-long 671: Postgres actor, durable ownership, and transactional admission adapters share one policy boundary
 import { file, type TemplateFile } from "../../shared.js";
 import type { ProjectMode } from "../../../lib/addons.js";
 
@@ -258,6 +258,7 @@ export const agentSessionOwnershipPort: AgentSessionOwnershipPort = {
 export function postgresHarnessAdmissionAdapterFile(
   mode: ProjectMode,
   hasBilling: boolean,
+  hasManualBilling = false,
 ): TemplateFile {
   const base = mode === "monorepo" ? "packages/api/src/harness" : "src/server/harness";
   const databaseImport = mode === "monorepo" ? "@repo/database" : "@/server/db";
@@ -266,6 +267,14 @@ export function postgresHarnessAdmissionAdapterFile(
     mode === "monorepo" ? "@repo/services/harness" : "@/server/services/harness";
   const billingImport = mode === "monorepo" ? "@repo/billing" : "@/server/db/schema/billing";
   const billingImportLine = hasBilling ? `import { subscriptions } from "${billingImport}";\n` : "";
+  const databaseImportLine =
+    hasManualBilling && mode === "monorepo"
+      ? 'import { db, manualCreditLedger } from "@repo/database";'
+      : `import { db } from "${databaseImport}";`;
+  const manualLedgerImportLine =
+    hasManualBilling && mode === "single"
+      ? 'import { manualCreditLedger } from "@/server/db/schema/manual-payments";\n'
+      : "";
   const drizzleImportLine = hasBilling
     ? 'import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";'
     : 'import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";';
@@ -273,6 +282,17 @@ export function postgresHarnessAdmissionAdapterFile(
     ? ""
     : "// With no billing capability, the application sponsors verified users within the same durable admission limits.\nconst APPLICATION_SPONSORED_HARNESS_ACCESS = true;\n";
   const plan = hasBilling ? "pro" : "sponsored";
+  // A manual top-up is a paid entitlement too: approved payments are the only
+  // entries in the append-only credit ledger, so a positive balance grants access.
+  const manualWalletCheck = hasManualBilling
+    ? `      const [manualWallet] = await transaction
+        .select({ amount: sql<string>\`coalesce(sum(\${manualCreditLedger.amountMinor}), 0)::text\` })
+        .from(manualCreditLedger)
+        .where(eq(manualCreditLedger.ownerId, input.actor.userId))
+        .limit(1);
+      const manualEntitled = BigInt(manualWallet?.amount ?? "0") > 0n;
+`
+    : "";
   const entitlementCheck = hasBilling
     ? `      const entitled = await transaction
         .select({ id: subscriptions.id })
@@ -294,7 +314,7 @@ export function postgresHarnessAdmissionAdapterFile(
           ),
         )
         .limit(1);
-      if (!entitled[0]) {
+${manualWalletCheck}      if (!entitled[0]${hasManualBilling ? " && !manualEntitled" : ""}) {
         return { ok: false as const, code: "HARNESS_ENTITLEMENT_REQUIRED" as const };
       }`
     : `      if (!APPLICATION_SPONSORED_HARNESS_ACCESS) {
@@ -331,6 +351,17 @@ ${entitlementCheck}
             eq(harnessAgentAdmissions.userId, input.actor.userId),
             lt(harnessAgentAdmissions.expiresAt, windowStartedAt),
             isNull(harnessAgentAdmissions.harnessSessionId),
+          ),
+        );
+      await transaction
+        .delete(harnessAgentAdmissions)
+        .where(
+          and(
+            eq(harnessAgentAdmissions.userId, input.actor.userId),
+            lt(
+              harnessAgentAdmissions.expiresAt,
+              new Date(now.getTime() - HARNESS_ADMISSION_RETENTION_MS),
+            ),
           ),
         );
       const recent = await transaction
@@ -391,8 +422,8 @@ ${entitlementCheck}
     `import "server-only";
 import { randomUUID } from "node:crypto";
 ${drizzleImportLine}
-import { db } from "${databaseImport}";
-import {
+${databaseImportLine}
+${manualLedgerImportLine}import {
   harnessAgentAdmissions,
   harnessAgentRuntimeEvents,
   harnessAgentRuntimeSessions,
@@ -401,7 +432,9 @@ ${billingImportLine}import {
 ${admissionImports}
 } from "${serviceImport}";
 
-${applicationPolicyLine}
+${applicationPolicyLine}// Released and long-expired leases are history, not capacity. Keep a durable
+// audit window, then prune inside it so admission storage stays bounded.
+const HARNESS_ADMISSION_RETENTION_MS = 30 * 24 * 60 * 60_000;
 export const agentAdmissionPort = {
 ${admit}
 
@@ -427,7 +460,11 @@ ${admit}
     if (!Number.isFinite(input.inspectedAt.getTime())) {
       throw new Error("Harness admission inspection timestamp is invalid");
     }
-    return await db
+    // Leases are owned by the user, not by the organization that happened to be
+    // active when they were admitted. Counting in admit() is user-scoped, so
+    // discovery must be too; otherwise switching active organization orphans an
+    // old lease that can never be reconciled or touched.
+    const rows = await db
       .select({
         harnessSessionId: harnessAgentAdmissions.harnessSessionId,
         leaseId: harnessAgentAdmissions.id,
@@ -436,24 +473,17 @@ ${admit}
       .where(
         and(
           eq(harnessAgentAdmissions.userId, input.actor.userId),
-          input.actor.organizationId === null
-            ? isNull(harnessAgentAdmissions.organizationId)
-            : eq(harnessAgentAdmissions.organizationId, input.actor.organizationId),
-          input.actor.teamId === null
-            ? isNull(harnessAgentAdmissions.teamId)
-            : eq(harnessAgentAdmissions.teamId, input.actor.teamId),
           isNotNull(harnessAgentAdmissions.harnessSessionId),
           isNull(harnessAgentAdmissions.releasedAt),
           lte(harnessAgentAdmissions.expiresAt, input.inspectedAt),
         ),
       )
-      .then((rows) =>
-        rows.flatMap((row) =>
-          row.harnessSessionId === null
-            ? []
-            : [{ harnessSessionId: row.harnessSessionId, leaseId: row.leaseId }],
-        ),
-      );
+      .limit(100);
+    return rows.flatMap((row) =>
+      row.harnessSessionId === null
+        ? []
+        : [{ harnessSessionId: row.harnessSessionId, leaseId: row.leaseId }],
+    );
   },
 
   async touchSession(input) {
@@ -464,12 +494,6 @@ ${admit}
       .where(
         and(
           eq(harnessAgentAdmissions.userId, input.actor.userId),
-          input.actor.organizationId === null
-            ? isNull(harnessAgentAdmissions.organizationId)
-            : eq(harnessAgentAdmissions.organizationId, input.actor.organizationId),
-          input.actor.teamId === null
-            ? isNull(harnessAgentAdmissions.teamId)
-            : eq(harnessAgentAdmissions.teamId, input.actor.teamId),
           eq(harnessAgentAdmissions.harnessSessionId, input.harnessSessionId),
           isNull(harnessAgentAdmissions.releasedAt),
         ),
@@ -533,6 +557,21 @@ ${admit}
       // sufficient, and event timestamps are not a total order across Harness
       // workers. The append-only event-id table is the durable replay fence.
       if (!recorded) return;
+      // The fence is append-only within the retention window; older rows are
+      // pruned per session so the event log cannot grow without bound. Signed
+      // callbacks are freshness-bound, so a pruned id is not replayable without
+      // the HMAC secret.
+      await transaction
+        .delete(harnessAgentRuntimeEvents)
+        .where(
+          and(
+            eq(harnessAgentRuntimeEvents.harnessSessionId, input.harnessSessionId),
+            lt(
+              harnessAgentRuntimeEvents.receivedAt,
+              new Date(input.receivedAt.getTime() - HARNESS_ADMISSION_RETENTION_MS),
+            ),
+          ),
+        );
       const [runtimeState] = await transaction
         .select({
           lastEventAt: harnessAgentRuntimeSessions.lastEventAt,

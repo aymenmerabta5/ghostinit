@@ -162,7 +162,7 @@ export const InputGroup = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
       ref={ref}
       data-slot="input-group"
       className={cn(
-        "flex min-w-0 items-center rounded-md border border-input bg-card text-card-foreground shadow-control ring-offset-background transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-destructive/20 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-50",
+        "flex min-w-0 items-center rounded-md border border-input bg-card text-card-foreground shadow-control ring-offset-background transition-[border-color,box-shadow] duration-150 hover:border-ring/60 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-destructive/20 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-50",
         className,
       )}
       {...props}
@@ -179,7 +179,7 @@ export const InputGroupInput = React.forwardRef<
     ref={ref}
     data-slot="input-group-input"
     className={cn(
-      "flex h-10 w-full min-w-0 bg-transparent px-3 py-2 text-base leading-6 placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
+      "flex h-10 w-full min-w-0 bg-transparent px-3 py-2 text-base leading-6 placeholder:text-muted-foreground/80 focus-visible:outline-none disabled:cursor-not-allowed md:text-sm",
       className,
     )}
     {...props}

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ProjectMode } from "../../src/lib/addons.js";
 import { billingFiles } from "../../src/templates/billing-generator.js";
+import { billingCustomerRepositoryContent } from "../../src/templates/services/billing.js";
 
 type CustomerInput = {
   email?: string;
@@ -41,7 +42,8 @@ function customerSource(mode: ProjectMode, provider: "chargily" | "paddle"): str
 
 function executableSource(source: string): string {
   return new Bun.Transpiler({ loader: "ts" }).transformSync(
-    source.replace(/^import .*;\r?\n/gm, "").replace(/^export /gm, ""),
+    // Imports may span several lines; strip each statement, not just its first line.
+    source.replace(/^import[\s\S]*?;\r?\n/gm, "").replace(/^export /gm, ""),
   );
 }
 
@@ -92,16 +94,100 @@ function chargilyHarness(mode: ProjectMode, candidates: ChargilyCustomer[]) {
   const createCustomer = new Function(
     "ensureServerOnly",
     "getChargilyClient",
+    "collectChargilyPages",
+    "resolveChargilyConfig",
     `${javascript}; return createChargilyCustomer;`,
   )(
     () => undefined,
     () => client,
+    async (firstPage: { data: ChargilyCustomer[] }) => firstPage.data,
+    () => ({ apiKey: "test_key" }),
   ) as (input: CustomerInput, config?: unknown) => Promise<CustomerOutput>;
   return {
     create: (input: CustomerInput) => createCustomer(input),
     createCalls: () => createCalls,
     createdPayload: () => createdPayload,
   };
+}
+
+function customerRepositoryHarness(mode: ProjectMode) {
+  const javascript = executableSource(billingCustomerRepositoryContent(mode, "postgres"));
+  return (rows: {
+    providerOwned?: Record<string, unknown> | null;
+    actorOwned?: Record<string, unknown> | null;
+    inserted?: Record<string, unknown> | null;
+  }) => {
+    const updates: Array<Record<string, unknown>> = [];
+    const lookups = [rows.providerOwned ?? null, rows.actorOwned ?? null];
+    const db = {
+      query: { customers: { findFirst: async () => lookups.shift() ?? null } },
+      insert: () => ({
+        values: () => ({
+          onConflictDoNothing: () => ({
+            returning: async () => (rows.inserted ? [rows.inserted] : []),
+          }),
+        }),
+      }),
+      update: () => ({
+        set: (value: Record<string, unknown>) => ({
+          where: async () => {
+            updates.push(value);
+          },
+        }),
+      }),
+    };
+    const customers = {
+      id: "customers.id",
+      userId: "customers.userId",
+      provider: "customers.provider",
+      providerCustomerId: "customers.providerCustomerId",
+      email: "customers.email",
+    };
+    const repository = new Function(
+      "db",
+      "customers",
+      "and",
+      "eq",
+      `${javascript}; return billingCustomerRepository;`,
+    )(
+      db,
+      customers,
+      (...values: unknown[]) => values,
+      (...values: unknown[]) => values,
+    ) as {
+      saveProviderCustomer(input: {
+        actorId: string;
+        provider: string;
+        providerCustomerId: string;
+        email?: string;
+      }): Promise<string>;
+    };
+    return { repository, updates };
+  };
+}
+
+function chargilyPaginationHarness() {
+  const source = billingFiles("monorepo", "bun", {
+    billing: { inUse: true },
+    chargily: { inUse: true },
+    nextjs: { inUse: true },
+    postgres: { inUse: true },
+  } as never).find(({ path }) => path.endsWith("/providers/chargily/client.ts"))?.content;
+  if (!source) throw new Error("missing generated Chargily client");
+  const javascript = executableSource(source);
+  return new Function(
+    "ChargilyClient",
+    "randomUUID",
+    `${javascript}; return collectChargilyPages;`,
+  )(class {}, () => "generated_id") as (
+    firstPage: {
+      data: Array<{ id: string }>;
+      first_page_url: string;
+      next_page_url: string | null;
+    },
+    apiKey: string,
+    label: string,
+  ) => Promise<Array<{ id: string }>>;
 }
 
 describe("billing customer ownership reconciliation", () => {
@@ -132,6 +218,66 @@ describe("billing customer ownership reconciliation", () => {
         harness.create({ email: "shared@example.test", userId: "actor_current" }),
       ).rejects.toThrow("CHARGILY_CUSTOMER_OWNER_CONFLICT");
       expect(harness.createCalls()).toBe(0);
+    });
+
+    test(`${mode} Postgres customer repository reports an owner conflict, not a unique violation`, async () => {
+      const { repository } = customerRepositoryHarness(mode)({
+        providerOwned: {
+          id: "row_1",
+          userId: "actor_other",
+          providerCustomerId: "cus_1",
+          email: null,
+        },
+      });
+      await expect(
+        repository.saveProviderCustomer({
+          actorId: "actor_current",
+          provider: "stripe",
+          providerCustomerId: "cus_1",
+          email: "actor@example.test",
+        }),
+      ).rejects.toThrow("CUSTOMER_OWNER_CONFLICT");
+    });
+
+    test(`${mode} Postgres customer repository keeps the provider-owned mapping for its actor`, async () => {
+      const { repository, updates } = customerRepositoryHarness(mode)({
+        providerOwned: {
+          id: "row_1",
+          userId: "actor_current",
+          providerCustomerId: "cus_1",
+          email: null,
+        },
+      });
+      await expect(
+        repository.saveProviderCustomer({
+          actorId: "actor_current",
+          provider: "stripe",
+          providerCustomerId: "cus_1",
+          email: "actor@example.test",
+        }),
+      ).resolves.toBe("cus_1");
+      expect(updates).toEqual([{ email: "actor@example.test", updatedAt: expect.any(Date) }]);
+    });
+
+    test(`${mode} Postgres customer repository keeps the actor mapping when the provider id rotates`, async () => {
+      const { repository } = customerRepositoryHarness(mode)({
+        providerOwned: null,
+        inserted: null,
+        actorOwned: {
+          id: "row_2",
+          userId: "actor_current",
+          providerCustomerId: "cus_old",
+          email: null,
+        },
+      });
+      await expect(
+        repository.saveProviderCustomer({
+          actorId: "actor_current",
+          provider: "stripe",
+          providerCustomerId: "cus_new",
+          email: "actor@example.test",
+        }),
+      ).resolves.toBe("cus_old");
     });
 
     for (const provider of ["paddle", "chargily"] as const) {
@@ -167,6 +313,42 @@ describe("billing customer ownership reconciliation", () => {
         userId: " actor_current ",
       });
       expect(fresh.createdPayload()?.customData).toMatchObject({ userId: "actor_current" });
+    });
+
+    test(`${mode} Chargily reconciliation follows every page and rejects foreign origins`, async () => {
+      const collect = chargilyPaginationHarness();
+      const originalFetch = globalThis.fetch;
+      const fetched: string[] = [];
+      try {
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+          fetched.push(String(input));
+          return new Response(JSON.stringify({ data: [{ id: "second" }], next_page_url: null }), {
+            status: 200,
+          });
+        }) as typeof fetch;
+        const firstPage = {
+          data: [{ id: "first" }],
+          first_page_url: "https://pay.chargily.net/api/v2/customers?page=1",
+          next_page_url: "https://pay.chargily.net/api/v2/customers?page=2",
+        };
+        await expect(collect(firstPage, "key", "customers")).resolves.toEqual([
+          { id: "first" },
+          { id: "second" },
+        ]);
+        expect(fetched).toEqual(["https://pay.chargily.net/api/v2/customers?page=2"]);
+        await expect(
+          collect(
+            { ...firstPage, next_page_url: "https://evil.example/customers?page=2" },
+            "key",
+            "customers",
+          ),
+        ).rejects.toThrow("CHARGILY_PAGINATION_ORIGIN_INVALID");
+        await expect(collect(firstPage, "", "customers")).rejects.toThrow(
+          "CHARGILY_API_KEY_REQUIRED",
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
 
     test(`${mode} Chargily reuses only the exact actor and emits canonical ownership`, async () => {

@@ -324,8 +324,11 @@ describe("Cloudflare Workers generated deployment contract", () => {
     expect(localEnvironment).toContain("EXPO_PUBLIC_APP_URL=");
     expect(localEnvironment).toContain("DESKTOP_API_URL=");
     expect(localEnvironment).toContain("Local Worker development keeps TRUSTED_PROXY=false");
-    expect(content(plan, "apps/desktop/PACKAGING.md")).not.toContain(".env.production.local");
-    expect(content(plan, "apps/desktop/PACKAGING.md")).toContain(".dev.vars");
+    const packaging = content(plan, "apps/desktop/PACKAGING.md");
+    expect(packaging).not.toContain(".env.production.local");
+    // The workspace build ignores .dev.vars, so packaging guidance must not
+    // promise that a dotfile supplies production native values.
+    expect(packaging).toContain("in the environment of `bun run build`");
   });
 
   test("native production origin validation rejects broad loopback and malformed values without disclosure", () => {

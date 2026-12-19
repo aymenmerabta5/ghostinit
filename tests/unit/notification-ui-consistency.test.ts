@@ -197,11 +197,12 @@ function pageHarness(testCase: ReturnType<typeof setup>) {
         "mutations.ts",
         "use-notification-workspace.ts",
         "components/notifications-workspace.tsx",
+        "components/notification-inbox.tsx",
         "components/notification-composer.tsx",
         "page.tsx",
       ].map((path) => testCase.output.read(`${base}/${path}`)),
     ].join("\n"),
-    ["NotificationsPage", "NotificationsWorkspace", "NotificationComposer"],
+    ["NotificationsPage", "NotificationsWorkspace", "NotificationInbox", "NotificationComposer"],
     { ...testCase.bindings, useMutation: mutation.useMutation },
   );
   return () => {
@@ -209,9 +210,15 @@ function pageHarness(testCase: ReturnType<typeof setup>) {
     const workspace = elements(page).find((node) => node.type === ui.module.NotificationsWorkspace);
     if (!workspace) throw new Error("Missing emitted notification workspace composition");
     const tree = ui.render("NotificationsWorkspace", workspace.props);
+    const inbox = elements(tree).find((node) => node.type === ui.module.NotificationInbox);
+    if (!inbox) throw new Error("Missing emitted notification inbox");
     const composer = elements(tree).find((node) => node.type === ui.module.NotificationComposer);
     if (!composer) throw new Error("Missing emitted controlled notification composer");
-    return [tree, ui.render("NotificationComposer", composer.props)];
+    return [
+      tree,
+      ui.render("NotificationInbox", inbox.props),
+      ui.render("NotificationComposer", composer.props),
+    ];
   };
 }
 

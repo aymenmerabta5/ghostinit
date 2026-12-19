@@ -30,16 +30,20 @@ describe("resolved frontend roles in the full architecture checker", () => {
     async (base) => {
       const report = await analyze({
         [`${base}/features/catalog/components/tabs.tsx`]:
-          '"use client"; import { Panel } from "./providers/panel"; export const Tabs = () => <Panel />;',
+          '"use client"; import { shape } from "../model"; export const Tabs = () => <p>{shape}</p>;',
         [`${base}/features/catalog/components/providers/panel.tsx`]:
-          'import { Rows } from "./rows"; export const Panel = () => <Rows />;',
+          'import { shape } from "../../model"; export const Panel = () => <p>{shape}</p>;',
         [`${base}/features/catalog/components/providers/rows.tsx`]:
           "export const Rows = () => <div />;",
+        [`${base}/features/catalog/model.ts`]: 'export const shape = "ok";',
       });
       expect(report.findings).toEqual([]);
       expect(
         getLayerFromFilePath(`${base}/features/catalog/components/providers/panel.tsx`)?.name,
       ).toBe("UI");
+      expect(classifyFrontendFile(`${base}/features/catalog/components/providers/panel.tsx`)).toBe(
+        "view",
+      );
     },
   );
 
@@ -160,6 +164,45 @@ describe("resolved frontend roles in the full architecture checker", () => {
     expect(getLayerFromFilePath("apps/mobile/src/lib/auth-model-extra.ts")?.name).toBe("UI");
   });
 
+  test("views stay out of containers, workflows, and adapters while adapters stay out of presentation", async () => {
+    const allowed = await analyze({
+      "src/features/catalog/screen.tsx":
+        'import { Header } from "./components/header"; export const Screen = () => <Header />;',
+      "src/features/catalog/components/header.tsx":
+        'import { Card } from "./card"; export const Header = () => <Card />;',
+      "src/features/catalog/components/card.tsx":
+        'import { Controller } from "../controller"; export const Card = () => <Controller />;',
+      "src/features/catalog/controller.tsx": "export const Controller = () => <div />;",
+      "src/components/dialog.tsx":
+        'export { Controller as Dialog } from "../features/catalog/controller";',
+      "src/features/catalog/model.ts": "export const shape = { ok: true };",
+      "src/features/catalog/queries.ts":
+        'import { shape } from "./model"; export const query = () => shape;',
+    });
+    expect(allowed.findings).toEqual([]);
+
+    const report = await analyze({
+      "src/features/catalog/use-catalog.ts": "export const useCatalog = () => 1;",
+      "src/features/catalog/queries.ts":
+        'import { Panel } from "./components/panel"; import { Screen } from "../other/screen"; export const query = [Panel, Screen];',
+      "src/features/other/screen.tsx": "export const Screen = () => <div />;",
+      "src/features/catalog/components/panel.tsx":
+        'import { useCatalog } from "../use-catalog"; import { query } from "../queries"; import { Screen } from "../../other/screen"; export const Panel = () => [useCatalog, query, Screen];',
+      "src/features/catalog/components/header.tsx":
+        'import { Card } from "./card"; export const Header = () => <Card />;',
+      "src/features/catalog/components/card.tsx": "export const Card = () => <div />;",
+    });
+    const ownership = report.findings.filter(({ id }) => id === "frontend-view-workflow");
+    expect(ownership).toHaveLength(5);
+    expect(ownership.map(({ file }) => file).toSorted()).toEqual([
+      "src/features/catalog/components/panel.tsx",
+      "src/features/catalog/components/panel.tsx",
+      "src/features/catalog/components/panel.tsx",
+      "src/features/catalog/queries.ts",
+      "src/features/catalog/queries.ts",
+    ]);
+  });
+
   test("only observed Convex provider paths are infrastructure", () => {
     for (const path of [
       "apps/web/src/components/providers/convex-client-provider.tsx",
@@ -175,5 +218,25 @@ describe("resolved frontend roles in the full architecture checker", () => {
       "src/components/convex-client-provider-copy.tsx",
     ])
       expect(classifyFrontendFile(path)).toBe("view");
+  });
+
+  test("auth client transports are client boundaries and Better Auth server roots are rejected", async () => {
+    const report = await analyze({
+      "src/lib/auth-client.ts":
+        'import { betterAuth } from "better-auth";\nimport { createAuthClient } from "better-auth/react";\nexport const auth = betterAuth;\nexport const authClient = createAuthClient();',
+    });
+    expect(
+      report.findings.filter(
+        ({ id, specifier }) => id === "client-imports-server-only" && specifier === "better-auth",
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("better-auth/react remains a valid auth client transport", async () => {
+    const report = await analyze({
+      "src/lib/auth-client.ts":
+        'import { createAuthClient } from "better-auth/react";\nexport const authClient = createAuthClient();',
+    });
+    expect(report.findings.filter(({ id }) => id === "client-imports-server-only")).toEqual([]);
   });
 });

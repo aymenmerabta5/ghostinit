@@ -57,9 +57,22 @@ describe("online locked-release evidence verification", () => {
   });
 
   test("matching registry data still fails when a new release has no window", () => {
-    const withoutWindow = { ...recorded };
-    delete withoutWindow.auditWindow;
-    expect(verify(withoutWindow).join("\n")).toContain("after release-age cutoff");
+    // A release still inside the seven-day window cannot be accepted on maturity.
+    const recentPublication = new Date(now - 2 * 86_400_000).toISOString();
+    const { auditWindow: _window, ...recentRecorded } = recorded;
+    const failures = lockedReleaseSnapshotFailures(
+      pin,
+      { ...recentRecorded, publishedAt: recentPublication } as LockedReleaseEvidence,
+      {
+        ...registry,
+        publishedAt: recentPublication,
+        publishedAtMilliseconds: Date.parse(recentPublication),
+      },
+      baseline,
+      604800,
+      now,
+    );
+    expect(failures.join("\n")).toContain("after release-age cutoff");
   });
 
   test("rejects malformed windows and mismatches on any actual repeated lock tuple", () => {

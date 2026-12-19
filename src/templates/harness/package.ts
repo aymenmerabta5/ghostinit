@@ -44,7 +44,6 @@ export function harnessPackageJson(projectName: string, isBun: boolean): Templat
           oxlint: v.tooling.oxlint,
           oxfmt: v.tooling.oxfmt,
         },
-        overrides: { ai: v.eve.ai },
         engines: { node: v.runtime.node },
         packageManager: `bun@${v.runtime.bun}`,
       },

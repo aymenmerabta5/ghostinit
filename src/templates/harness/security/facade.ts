@@ -1,4 +1,4 @@
-// @allow-long 430: one emitted facade keeps auth, admission, bounded proxying, ownership, and stream handling auditable together
+// @allow-long 522: one emitted facade keeps auth, admission, bounded proxying, ownership, and stream handling auditable together
 import { file, type TemplateFile } from "../../shared.js";
 import type { FrameworkName, ProjectMode } from "../../../lib/addons.js";
 
@@ -6,11 +6,25 @@ function emittedExtension(mode: ProjectMode): string {
   return mode === "monorepo" ? ".js" : "";
 }
 
-export function harnessFacadeFile(mode: ProjectMode): TemplateFile {
+export function harnessFacadeFile(
+  mode: ProjectMode,
+  framework: FrameworkName = "nextjs",
+): TemplateFile {
   const base = mode === "monorepo" ? "packages/api/src/harness" : "src/server/harness";
   const ext = emittedExtension(mode);
   const serviceImport =
     mode === "monorepo" ? "@repo/services/harness" : "@/server/services/harness";
+  // TanStack Start always proxies to the private Harness process, so its port is
+  // the single loopback knob. Next.js may be integrated withEve in-process and
+  // must keep the web origin as its fallback.
+  const configuredOrigin =
+    framework === "tanstack-start"
+      ? `process.env.EVE_NEXT_PRODUCTION_ORIGIN?.trim() ||
+    (process.env.EVE_NEXT_PRODUCTION_PORT?.trim()
+      ? "http://127.0.0.1:" + process.env.EVE_NEXT_PRODUCTION_PORT.trim()
+      : undefined) ||
+    process.env.BETTER_AUTH_URL?.trim()`
+      : `process.env.EVE_NEXT_PRODUCTION_ORIGIN?.trim() || process.env.BETTER_AUTH_URL?.trim()`;
   return file(
     `${base}/facade.ts`,
     `// @allow-long 370: authenticated Harness proxy keeps admission, bounded requests, ownership claims, and streaming in one security boundary
@@ -91,7 +105,7 @@ function configuredInternalSecret(): string | null {
 
 function safeUpstreamOrigin(): string | null {
   const configured =
-    process.env.EVE_NEXT_PRODUCTION_ORIGIN?.trim() || process.env.BETTER_AUTH_URL?.trim();
+    ${configuredOrigin};
   if (!configured) return null;
   try {
     const value = new URL(configured);

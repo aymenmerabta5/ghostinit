@@ -221,16 +221,30 @@ function responseStatuses(value: Node): number[] | undefined {
     return undefined;
   }
   const callee = memberName(response.callee);
-  if (callee !== "Response" && callee !== "Response.json") return undefined;
+  if (
+    callee !== "Response" &&
+    callee !== "Response.json" &&
+    callee !== "NextResponse" &&
+    callee !== "NextResponse.json"
+  ) {
+    return undefined;
+  }
   const args = callArguments(response);
   const options = node(args[1]);
-  if (options?.type !== "ObjectExpression" || !Array.isArray(options.properties)) return [];
+  // A response without options uses the implicit 200 status.
+  if (!options) return [200];
+  if (options.type !== "ObjectExpression" || !Array.isArray(options.properties)) {
+    return undefined;
+  }
   const statusProperty = options.properties
     .map(node)
     .find(
       (property) => memberName(property?.key) === "status" || literal(property?.key) === "status",
     );
-  return statusProperty ? numericLiterals(node(statusProperty.value)) : [];
+  if (!statusProperty) return [200];
+  const statuses = numericLiterals(node(statusProperty.value));
+  // A computed status is unknown: it must not be treated as a success path.
+  return statuses.length > 0 ? statuses : undefined;
 }
 
 function numericLiterals(root: Node | undefined): number[] {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { billingFiles } from "../../src/templates/billing-generator";
+import { webhookContent } from "../../src/templates/billing/webhooks/providers";
 
 function aggProvider(files: any[], name: string) {
   return files
@@ -80,6 +81,14 @@ describe("billing provider — polar (MoR 4% metering license keys) — Context7
     expect(all).not.toContain("@polar-sh/nextjs");
     expect(all).toContain("license");
     expect(all.toLowerCase()).toContain("seats");
+  });
+
+  it("persists the subscription period and trial ends from signed webhook payloads", () => {
+    for (const database of ["postgres", "convex"] as const) {
+      const content = webhookContent("polar", "next", "monorepo", database).content;
+      expect(content).toContain("polarDate(data.currentPeriodEnd ?? data.current_period_end)");
+      expect(content).toContain("polarDate(data.trialEnd ?? data.trial_end)");
+    }
   });
 
   it("uses the audited age-eligible billing provider versions", async () => {

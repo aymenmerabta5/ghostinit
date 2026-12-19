@@ -24,26 +24,71 @@ export function nativeAuthAlias(platform: NativeAuthPlatform, mode: NativeAuthMo
   return platform === "desktop" && mode === "single" ? "@/renderer" : "@";
 }
 
+function replaceRequired(
+  source: string,
+  search: string,
+  replacement: string,
+  label: string,
+): string {
+  if (!source.includes(search)) {
+    throw new Error(`Native auth adaptation could not find ${label}`);
+  }
+  return source.replace(search, replacement);
+}
+
 function adaptNativeAuth(
   source: string,
   platform: NativeAuthPlatform,
   mode: NativeAuthMode,
 ): string {
   let content = source;
-  if (platform === "desktop") content = content.replaceAll('"@/lib/auth-client"', '"@/lib/auth"');
-  else
+  if (platform === "desktop") {
+    content = content.replaceAll('"@/lib/auth-client"', '"@/lib/auth"');
+  } else {
     content = content
-      .replace(
+      .replaceAll(
         'import { useAppForm } from "@/components/ui/form";',
         'import { useForm } from "@tanstack/react-form";',
       )
       .replaceAll("useAppForm(", "useForm(");
-  if (platform === "desktop" && mode === "single")
+  }
+  if (platform === "desktop" && mode === "single") {
     content = content
       .replaceAll('"@/lib/', '"@/renderer/lib/')
-      .replaceAll('"@/hooks/', '"@/renderer/hooks/')
       .replaceAll('"@/features/', '"@/renderer/features/');
+  }
   return content;
+}
+
+/** Fails when a rewrite silently stopped matching its marker in the whole set. */
+function assertNativeAuthAdaptations(
+  before: string,
+  after: string,
+  markers: readonly (readonly [string, string])[],
+): void {
+  for (const [marker, label] of markers) {
+    if (!before.includes(marker)) {
+      throw new Error(`Native auth adaptation found no ${label} to rewrite`);
+    }
+    if (after.includes(marker)) {
+      throw new Error(`Native auth adaptation left ${label} unreplaced`);
+    }
+  }
+}
+
+function nativeAuthMarkers(
+  platform: NativeAuthPlatform,
+  mode: NativeAuthMode,
+): (readonly [string, string])[] {
+  if (platform === "desktop") {
+    return mode === "single"
+      ? [
+          ['"@/lib/auth-client"', "auth client import"],
+          ['"@/lib/', "renderer lib imports"],
+        ]
+      : [['"@/lib/auth-client"', "auth client import"]];
+  }
+  return [];
 }
 
 /** Same public form/intent contracts as web, with native SDK and navigation adapters. */
@@ -56,29 +101,50 @@ export function nativeAuthWorkflowFiles(
   const sourceRoot = nativeAuthRoot(platform, mode);
   const root = `${sourceRoot}/features/auth`;
   const alias = nativeAuthAlias(platform, mode);
-  const files = authFeatureFiles({
+  const sourceEntries = authFeatureFiles({
     router: "tanstack",
     sourceRoot,
     hasEmail,
     hasPasskey: false,
     includePureClientFiles: false,
-  })
-    .filter((entry) => platform === "desktop" || !entry.path.endsWith(".tsx"))
-    .map((entry) => {
-      let content = adaptNativeAuth(entry.content, platform, mode);
-      if (entry.path.endsWith("/use-auth-methods.ts")) {
-        content = content
-          .replace(
-            "const result = await signInWithOAuth(provider);",
-            "const result = await signInWithOAuth(provider);\n      if (!result.error && ticket.isCurrent()) await onAuthenticated();",
-          )
-          .replace("  void onAuthenticated;\n", "");
-      }
-      if (platform === "expo" && entry.path.endsWith("/use-two-factor-form.ts")) {
-        content = content.replace("trustDevice: value.trustDevice", "trustDevice: false");
-      }
-      return file(entry.path, content);
-    });
+  });
+  const entries = sourceEntries.filter(
+    (entry) => platform === "desktop" || !entry.path.endsWith(".tsx"),
+  );
+  const files = entries.map((entry) => {
+    let content = adaptNativeAuth(entry.content, platform, mode);
+    if (entry.path.endsWith("/use-auth-methods.ts")) {
+      content = replaceRequired(
+        content,
+        "const result = await signInWithOAuth(provider);",
+        "const result = await signInWithOAuth(provider);\n      if (!result.error && ticket.isCurrent()) await onAuthenticated();",
+        "the OAuth sign-in result",
+      );
+      content = replaceRequired(
+        content,
+        "  void onAuthenticated;\n",
+        "",
+        "the unused OAuth callback",
+      );
+    }
+    if (platform === "expo" && entry.path.endsWith("/use-two-factor-form.ts")) {
+      content = replaceRequired(
+        content,
+        "trustDevice: value.trustDevice",
+        "trustDevice: false",
+        "the two-factor trust-device option",
+      );
+    }
+    return file(entry.path, content);
+  });
+  assertNativeAuthAdaptations(
+    sourceEntries.map((entry) => entry.content).join("\n"),
+    files.map((entry) => entry.content).join("\n"),
+    nativeAuthMarkers(platform, mode),
+  );
+  if (platform === "expo" && files.some((entry) => entry.content.includes("useAppForm"))) {
+    throw new Error("Native auth adaptation left useAppForm unreplaced");
+  }
   files.push(
     ...platformSurfaceTranslationFiles(sourceRoot, hasI18n),
     file(
@@ -90,6 +156,7 @@ export function useAuthSessionQuery() { return authClient.useSession(); }
   );
   if (platform === "expo") {
     const index = files.findIndex((entry) => entry.path.endsWith("/use-auth-navigation.ts"));
+    if (index < 0) throw new Error("Native auth navigation adapter was not emitted");
     files[index] = file(
       `${root}/use-auth-navigation.ts`,
       `import { useRouter } from "expo-router";
@@ -145,28 +212,36 @@ export function desktopAuthFeatureFiles(
         ]
       : []),
   ]) {
+    const routeSource = authRouteContent("tanstack", path!, screen!);
+    const routeContent = adaptNativeAuth(routeSource, "desktop", mode);
+    if (mode === "single") {
+      assertNativeAuthAdaptations(routeSource, routeContent, [
+        ['"@/features/', "renderer feature imports"],
+      ]);
+    }
     files.push(
-      file(
-        `${sourceRoot}/routes/${path === "2fa" ? "2fa" : `auth/${path}`}.tsx`,
-        adaptNativeAuth(authRouteContent("tanstack", path!, screen!), "desktop", mode),
-      ),
+      file(`${sourceRoot}/routes/${path === "2fa" ? "2fa" : `auth/${path}`}.tsx`, routeContent),
     );
   }
   if (hasEmail) {
-    files.push(
-      file(
-        `${sourceRoot}/routes/auth/reset-password.tsx`,
-        adaptNativeAuth(resetPasswordPageContent("tanstack"), "desktop", mode),
-      ),
-    );
+    const resetSource = resetPasswordPageContent("tanstack");
+    const resetContent = adaptNativeAuth(resetSource, "desktop", mode);
+    if (mode === "single") {
+      assertNativeAuthAdaptations(resetSource, resetContent, [
+        ['"@/features/', "renderer feature imports"],
+      ]);
+    }
+    files.push(file(`${sourceRoot}/routes/auth/reset-password.tsx`, resetContent));
     const challenge = files.findIndex((entry) => entry.path === `${root}/two-factor-screen.tsx`);
     const previous = files[challenge];
     if (!previous) throw new Error("Native two-factor challenge was not emitted");
     files[challenge] = file(
       `${root}/two-factor-challenge.tsx`,
-      previous.content.replace(
+      replaceRequired(
+        previous.content,
         "export function TwoFactorScreen",
         "export function TwoFactorChallenge",
+        "the two-factor challenge declaration",
       ),
     );
     files.push(...desktopTwoFactorSetupFiles(mode));

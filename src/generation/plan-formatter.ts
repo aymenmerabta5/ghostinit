@@ -1,6 +1,10 @@
 import type { GenerationPlanFormatterPort } from "../application/ports/generation-plan-formatter.js";
 import { buildGenerationPlan } from "../domain/generation/plan-builder.js";
-import type { GenerationPlan } from "../domain/generation/types.js";
+import type { GenerationPlan, PlannedFile } from "../domain/generation/types.js";
+import {
+  designSystemContractPath,
+  reattestDesignSystemContract,
+} from "../templates/ui/contract.js";
 
 const FORMAT_PATH_RE = /(?:^|\/)(?:[^/]+\.(?:[cm]?[jt]sx?|jsonc?|mdx?|css|scss|html|ya?ml))$/i;
 const IGNORED_DIRECTORY_SEGMENTS = new Set(["node_modules", "dist", ".next", ".output", ".turbo"]);
@@ -42,6 +46,35 @@ export async function formatGenerationText(path: string, content: string): Promi
 }
 
 /**
+ * The design-system contract attests the bytes of its style sources, but the
+ * formatter rewrites those sources after templates render. Re-hash from the
+ * canonical content so the shipped contract describes the shipped artifact
+ * instead of the pre-format template output.
+ */
+type MutablePlannedFile = {
+  -readonly [K in keyof Omit<PlannedFile, "contentHash">]: Omit<PlannedFile, "contentHash">[K];
+};
+
+async function reattestFormattedDesignSystem(
+  files: MutablePlannedFile[],
+  formatter: GenerationTextFormatter,
+): Promise<void> {
+  const contract = files.find((file) => file.physicalPath === designSystemContractPath);
+  if (!contract) return;
+  const contentByPath = new Map(files.map((file) => [file.physicalPath, file.content]));
+  const reattested = reattestDesignSystemContract(contract.content, contentByPath);
+  if (!reattested) return;
+  contract.content = isGenerationFormatPath(contract.physicalPath)
+    ? await formatter(contract.physicalPath, reattested.contractJson)
+    : reattested.contractJson;
+  const module = files.find((file) => file.physicalPath === reattested.modulePath);
+  if (!module) return;
+  module.content = isGenerationFormatPath(module.physicalPath)
+    ? await formatter(module.physicalPath, reattested.moduleContent)
+    : reattested.moduleContent;
+}
+
+/**
  * Rebuild the immutable plan from canonical post-format bytes. No project
  * filesystem, subprocess, clock, or entropy source is consulted, so previews
  * remain pure.
@@ -50,7 +83,7 @@ export async function canonicalizeGenerationPlan(
   plan: GenerationPlan,
   formatter: GenerationTextFormatter = formatGenerationText,
 ): Promise<GenerationPlan> {
-  const files = [];
+  const files: Array<Omit<PlannedFile, "contentHash">> = [];
   for (const file of plan.files) {
     const content = isGenerationFormatPath(file.physicalPath)
       ? await formatter(file.physicalPath, file.content)
@@ -58,6 +91,7 @@ export async function canonicalizeGenerationPlan(
     const { contentHash: _contentHash, ...input } = file;
     files.push({ ...input, content });
   }
+  await reattestFormattedDesignSystem(files, formatter);
   return buildGenerationPlan({
     projectConfigHash: plan.projectConfigHash,
     files,

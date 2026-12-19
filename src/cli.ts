@@ -7,8 +7,11 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { main } from "./cli/index.js";
+import { commandFromArgv } from "./cli/main.js";
+import { isJsonRequested } from "./cli/args.js";
 import { ExitCode, exitCodeName } from "./lib/errors.js";
 import { envelope, printJson } from "./lib/json.js";
+import { redactText } from "./lib/logger.js";
 
 function isDirectCliInvocation(): boolean {
   const entryPath = process.argv[1];
@@ -23,18 +26,36 @@ function isDirectCliInvocation(): boolean {
 
 if (isDirectCliInvocation()) {
   void main(process.argv).then(
-    (code) => process.exit(code),
+    // Set the exit code instead of calling process.exit(): a large envelope
+    // written to a pipe may still be buffered, and a hard exit truncates it.
+    // Nothing here keeps the event loop alive, so Node exits after stdout drains.
+    (code) => {
+      process.exitCode = code;
+    },
     (error) => {
-      const isJson = process.argv.includes("--json");
-      const msg = String(error instanceof Error ? error.message : error);
-      if (isJson) {
+      const msg = redactText(String(error instanceof Error ? error.message : error));
+      const maybeErr = error as { code?: unknown; message?: string };
+      const codeProp = maybeErr?.code;
+      const isParseError =
+        codeProp === "ERR_PARSE_ARGS_UNKNOWN_OPTION" ||
+        codeProp === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE";
+      // Honor a typed GhostinitError code when this last-resort handler ever
+      // sees one; otherwise a parse error is INVALID_ARGUMENTS and any other
+      // unexpected rejection is GENERAL_ERROR. A failed envelope can never
+      // carry exit code 0.
+      const typedCode =
+        typeof codeProp === "number" && codeProp !== 0 ? (codeProp as number) : undefined;
+      const exitCode = isParseError
+        ? ExitCode.INVALID_ARGUMENTS
+        : (typedCode ?? ExitCode.GENERAL_ERROR);
+      if (isJsonRequested(process.argv)) {
         try {
           printJson(
             envelope({
               success: false,
-              exitCode: ExitCode.INVALID_ARGUMENTS,
-              error: { message: msg, code: exitCodeName(ExitCode.INVALID_ARGUMENTS) },
-              command: "unknown",
+              exitCode,
+              error: { message: msg, code: exitCodeName(exitCode) },
+              command: commandFromArgv(process.argv),
               durationMs: 0,
             }),
           );
@@ -42,15 +63,7 @@ if (isDirectCliInvocation()) {
       } else {
         process.stderr.write(msg + "\n");
       }
-      const maybeErr = error as { code?: string; message?: string };
-      const codeProp = maybeErr?.code;
-      if (
-        codeProp === "ERR_PARSE_ARGS_UNKNOWN_OPTION" ||
-        codeProp === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE"
-      ) {
-        process.exit(ExitCode.INVALID_ARGUMENTS);
-      }
-      process.exit(ExitCode.GENERAL_ERROR);
+      process.exitCode = exitCode;
     },
   );
 }

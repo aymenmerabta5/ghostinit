@@ -5,7 +5,7 @@ export function headerFileContent(router: RouterType, hasI18n = false, hasAuth =
   const link = router === "next" ? "href" : "to";
   const publicActions = hasAuth
     ? ""
-    : `<div className="flex items-center gap-2">${hasI18n ? '<LocaleSwitcher className="w-20 shrink-0 sm:w-28" />' : ""}<ThemeToggle /></div>`;
+    : `<div className="flex items-center gap-1.5">${hasI18n ? '<LocaleSwitcher className="w-20 shrink-0 sm:w-28" />' : ""}<ThemeToggle /></div>`;
   return `"use client";
 
 import * as React from "react";
@@ -28,11 +28,12 @@ export function Header({ workspace = false, title, navigation${hasAuth ? ", chil
   const t = useSurfaceTranslations("header");
   return <header className="${sharedHeaderStructure.shellClass}">
     <div className="${sharedHeaderStructure.innerClass}">
-      {workspace ? <div className="flex min-w-0 items-center gap-3">
+      {workspace ? <div className="flex min-w-0 items-center gap-2.5">
         {navigation}
-        <span className="hidden text-sm text-muted-foreground sm:inline">{t("workspace")}</span>
+        <span aria-hidden className="hidden h-4 w-px shrink-0 bg-border sm:block" />
+        <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">{t("workspace")}</span>
         <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground rtl:rotate-180 sm:block" aria-hidden />
-        <span className="hidden truncate text-sm font-medium sm:inline">{title ?? t("workspace")}</span>
+        <span className="hidden min-w-0 truncate text-sm font-medium sm:inline">{title ?? t("workspace")}</span>
       </div> : <HeaderBrand />}
       ${hasAuth ? "{children}" : publicActions}
     </div>

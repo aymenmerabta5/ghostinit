@@ -53,15 +53,19 @@ describe("deployment root lockfile admission", () => {
             expect(files.filter(({ path }) => path === DEPLOY_LOCKFILE_GUARD_PATH)).toHaveLength(1);
             expect(guard).toContain(guidance);
             if (target === "vercel") {
-              const config = JSON.parse(content(files, "vercel.json")) as {
+              const config = JSON.parse(
+                content(files, mode === "monorepo" ? "apps/web/vercel.json" : "vercel.json"),
+              ) as {
                 installCommand: string;
                 buildCommand: string;
               };
               const build = mode === "monorepo" ? "scripts/build-deployment.mjs" : "run build";
-              expect(config.installCommand).toBe(vercelInstall);
-              expect(config.buildCommand).toBe(guardedVercelCommand(build));
+              const prefix = mode === "monorepo" ? "cd ../.. && " : "";
+              expect(config.installCommand).toBe(`${prefix}${vercelInstall}`);
+              expect(config.buildCommand).toBe(`${prefix}${guardedVercelCommand(build)}`);
               for (const command of [config.installCommand, config.buildCommand]) {
-                expect(command.split(" && ")[0]).toBe(vercelGuard);
+                expect(command.startsWith(`${prefix}${vercelGuard}`)).toBe(true);
+                expect(command.startsWith(vercelGuard)).toBe(mode === "single");
               }
               expect(config.installCommand.indexOf(`${exactBun} run audit:lock`)).toBeLessThan(
                 config.installCommand.indexOf(`${exactBun} install --frozen-lockfile`),

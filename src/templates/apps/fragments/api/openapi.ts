@@ -19,6 +19,11 @@ const openApiHandler = new OpenAPIHandler(appRouter, {
 });
 
 async function handleOpenApiOperation(request: Request): Promise<Response> {
+  // The OpenAPI surface is development tooling, exactly like the spec route:
+  // production never dispatches operations through it.
+  if (process.env.NODE_ENV === "production" || process.env.ENABLE_OPENAPI === "false") {
+    return new Response("Not found", { status: 404 });
+  }
   const requestBoundaryRejection = rejectUnsafeOrpcRequest(request);
   if (requestBoundaryRejection) return requestBoundaryRejection;
   const context = await createContext(request.headers);

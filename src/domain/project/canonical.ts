@@ -145,9 +145,10 @@ export function canonicalHash(value: unknown): string {
   return sha256(canonicalJson(value));
 }
 
-export function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
+export function deepFreeze<T>(value: T, seen: Set<object> = new Set()): T {
+  if (value === null || typeof value !== "object" || seen.has(value)) return value;
+  seen.add(value);
   const record = value as Readonly<Record<PropertyKey, unknown>>;
-  for (const key of Reflect.ownKeys(value)) deepFreeze(record[key]);
+  for (const key of Reflect.ownKeys(value)) deepFreeze(record[key], seen);
   return Object.freeze(value) as T;
 }

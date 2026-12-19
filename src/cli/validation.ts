@@ -55,11 +55,41 @@ export function levenshteinDistance(a: string, b: string): number {
   return prev[m];
 }
 
+/**
+ * Optimal-string-alignment distance: Levenshtein plus adjacent transpositions
+ * at unit cost. Plain Levenshtein scores a transposition (`hepl` -> `help`) as
+ * two edits, which the short-command ratio filter then discards entirely.
+ */
+function editDistanceWithTranspositions(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const d: number[][] = Array.from({ length: rows }, (_, i) =>
+    Array.from({ length: cols }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const row = d[i] as number[];
+      const prevRow = d[i - 1] as number[];
+      row[j] = Math.min(
+        (prevRow[j] as number) + 1,
+        (row[j - 1] as number) + 1,
+        (prevRow[j - 1] as number) + cost,
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        const transposed = ((d[i - 2] as number[])[j - 2] as number) + 1;
+        row[j] = Math.min(row[j] as number, transposed);
+      }
+    }
+  }
+  return (d[a.length] as number[])[b.length] as number;
+}
+
 export function findClosestCommand(input: string): string | undefined {
   let best: string | undefined;
   let bestDist = Infinity;
   for (const cmd of COMMANDS) {
-    const dist = levenshteinDistance(input, cmd);
+    const dist = editDistanceWithTranspositions(input, cmd);
     const maxLen = Math.max(input.length, cmd.length);
     if (maxLen === 0) continue;
     const ratio = dist / maxLen;
@@ -107,53 +137,15 @@ export function validateKind(raw: unknown): "command" | "query" | undefined {
   throw new ValidationError(`Invalid --kind value: ${String(raw)}. Allowed: command, query`);
 }
 
-export function validateNoExtraPositionals(command: string, positionals: string[]): void {
-  const count = positionals.length;
-  if (command === "create") {
-    if (count > 2) {
-      throw new ValidationError(
-        `Too many arguments for 'create': expected at most 1 (project name) but got ${count - 1}. Usage: ghostinit create <name>`,
-      );
-    }
-  } else if (command === "add") {
-    const sub = positionals[1];
-    if (!sub) return;
-    if (!["module", "use-case", "procedure", "action"].includes(sub)) return;
-    if (sub === "module") {
-      if (count > 3) {
-        throw new ValidationError(
-          `Too many arguments for 'add module': expected 1 (module name) but got ${count - 2}. Usage: ghostinit add module <name>`,
-        );
-      }
-    } else {
-      if (count > 4) {
-        throw new ValidationError(
-          `Too many arguments for 'add ${sub}': expected 2 (module, name) but got ${count - 2}. Usage: ghostinit add ${sub} <module> <name>`,
-        );
-      }
-    }
-  } else if (
-    [
-      "init",
-      "upgrade",
-      "sync",
-      "status",
-      "check",
-      "doctor",
-      "capabilities",
-      "version",
-      "help",
-    ].includes(command)
-  ) {
-    const allowed = command === "init" ? 2 : 1;
-    if (count > allowed) {
-      throw new ValidationError(
-        command === "init"
-          ? `Too many arguments for 'init': expected at most 1 (project name) but got ${count - 1}. Usage: ghostinit init [name]`
-          : `Too many arguments for '${command}': expected no arguments but got ${count - 1}`,
-      );
-    }
-  }
+/**
+ * Normalize a command label before it reaches an envelope. An empty positional
+ * (`ghostinit "" --json`) or a missing command must never produce
+ * `meta.command: ""`, which violates the envelope schema's minLength.
+ */
+export function normalizeCommandLabel(command: string | undefined): string {
+  // Preserve non-blank labels byte-for-byte: command matching must not start
+  // accepting padded names just because an envelope needs a non-empty value.
+  return command !== undefined && command.trim().length > 0 ? command : "unknown";
 }
 
 export function getProvidedCliOptions(values: Record<string, unknown>): CliOptionName[] {
@@ -172,20 +164,23 @@ export function validateCommandInvocation(
   const provided = getProvidedCliOptions(values);
   const inapplicable = provided.filter((option) => !isOptionApplicable(command, option));
   if (inapplicable.length > 0) {
-    const formatted = inapplicable.map((option) => `--${option}`).join(", ");
-    const createOnly = inapplicable.every(
-      (option) => isOptionApplicable("create", option) && isOptionApplicable("init", option),
-    );
-    if (createOnly) {
-      throw new ValidationError(`${formatted} can only be used with 'create' or 'init' commands`);
-    }
-    const allowed = COMMAND_NAMES.filter((candidate) =>
-      inapplicable.every((option) => isOptionApplicable(candidate, option)),
-    );
-    throw new ValidationError(
-      `${formatted} ${inapplicable.length === 1 ? "is" : "are"} not applicable to '${command}'` +
-        (allowed.length > 0 ? `. Allowed on: ${allowed.join(", ")}` : ""),
-    );
+    // Report the real applicability of EACH rejected option. The previous
+    // create/init special case claimed an option was create-only even when the
+    // option is shared by many commands (e.g. `--dry-run`, `--force`).
+    const messages = inapplicable.map((option) => {
+      const allowed = COMMAND_NAMES.filter((candidate) => isOptionApplicable(candidate, option));
+      return allowed.length > 0
+        ? `--${option} can only be used with: ${allowed.join(", ")}`
+        : `--${option} is not applicable to any command`;
+    });
+    throw new ValidationError(messages.join(". "));
+  }
+
+  // `--kind` only selects the flavor of an `add use-case` artifact. The add
+  // spec cannot express subcommand-scoped options, so reject it here instead
+  // of accepting and silently ignoring it for module/procedure/action.
+  if (values.kind !== undefined && !(command === "add" && positionals[1] === "use-case")) {
+    throw new ValidationError("--kind can only be used with: add use-case");
   }
 
   const args = positionals.slice(1);
@@ -233,7 +228,7 @@ export function rejectInvalid(
         success: false,
         exitCode: ExitCode.INVALID_ARGUMENTS,
         error: { message, code: exitCodeName(ExitCode.INVALID_ARGUMENTS) },
-        command: String(command),
+        command: normalizeCommandLabel(String(command)),
         durationMs: start === 0 ? 0 : Date.now() - start,
       }),
     );

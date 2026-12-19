@@ -39,6 +39,7 @@ import {
   desktopUiSelectContent,
   desktopUiSeparatorContent,
   desktopUiSkeletonContent,
+  desktopUiSpinnerContent,
   desktopUiTextareaContent,
   desktopProvidersContent,
   desktopUseAuthContent,
@@ -56,6 +57,7 @@ import {
   resolveDesktopBillingProviders,
 } from "../../../apps/desktop/index.js";
 import { filteredEnvExample, filteredEnvLocal } from "../../../shared/env/builders.js";
+import { audienceCapabilities } from "../../../shared/env/index.js";
 import { gitignoreSingle, readmeSingle } from "../fragments/docs.js";
 import { singleKernelTypesContent } from "../fragments/kernel.js";
 import { convexDatabaseFiles } from "../../../database/convex.js";
@@ -81,6 +83,7 @@ import {
   canonicalQueryAuthHookContent,
   queryAuthCacheBoundaryContent,
 } from "../../../apps/fragments/query-auth.js";
+import * as v from "../../../versions.js";
 
 function singleDesktopPackageJson(
   projectName: string,
@@ -93,6 +96,11 @@ function singleDesktopPackageJson(
   const isConvex = hasAddon(addons, "convex");
   parsed.name = projectName;
   parsed.main = "dist/main.js";
+  if (isConvex) {
+    // Convex clients (and `convex codegen`) are used whenever the database is
+    // Convex, including frontend-only projects without auth.
+    parsed.dependencies = { ...parsed.dependencies, convex: `^${v.convex.convex}` };
+  }
   parsed.scripts = {
     ...parsed.scripts,
     dev: "electron-vite dev",
@@ -141,16 +149,19 @@ export function buildDesktopFiles(
   const hasConvexAuth = capabilities.hasAuth && isConvex;
   const hasConvexStorage = hasConvexAuth && capabilities.hasMessaging;
   const rpcPath = "/api/rpc";
-  const convexFiles =
-    isConvex && capabilities.hasAuth
-      ? convexDatabaseFiles(projectName, runtime, "single", {
-          auth: capabilities.hasAuth,
-          billing: capabilities.hasBilling,
-          email: capabilities.hasEmail,
-          i18n: capabilities.hasI18n,
-          posts: capabilities.hasAuth,
-        }).filter(({ path }) => path.startsWith("convex/") || path === "convex.json")
-      : [];
+  const convexFiles = isConvex
+    ? convexDatabaseFiles(projectName, runtime, "single", {
+        auth: capabilities.hasAuth,
+        billing: capabilities.hasBilling,
+        email: capabilities.hasEmail,
+        i18n: capabilities.hasI18n,
+        posts: capabilities.hasAuth,
+        // Desktop-only single projects are not part of the identity adapter's
+        // web/mobile composition, so the lifecycle module never exists here.
+        identity: false,
+        messaging: capabilities.hasMessaging,
+      }).filter(({ path }) => path.startsWith("convex/") || path === "convex.json")
+    : [];
   const singleTsconfig = JSON.stringify(
     {
       compilerOptions: {
@@ -228,6 +239,7 @@ export function buildDesktopFiles(
     file("src/components/ui/empty.tsx", desktopUiEmptyContent("single")),
     file("src/components/ui/separator.tsx", desktopUiSeparatorContent("single")),
     file("src/components/ui/skeleton.tsx", desktopUiSkeletonContent("single")),
+    file("src/components/ui/spinner.tsx", desktopUiSpinnerContent("single")),
     file("src/renderer/lib/kernel.ts", singleKernelTypesContent()),
     file("src/renderer/routes/__root.tsx", desktopRouteRootContent(capabilities, "single")),
     file("src/renderer/routes/index.tsx", desktopRouteIndexContent(capabilities, "single")),
@@ -371,21 +383,55 @@ export function buildDesktopFiles(
       ),
     );
   }
+  const envAudience = {
+    // The Harness origin policy follows the project framework (the same
+    // condition the Harness security integration patches with). Public
+    // prefixes are unaffected: a desktop-only audience always uses VITE_.
+    framework: hasAddon(addons, "tanstack-start") ? "tanstack-start" : "nextjs",
+    hasWeb: false,
+    hasMobile: false,
+    hasDesktop: true,
+    hasHarness: capabilities.hasHarness,
+    database,
+    capabilities: audienceCapabilities(addons, {
+      billing: selectedBilling,
+      overrides: {
+        transport: capabilities.hasApi,
+        auth: capabilities.hasAuth,
+        messaging: capabilities.hasMessaging,
+        email: capabilities.hasEmail,
+        analytics: capabilities.hasAnalytics,
+        storage: false,
+        notifications: false,
+        featureFlags: false,
+        jobs: false,
+        agent: capabilities.hasHarness,
+      },
+    }),
+  } as const;
   files.push(
     file("src/renderer/routeTree.gen.ts", desktopRouteTreeGenContent(capabilities)),
     ...convexFiles,
-    filteredEnvExample(projectName, secrets, _billing, true, runtime, "single", database, {
-      framework: "tanstack-start",
-      hasWeb: false,
-      hasMobile: false,
-      hasDesktop: true,
-    }),
-    filteredEnvLocal(projectName, secrets, _billing, runtime, "single", database, {
-      framework: "tanstack-start",
-      hasWeb: false,
-      hasMobile: false,
-      hasDesktop: true,
-    }),
+    filteredEnvExample(
+      projectName,
+      secrets,
+      _billing,
+      capabilities.hasEmail,
+      runtime,
+      "single",
+      database,
+      envAudience,
+    ),
+    filteredEnvLocal(
+      projectName,
+      secrets,
+      _billing,
+      runtime,
+      "single",
+      database,
+      envAudience,
+      capabilities.hasEmail,
+    ),
     gitignoreSingle(),
     readmeSingle(projectName, false, { apps: ["desktop"] }),
   );

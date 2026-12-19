@@ -69,7 +69,10 @@ export function projectConfigToDesired(project: ProjectConfig): DesiredProjectCo
     capabilities: {
       transport,
       auth,
-      billing: project.billing.length > 0 ? { providers: [...project.billing].sort() } : false,
+      // Legacy V1 configs may repeat a provider; desired state requires unique
+      // entries and domain resolution rejects duplicates.
+      billing:
+        project.billing.length > 0 ? { providers: [...new Set(project.billing)].sort() } : false,
       messaging: project.messaging === true,
       email,
       storage:

@@ -154,7 +154,7 @@ describe("generated package test and runtime boundaries", () => {
       });
 
       const serverSchema = content(files, "packages/config/src/server-schema.ts");
-      expect(serverSchema).toContain("POSTGRES_PASSWORD: z.string().min(1)");
+      expect(serverSchema).toContain("POSTGRES_PASSWORD: z.string().min(1).optional()");
       expect(serverSchema).toContain("BETTER_AUTH_SECRET: z.string().min(32)");
       expect(serverSchema).toContain("BETTER_AUTH_URL: z.string().url()");
     } finally {

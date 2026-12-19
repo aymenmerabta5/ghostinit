@@ -21,15 +21,21 @@ export function useIdentityWorkspaceQueries(
   selectedTeamId: string | null,
   initialData?: IdentityWorkspaceInitialData,
 ) {
-  const organizations = useQuery(orpc.identity.organizations.list.queryOptions({ input: {}, initialData: initialData?.organizations }));
+  const scope = currentQueryAuthScope(useQueryClient());
+  const organizationsOptions = orpc.identity.organizations.list.queryOptions({ input: {}, initialData: initialData?.organizations });
+  const organizations = useQuery({ ...organizationsOptions, queryKey: scope ? authScopedQueryKey(scope, organizationsOptions.queryKey) : ["auth", "anonymous", "organizations"], enabled: Boolean(scope) });
   const organizationId = selectedOrganizationId ?? initialData?.organizationId ?? organizations.data?.[0]?.id ?? null;
   const isInitialOrganization = organizationId !== null && organizationId === initialData?.organizationId;
-  const teams = useQuery(orpc.identity.teams.list.queryOptions({ input: { organizationId: organizationId ?? "" }, enabled: Boolean(organizationId), initialData: isInitialOrganization ? initialData?.teams : undefined }));
+  const teamsOptions = orpc.identity.teams.list.queryOptions({ input: { organizationId: organizationId ?? "" }, initialData: isInitialOrganization ? initialData?.teams : undefined });
+  const teams = useQuery({ ...teamsOptions, queryKey: scope ? authScopedQueryKey(scope, teamsOptions.queryKey) : ["auth", "anonymous", "teams"], enabled: Boolean(scope && organizationId) });
   const teamId = selectedTeamId ?? (isInitialOrganization ? initialData?.teamId : null) ?? teams.data?.[0]?.id ?? null;
-  const members = useQuery(orpc.identity.organizations.listMembers.queryOptions({ input: { organizationId: organizationId ?? "" }, enabled: Boolean(organizationId), initialData: isInitialOrganization ? initialData?.members : undefined }));
+  const membersOptions = orpc.identity.organizations.listMembers.queryOptions({ input: { organizationId: organizationId ?? "" }, initialData: isInitialOrganization ? initialData?.members : undefined });
+  const members = useQuery({ ...membersOptions, queryKey: scope ? authScopedQueryKey(scope, membersOptions.queryKey) : ["auth", "anonymous", "members"], enabled: Boolean(scope && organizationId) });
   const permissions = useWorkspacePermissions(organizationId);
-  const invitations = useQuery(orpc.identity.invitations.list.queryOptions({ input: { organizationId: organizationId ?? "" }, enabled: Boolean(organizationId) && permissions.canReadInvitations, initialData: isInitialOrganization && permissions.canReadInvitations ? initialData?.invitations : undefined }));
-  const teamMembers = useQuery(orpc.identity.teams.listMembers.queryOptions({ input: { organizationId: organizationId ?? "", teamId: teamId ?? "" }, enabled: Boolean(organizationId && teamId), initialData: isInitialOrganization && teamId === initialData?.teamId ? initialData.teamMembers : undefined }));
+  const invitationsOptions = orpc.identity.invitations.list.queryOptions({ input: { organizationId: organizationId ?? "" }, initialData: isInitialOrganization ? initialData?.invitations : undefined });
+  const invitations = useQuery({ ...invitationsOptions, queryKey: scope ? authScopedQueryKey(scope, invitationsOptions.queryKey) : ["auth", "anonymous", "invitations"], enabled: Boolean(scope && organizationId) && permissions.canReadInvitations });
+  const teamMembersOptions = orpc.identity.teams.listMembers.queryOptions({ input: { organizationId: organizationId ?? "", teamId: teamId ?? "" }, initialData: isInitialOrganization && teamId === initialData?.teamId ? initialData.teamMembers : undefined });
+  const teamMembers = useQuery({ ...teamMembersOptions, queryKey: scope ? authScopedQueryKey(scope, teamMembersOptions.queryKey) : ["auth", "anonymous", "team-members"], enabled: Boolean(scope && organizationId && teamId) });
   return { invitations, members, organizationId, organizations, permissions, teamId, teamMembers, teams };
 }
 `;
