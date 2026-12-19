@@ -22,7 +22,7 @@ export function releaseAgeGateSatisfied(
   publishedMilliseconds: number,
   cutoffMilliseconds: number,
   nowMilliseconds = Date.now(),
-  minimumReleaseAgeSeconds = supplyChain.minimumReleaseAgeSeconds,
+  minimumReleaseAgeSeconds: number = supplyChain.minimumReleaseAgeSeconds,
 ): boolean {
   if (publishedMilliseconds <= cutoffMilliseconds) return true;
   if (publishedMilliseconds <= nowMilliseconds - minimumReleaseAgeSeconds * 1000) return true;
